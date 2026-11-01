@@ -655,7 +655,10 @@ export function HomeScreen() {
       <div className="reveal pt-2 lg:col-span-2">
         <HomePromo
           banners={[
-            { img: "/home/promo/app.webp", to: () => go("menu") },
+            // app.webp's artwork is a phone showing the "Aaj ka darshan" shelf,
+            // so on iOS it advertises a feature the app does not have. Until the
+            // banner is redrawn it is dropped there, like the darshan slide below.
+            ...(ios ? [] : [{ img: "/home/promo/app.webp", to: () => go("menu") }]),
             { img: "/home/promo/jyotishi.webp", to: () => go("consult") },
             { img: "/home/promo/kundli.webp", to: () => go("kundli") },
             ...(ios ? [] : [{ img: "/home/promo/darshan.webp", to: () => go("temple") }]),
