@@ -6,6 +6,7 @@ import { DevotionalIllustration, Logomark, ScreenHeader, cx } from "../ui";
 import { Iconify } from "../iconify";
 import { NAV, NAV_ORDER, navEntries } from "../nav-map";
 import { isIosApp } from "@/lib/platform";
+import { LANGS } from "@/lib/i18n/langs";
 
 /**
  * The map of the app.
@@ -16,7 +17,7 @@ import { isIosApp } from "@/lib/platform";
  * things are. Both read from the same nav map, so neither can drift.
  */
 export function MenuScreen() {
-  const { back, go, haptic, lang, setLang } = useApp();
+  const { back, go, haptic, uiLang, setLang } = useApp();
   const ios = isIosApp();
 
   return (
@@ -52,19 +53,38 @@ export function MenuScreen() {
         );
       })}
 
-      {/* language — every content screen reads this preference */}
+      {/* language — every content screen reads this preference. English and
+          Hindi first, as before; the five newer languages translate the
+          interface and the AI replies (lib/i18n). Each name is shown in its
+          own script and never translated. */}
       <div className="gutter pt-4">
         <h3 className="section-title mb-1">Language · भाषा</h3>
-        <div className="mt-2 grid grid-cols-2 gap-2 rounded-2xl p-1.5" style={{ background: "var(--surface-2)" }}>
-          {(["en", "hi"] as const).map((code) => (
-            <button
-              key={code}
-              onClick={() => { haptic(6); setLang(code); }}
-              className={cx("rounded-xl py-2.5 text-[13.5px] font-medium transition-colors", lang === code ? "btn-saffron" : "text-ink")}
-            >
-              {code === "en" ? "English" : "हिंदी"}
-            </button>
-          ))}
+        <div className="mt-2 rounded-2xl p-1.5" style={{ background: "var(--surface-2)" }} translate="no">
+          <div className="grid grid-cols-2 gap-2">
+            {LANGS.slice(0, 2).map((l) => (
+              <button
+                key={l.code}
+                onClick={() => { haptic(6); setLang(l.code); }}
+                aria-pressed={uiLang === l.code}
+                className={cx("rounded-xl py-2.5 text-[13.5px] font-medium transition-colors", uiLang === l.code ? "btn-saffron" : "text-ink")}
+              >
+                {l.native}
+              </button>
+            ))}
+          </div>
+          <div className="mt-1.5 grid grid-cols-5 gap-1.5">
+            {LANGS.slice(2).map((l) => (
+              <button
+                key={l.code}
+                onClick={() => { haptic(6); setLang(l.code); }}
+                aria-pressed={uiLang === l.code}
+                aria-label={l.english}
+                className={cx("rounded-xl px-0.5 py-2.5 text-[12.5px] font-medium transition-colors", uiLang === l.code ? "btn-saffron" : "text-ink")}
+              >
+                {l.native}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
