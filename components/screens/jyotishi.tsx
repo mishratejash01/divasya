@@ -75,7 +75,7 @@ function Rich({ text }: { text: string }) {
 }
 
 export function JyotishiScreen() {
-  const { back, deityId, setDeity, go, screen, profile, user, lang } = useApp();
+  const { back, deityId, setDeity, go, screen, profile, user, lang, uiLang } = useApp();
   // The mode is fixed by how you arrived — the AI Jyotishi entry or the Talk to
   // Devta entry — so the two are separate chats, not one screen with a toggle.
   const mode = ((screen.params?.mode as Mode) || "jyotishi") as Mode;
@@ -114,7 +114,7 @@ export function JyotishiScreen() {
     let result = { text: "", fallback: false };
     try {
       result = await streamChat(
-        { mode, deityId: mode === "deity" ? deityId : undefined, messages: convo, profile, lang },
+        { mode, deityId: mode === "deity" ? deityId : undefined, messages: convo, profile, lang: uiLang },
         (_c, f) => setMessages((m) => { const c = [...m]; c[c.length - 1] = { role: "assistant", content: f }; return c; })
       );
     } finally {
