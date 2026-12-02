@@ -4,7 +4,8 @@
 //  panchang of the moment (lib/panchang) — the model reasons over genuine
 //  astronomy instead of inventing chart positions.
 // ============================================================================
-
+import type { AppLang } from "./i18n/langs";
+import { aiLanguageRule } from "./ai";
 import { Deity, Astrologer } from "./demo";
 import { Profile } from "./types";
 
@@ -61,8 +62,11 @@ ${STYLE}
 - On the very first message only: greet, confirm you have their kundli open, and answer whatever they asked.`;
 }
 
-/** The reply language follows the app's language setting — never Hinglish. */
-export function languageRule(lang: "en" | "hi"): string {
+/** The reply language follows the app's language setting — never Hinglish.
+ *  English and Hindi keep their original wording; the five newer languages
+ *  share one native-script rule (lib/ai.ts). */
+export function languageRule(lang: AppLang): string {
+  if (lang !== "en" && lang !== "hi") return `${aiLanguageRule(lang)} This overrides everything above, even if the user writes in English or Hinglish.`;
   return lang === "hi"
     ? `LANGUAGE (overrides everything above): Reply ONLY in Hindi written in Devanagari script. Never use Hinglish or Roman letters for Hindi words, even if the user writes in Hinglish or English. Dates and numbers may use digits.`
     : `LANGUAGE (overrides everything above): Reply ONLY in clear, simple English. Never use Hinglish or romanised Hindi sentences, even if the user writes that way. Sanskrit terms (dasha, nakshatra, upaya, mantra names) may appear in English letters, explained in English.`;
