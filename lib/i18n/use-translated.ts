@@ -9,9 +9,12 @@ import { useEffect, useState, type RefObject } from "react";
 import { useApp } from "@/components/app-context";
 import { dictNow, loadDict } from "./load";
 import { translateText, type CompiledDict } from "./translate";
+import type { AppLang } from "./langs";
 
 export function useTranslated(text: string, ref: RefObject<Element | null>): string {
-  const { uiLang } = useApp();
+  // outside the app's provider (no such use today) the text simply stays English
+  let uiLang: AppLang = "en";
+  try { uiLang = useApp().uiLang; } catch { /* no provider */ }
   const [dict, setDict] = useState<CompiledDict | undefined>(() => (uiLang === "en" ? undefined : dictNow(uiLang)));
   const [inScope, setInScope] = useState(uiLang !== "hi");
 
