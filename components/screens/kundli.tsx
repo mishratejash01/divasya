@@ -7,6 +7,8 @@ import { PageHeader } from "../page-header";
 import { Reveal } from "../reveal";
 import { KundliChart, Placement } from "../kundli-chart";
 import { Planet } from "../planets";
+import { ExplainThis } from "../explain-this";
+import { KundliReportButton } from "../report-button";
 
 interface KundliData {
   precision: string; timingGrade: boolean; approximate: boolean; ayanamsa: number;
@@ -39,6 +41,21 @@ const GRAHA: Record<string, { name: string; sym: string; color: string }> = {
   ketu:    { name: "Ketu",    sym: "☋", color: "#8A5A2B" },
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function kundliExplainPayload(k: KundliData): Record<string, unknown> {
+  return {
+    lagna: k.lagna.sign,
+    moon: k.moon.sign,
+    nakshatra: `${k.moon.nakshatra} (pada ${k.moon.pada})`,
+    currentDasha: k.currentDasha,
+    yogas: k.yogas,
+    grahas: Object.fromEntries(GRAHA_ORDER.filter((id) => k.grahas[id]).map((id) => {
+      const g = k.grahas[id];
+      return [id, { sign: g.sign, house: g.house, dignity: g.dignity, retrograde: g.retrograde }];
+    })),
+    approximate: k.approximate,
+  };
+}
 
 export function KundliScreen() {
   const { back, profile, user } = useApp();
@@ -113,6 +130,18 @@ export function KundliScreen() {
           {(k.approximate) && (
             <div className="gutter-m mt-2 text-center text-[10px] text-muted">Birth time unknown : houses & lagna are approximate (noon assumed).</div>
           )}
+
+          {/* "Would you like help understanding this?" — a plain-words reading
+              of this chart in the person's language. Only chart facts are
+              sent: no name, no birth date. */}
+          <div className="gutter pt-4">
+            <ExplainThis kind="kundli" payload={kundliExplainPayload(k)} />
+          </div>
+
+          {/* the full chart as a PDF report (premium "kundli_report"; free until priced) */}
+          <div className="gutter pt-3">
+            <KundliReportButton />
+          </div>
 
           {/* the two charts */}
           <div className="reveal gutter pt-4">
