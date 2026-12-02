@@ -177,7 +177,7 @@ function DirectionsRow({ place, approx }: { place: MapsPlace; approx?: boolean }
         className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium btn-saffron"
       >
         <Iconify icon="solar:map-arrow-right-bold-duotone" width={16} />
-        Directions
+        Get directions
       </button>
       {approx && <span className="text-[10.5px] leading-snug text-muted">Leads to the area; the shrine is not pinpointed.</span>}
     </div>
