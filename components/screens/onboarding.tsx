@@ -2,22 +2,34 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CaretLeft, CaretRight } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight, Check } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { cx, DeityGlyph, Logomark, BrandWordmark } from "../ui";
 import { DEITIES } from "@/lib/demo";
 import { useCatalog, getDeities } from "@/lib/catalog";
 import { sunSign } from "@/lib/astro";
+import { INTEREST_KEYS, type InterestKey } from "@/lib/types";
 
 // One question at a time. Date of birth first (it drives the whole chart), then
 // the name, then the softer optional details. A single field per screen keeps the
 // form calm and makes each answer feel considered rather than rushed.
-type StepKey = "dob" | "name" | "tob" | "birthplace" | "loc" | "gender" | "deity";
+type StepKey = "dob" | "name" | "tob" | "birthplace" | "loc" | "gender" | "interests" | "deity";
 
 // A warm spot illustration per step (public/spot), for the Zepto-style feel.
 const STEP_ART: Record<StepKey, string> = {
   dob: "onb-dob", name: "onb-name", tob: "onb-time", birthplace: "onb-birthplace",
-  loc: "onb-location", gender: "onb-gender", deity: "onb-deity",
+  loc: "onb-location", gender: "onb-gender", interests: "journeys", deity: "onb-deity",
+};
+
+// "What brings you to Divasya?" Each chip carries the artwork of the place it
+// leads to on home ("Picked for you"), so the choice already looks like the app.
+const INTERESTS: Record<InterestKey, { label: string; art: string }> = {
+  kundli: { label: "Kundli & astrology", art: "/home/tools/my-kundli.webp" },
+  mantra: { label: "Mantra & japa", art: "/home/tools/mala-jaap.webp" },
+  temples: { label: "Temples & darshan", art: "/home/tools/darshan.webp" },
+  panchang: { label: "Panchang & festivals", art: "/home/tools/panchang.webp" },
+  gita: { label: "Gita & wisdom", art: "/illustrations/flute.png" },
+  puja: { label: "Puja & offerings", art: "/home/tools/online-puja.webp" },
 };
 
 // The gender step shows one illustration per option (public/spot/gender-*.png),
@@ -43,6 +55,7 @@ export function OnboardingScreen() {
   const [loc, setLoc] = useState("");
   const [gender, setGender] = useState("");
   const [deity, setDeity] = useState("krishna");
+  const [interests, setInterests] = useState<InterestKey[]>([]);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState(0);
   // The rashi "unveiling" splash that plays after DOB, before the name step.
@@ -57,6 +70,7 @@ export function OnboardingScreen() {
     { key: "birthplace", required: false, ok: true },
     { key: "loc", required: false, ok: true },
     { key: "gender", required: false, ok: true },
+    { key: "interests", required: false, ok: true },
     { key: "deity", required: false, ok: true },
   ];
   const total = steps.length;
@@ -93,6 +107,8 @@ export function OnboardingScreen() {
       current_location: loc.trim() || null,
       gender: gender || null,
       deity_id: deity,
+      // kept in the fixed key order, so the same picks always read the same
+      interests: INTEREST_KEYS.filter((k) => interests.includes(k)),
     });
     // AppShell switches to the app automatically once onboarded=true
   }
@@ -167,6 +183,24 @@ export function OnboardingScreen() {
         </div>
       ),
     },
+    interests: {
+      title: "What brings you to Divasya?",
+      hint: "Optional — pick as many as you like; home will open with them.",
+      node: (
+        <>
+          <div className="grid grid-cols-2 gap-2.5">
+            {INTEREST_KEYS.map((k) => (
+              <InterestChip key={k} label={INTERESTS[k].label} art={INTERESTS[k].art} active={interests.includes(k)}
+                onToggle={() => {
+                  setInterests((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
+                  haptic(6);
+                }} />
+            ))}
+          </div>
+          <p className="mt-3 text-[12px] text-muted">Pick as many as you like.</p>
+        </>
+      ),
+    },
     deity: {
       title: "Choose your Ishta Devta",
       hint: "The deity you feel closest to — your companion through the app.",
@@ -201,6 +235,9 @@ export function OnboardingScreen() {
             exit={{ opacity: 0, x: -24 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             className="flex flex-col items-center text-center"
+            // only the new step is marked for the translator; the older steps
+            // keep the Hindi behaviour they always had
+            data-i18n-new={cur.key === "interests" ? "" : undefined}
           >
             {/* gender and deity carry an illustration per option, so they skip
                 the single top artwork the other steps show */}
@@ -272,6 +309,40 @@ function GenderOption({
         </span>
       )}
       <span className={cx("text-[13px]", active ? "" : "text-muted")}>{g.key}</span>
+    </button>
+  );
+}
+
+/** One interest, a toggle: its artwork beside the label, a tick when chosen. */
+function InterestChip({
+  label,
+  art,
+  active,
+  onToggle,
+}: {
+  label: string;
+  art: string;
+  active: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={active}
+      className="relative flex min-h-[60px] items-center gap-2.5 rounded-2xl py-2 pl-2 pr-3 text-left transition-colors"
+      style={active
+        ? { background: "rgba(242,107,15,0.08)", border: "1.5px solid var(--bhagwa)" }
+        : { background: "var(--surface)", border: "1.5px solid var(--line-strong)" }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={art} alt="" className="h-10 w-10 shrink-0 object-contain" />
+      <span className="min-w-0 flex-1 text-[13.5px] leading-snug text-ink">{label}</span>
+      {active && (
+        <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full text-white" style={{ background: "var(--bhagwa)" }} aria-hidden>
+          <Check size={10} weight="bold" />
+        </span>
+      )}
     </button>
   );
 }
