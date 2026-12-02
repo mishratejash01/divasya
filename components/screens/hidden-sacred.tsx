@@ -156,7 +156,7 @@ function DirectionsButton({ onClick, compact }: { onClick: () => void; compact?:
       data-i18n-new
     >
       <Iconify icon="solar:map-arrow-right-bold-duotone" width={compact ? 15 : 16} />
-      Directions
+      Get directions
     </button>
   );
 }
