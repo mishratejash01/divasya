@@ -13,6 +13,8 @@ import { PageHeader } from "../page-header";
 import { MANTRAS } from "@/lib/demo";
 import { useCatalog, getMantras } from "@/lib/catalog";
 import { bell, startAmbient, stopAmbient, setAmbientMuted, ting } from "@/lib/sound";
+import { ShareButton } from "../share-button";
+import { japaText } from "@/lib/share-text";
 
 // Each mala: its loop artwork (/mala/<type>.png), a short line for the chooser,
 // and the bead gradient used only as a fallback until the artwork is present.
@@ -46,6 +48,7 @@ const MALA_TYPES = ["rudraksha", "tulsi", "sphatik"] as const;
 export function MalaScreen() {
   const { back, addJapa, addPunya, haptic, lang } = useApp();
   const params = useApp().screen.params as { mantraId?: string } | undefined;
+  const { japaToday, japaLifetime, streak } = useApp();
   const mantras = useCatalog(getMantras, MANTRAS);
 
   const [mantraId, setMantraId] = useState(params?.mantraId || mantras[0].id);
@@ -296,13 +299,24 @@ export function MalaScreen() {
           </button>
         </div>
 
-        {/* hint */}
-        <div className="mt-3 flex items-center gap-2 rounded-full px-4 py-2 surface">
+        {/* hint, and beside it (once there is japa today) the share: one row,
+            so the mala above keeps all of its height */}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <div className="flex items-center gap-2 rounded-full px-4 py-2 surface">
           <ArrowCounterClockwise size={13} className="text-[var(--icon-ink)]" />
           <div className="leading-tight">
             <div className="text-[11.5px] font-medium text-ink">Tap to chant</div>
             <div className="text-[9.5px] text-muted">or use the counter buttons</div>
           </div>
+        </div>
+        {japaToday > 0 && (
+          <ShareButton
+            text={() => japaText({
+              today: japaToday, streak, lifetime: japaLifetime,
+              mantra: mantraText(mantra), lang,
+            })}
+          />
+        )}
         </div>
 
         {/* mantra bar — just the mantra, tap to change */}
