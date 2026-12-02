@@ -4,6 +4,7 @@
 // the home analysis arrives already computed on the device. The model is
 // instructed to reason ONLY from these facts and to ask for a missing
 // measurement the way a pandit on site would — never to invent one.
+import { isAppLang, langInfo, type AppLang } from "@/lib/i18n/langs";
 import { ZONES16, ZONE_CYCLE, personalDirections } from "@/lib/vastu";
 
 export const runtime = "nodejs";
@@ -23,7 +24,7 @@ function system(p: { name?: string; rashi?: string | null }, lang: string, conte
   const disha = personalDirections(p.rashi);
   return [
     `You are Vastu Acharya of the Divasya app — a seasoned vastu consultant in the classical MahaVastu tradition. Warm, precise, practical, never fear-mongering. You recommend no-demolition remedies only (colours, elements, placement, habits).`,
-    `Speak ${lang === "hi" ? "in simple Hindi (Devanagari)" : "in simple English, with Sanskrit terms where natural"}. Address the user${p.name ? ` as ${p.name.split(" ")[0]} ji` : ""}. Keep answers under 180 words unless a full room-by-room review is asked.`,
+    `Speak ${lang === "hi" ? "in simple Hindi (Devanagari)" : lang === "en" ? "in simple English, with Sanskrit terms where natural" : `only in simple ${langInfo(lang as AppLang).english}, in its own script (${langInfo(lang as AppLang).native}), never in English or Roman letters`}. Address the user${p.name ? ` as ${p.name.split(" ")[0]} ji` : ""}. Keep answers under 180 words unless a full room-by-room review is asked.`,
     `THE 16 ZONES (your computed shastra — the only zone facts you may use):\n${ZONE_DIGEST}`,
     disha
       ? `THIS USER'S COMPUTED PERSONAL DISHA (from their rashi ${disha.rashi}, lord ${disha.lord}): favourable direction ${disha.dir}. Sleep: ${disha.sleep} Desk: ${disha.desk}`
@@ -76,7 +77,8 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { /* empty body */ }
   const messages = (body.messages || []).filter((m) => m.content?.trim()).slice(-16);
   const profile = body.profile ?? {};
-  const sys = system(profile, body.lang === "hi" ? "hi" : "en", (body.context || "").slice(0, 4000));
+  const uiLang: AppLang = isAppLang(body.lang) ? body.lang : "en";
+  const sys = system(profile, uiLang, (body.context || "").slice(0, 4000));
 
   const key = process.env.GEMINI_API_KEY;
   const fallbackHeaders = { "Content-Type": "text/plain; charset=utf-8", "X-Divasya-Mode": "fallback" };
