@@ -12,6 +12,7 @@ import { logEvent } from "@/lib/chat";
 import { supabaseBrowser } from "@/lib/supabase";
 import { money } from "@/lib/shop";
 import { bell, conch } from "@/lib/sound";
+import { ImageLightbox } from "../image-lightbox";
 
 // ---------------------------------------------------------------- types
 // The wire shapes served by /api/devotion/catalog — real DevPunya products.
@@ -24,6 +25,10 @@ type Product = {
 type Addon = { id: number; name: string; price: number; description: string | null; image: string | null; optional: boolean };
 type Catalog = { pujas: Product[]; chadawa: Product[]; savedPhone: string | null };
 type Member = { name: string; gotra: string };
+
+/** Every picture of an event, the cover first, each once. */
+const eventImages = (p: Product): string[] =>
+  [...new Set([p.image, ...(p.images ?? [])].filter((x): x is string => !!x))];
 
 const fmtEventDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : null;
@@ -66,6 +71,15 @@ export function PujaScreen() {
   const [cat, setCat] = useState<Catalog | null>(null);
   const [loadErr, setLoadErr] = useState(false);
   const [sel, setSel] = useState<{ kind: "puja" | "chadhava"; product: Product } | null>(null);
+  // the enlarged pictures; owned here, above the cards and the booking sheet,
+  // so its taps can never reach either of them
+  const [zoom, setZoom] = useState<{ images: string[]; index: number; alt: string } | null>(null);
+  const openZoom = (p: Product, index = 0) => {
+    const images = eventImages(p);
+    if (!images.length) return;
+    haptic(6);
+    setZoom({ images, index: Math.min(index, images.length - 1), alt: p.name });
+  };
 
   const loadCatalog = useCallback(async () => {
     setLoadErr(false);
@@ -150,8 +164,22 @@ export function PujaScreen() {
                   className="flex w-full items-center gap-3 py-2.5 text-left transition-colors lg:flex-col lg:items-start lg:gap-3 lg:rounded-xl lg:border lg:border-[var(--tile-line)] lg:p-4 lg:hover:bg-[var(--surface-2)]"
                 >
                   {p.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.image} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover lg:h-32 lg:w-full" />
+                    // The picture enlarges; the rest of the card books. A span,
+                    // not a button: the card itself is the button.
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Enlarge image"
+                      data-i18n-new
+                      onClick={(e) => { e.stopPropagation(); openZoom(p); }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); openZoom(p); }
+                      }}
+                      className="shrink-0 cursor-zoom-in lg:w-full"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.image} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover lg:h-32 lg:w-full" />
+                    </span>
                   ) : (
                     <OmTile />
                   )}
@@ -185,7 +213,14 @@ export function PujaScreen() {
             defaultName={profile?.name || ""}
             onClose={() => setSel(null)}
             onDone={() => { setSel(null); go("orders"); }}
+            onZoom={openZoom}
           />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {zoom && (
+          <ImageLightbox images={zoom.images} index={zoom.index} alt={zoom.alt} onClose={() => setZoom(null)} />
         )}
       </AnimatePresence>
     </div>
@@ -193,13 +228,15 @@ export function PujaScreen() {
 }
 
 /* ---------------- booking sheet ---------------- */
-function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone }: {
+function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone, onZoom }: {
   kind: "puja" | "chadhava";
   product: Product;
   savedPhone: string | null;
   defaultName: string;
   onClose: () => void;
   onDone: () => void;
+  /** enlarge the event's pictures, starting at one of them */
+  onZoom?: (p: Product, index: number) => void;
 }) {
   const { haptic } = useApp();
   // the API's kind spelling for the server routes
@@ -365,8 +402,16 @@ function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone 
           <>
             <div className="flex items-start gap-3">
               {p.image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                <button
+                  type="button"
+                  onClick={() => onZoom?.(p, 0)}
+                  aria-label="Enlarge image"
+                  data-i18n-new
+                  className="shrink-0 cursor-zoom-in rounded-xl"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                </button>
               ) : (
                 <OmTile size={56} />
               )}
@@ -382,6 +427,25 @@ function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone 
                 )}
               </div>
             </div>
+
+            {/* the event's pictures in a row, each tap opens it full screen */}
+            {eventImages(p).length > 1 && (
+              <div data-i18n-new className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 no-scrollbar">
+                {eventImages(p).map((src, k) => (
+                  <button
+                    key={src}
+                    type="button"
+                    onClick={() => onZoom?.(p, k)}
+                    aria-label="Enlarge image"
+                    className="h-24 w-36 shrink-0 cursor-zoom-in overflow-hidden rounded-xl"
+                    style={{ background: "var(--surface-2)", border: "1px solid var(--line)" }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
 
             {!detail && (
               <div className="mt-4 h-16 w-full rounded-xl shimmer" style={{ background: "var(--surface-2)" }} />
