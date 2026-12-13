@@ -10,6 +10,8 @@ import { PageHeader } from "../page-header";
 import { DEITIES } from "@/lib/demo";
 import { useCatalog, getDeities } from "@/lib/catalog";
 import { bell, conch, ting, preloadTempleSounds } from "@/lib/sound";
+import { Iconify } from "../iconify";
+import { prasadFor, type PrasadItem } from "@/lib/prasad";
 
 type God = { id: string; name: string; deva: string; color: string; tagline: string; aarti: string };
 
@@ -99,6 +101,34 @@ export function MandirScreen() {
     setTimeout(() => setPetals((p) => p.slice(next.length)), 4200);
   }
   function blowConch() { conch(); haptic([14, 40, 14]); }
+
+  // Prasad: pick one of the deity's bhog items from a small sheet; a thali
+  // carrying it is set down before the deity. Punya is given once per deity
+  // per visit, so offering again and again is devotion, not a points farm.
+  const [prasadOpen, setPrasadOpen] = useState(false);
+  const [offered, setOffered] = useState<{ item: PrasadItem; key: number } | null>(null);
+  const [prasadNote, setPrasadNote] = useState<{ text: string; key: number } | null>(null);
+  const prasadPunya = useRef<Set<string>>(new Set());
+  function offerPrasad(item: PrasadItem) {
+    setPrasadOpen(false);
+    setOffered({ item, key: Date.now() });
+    ting();
+    haptic([10, 30, 10]);
+    const first = !prasadPunya.current.has(deity.id);
+    if (first) { prasadPunya.current.add(deity.id); addPunya(11, "prasad"); }
+    setPrasadNote({
+      text: first ? `${item.name} offered to ${deity.name} · +11 Punya` : `${item.name} offered to ${deity.name}`,
+      key: Date.now(),
+    });
+  }
+  // the note fades on its own
+  useEffect(() => {
+    if (!prasadNote) return;
+    const t = window.setTimeout(() => setPrasadNote(null), 3600);
+    return () => window.clearTimeout(t);
+  }, [prasadNote]);
+  // another deity's shrine starts with an empty plate
+  useEffect(() => { setOffered(null); setPrasadOpen(false); setPrasadNote(null); }, [deity.id]);
   // The aarti song is started inside the tap handler itself — browsers only
   // allow audio that begins from a user gesture, and starting it later from an
   // effect is silently blocked (which is what made the aarti appear mute).
@@ -191,10 +221,11 @@ export function MandirScreen() {
   }, [aarti, deity.id]);
 
   const flowerIcon = (FLOWERS_BY_DEITY[deity.id] ?? DEFAULT_FLOWERS)[0];
-  const actions: { label: string; img?: string; diya?: boolean; on: boolean; run: () => void }[] = [
+  const actions: { label: string; img?: string; diya?: boolean; prasad?: boolean; on: boolean; run: () => void }[] = [
     { label: lit ? "Diya Lit" : "Light Diya", diya: true, on: lit, run: lightDiya },
     { label: "Ring Bell", img: "/mandir/inst/bell.webp", on: false, run: ringBell },
     { label: "Offer Flower", img: `/mandir/flowers/${flowerIcon}.webp`, on: false, run: offerFlower },
+    { label: "Offer Prasad", prasad: true, on: false, run: () => { haptic(8); setPrasadOpen(true); } },
     { label: "Blow Conch", img: "/mandir/inst/shankh.webp", on: false, run: blowConch },
     { label: aarti ? "Aarti Playing" : "Play Aarti", img: "/mandir/aarti-thali.webp", on: aarti, run: toggleAarti },
   ];
@@ -297,6 +328,24 @@ export function MandirScreen() {
               <ShrineDiya lit={lit} onTap={lightDiya} style={{ left: "13%", bottom: "13.6%" }} />
               <ShrineDiya lit={lit} onTap={lightDiya} style={{ right: "13%", bottom: "13.6%" }} />
 
+              {/* the offered prasad, set down on the platform before the deity */}
+              <AnimatePresence>
+                {offered && (
+                  <motion.div
+                    key={offered.key}
+                    data-i18n-new
+                    className="pointer-events-none absolute left-1/2 z-30"
+                    style={{ bottom: "11.5%", width: "22%", marginLeft: "-11%" }}
+                    initial={{ opacity: 0, y: -46, scale: 0.7 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.85 }}
+                    transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <PrasadThali item={offered.item} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
               {/* aarti — performed the way a pandit waves it: the thali is lifted
                   before the deity and moved in slow clockwise circles, with
                   agarbati smoke trailing from it. */}
@@ -330,6 +379,20 @@ export function MandirScreen() {
                 )}
               </AnimatePresence>
             </div>
+
+            {/* prasad offered: a short note, below the darshan blessing if both show */}
+            <AnimatePresence>
+              {prasadNote && (
+                <motion.div
+                  key={prasadNote.key}
+                  data-i18n-new
+                  initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
+                  className={cx("absolute inset-x-6 z-40 mx-auto max-w-xs rounded-2xl px-3 py-2 text-center text-[11px] text-ink surface ring-gold", blessing ? "top-48" : "top-28")}
+                >
+                  {prasadNote.text}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* blessing */}
             <AnimatePresence>
@@ -385,7 +448,7 @@ export function MandirScreen() {
           {/* ritual actions — round chips wrapping onto two rows (3 + 2), centred */}
           <div className="absolute inset-x-1.5 z-20 flex flex-col flex-wrap content-between gap-y-4" style={{ top: "30%", height: 254 }}>
             {actions.map((a) => (
-              <button key={a.label} onClick={a.run} className="flex w-14 flex-col items-center gap-1.5">
+              <button key={a.label} onClick={a.run} className="flex w-14 flex-col items-center gap-1.5" data-i18n-new={a.prasad ? "" : undefined}>
                 <span
                   className={cx(
                     "grid h-14 w-14 place-items-center rounded-full transition-all",
@@ -401,18 +464,161 @@ export function MandirScreen() {
                 >
                   {a.diya ? (
                     <DiyaIcon lit={a.on} />
+                  ) : a.prasad ? (
+                    <ThaliIcon />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={a.img} alt="" className="h-9 w-9 object-contain" />
                   )}
                 </span>
-                <span className={cx("text-center text-[9.5px] leading-tight", a.on ? "font-medium text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]" : "text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]")}>{a.label}</span>
+                <span className={cx("text-center text-[9.5px] leading-tight", a.prasad && "whitespace-nowrap", a.on ? "font-medium text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]" : "text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]")}>{a.label}</span>
               </button>
             ))}
           </div>
         </div>{/* /right */}
       </div>{/* /body */}
+
+      {/* Offer Prasad: the deity's traditional bhog, one tap to offer */}
+      <AnimatePresence>
+        {prasadOpen && (
+          <motion.div
+            data-i18n-new
+            className="absolute inset-0 z-50 flex flex-col justify-end"
+            style={{ background: "rgba(51,41,26,0.28)" }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setPrasadOpen(false)}
+          >
+            <motion.div
+              role="dialog"
+              aria-label="Offer Prasad"
+              className="mx-auto w-full max-w-[560px] rounded-t-3xl bg-[var(--surface)] px-4 pb-[calc(env(safe-area-inset-bottom,0px)+18px)] pt-3"
+              initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }}
+              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full" style={{ background: "var(--line-strong)" }} />
+              <h3 className="font-display text-[16px] text-ink">Offer Prasad</h3>
+              <p className="mt-0.5 text-[11.5px] text-muted">{`Traditional bhog for ${deity.name}`}</p>
+              <div className="mt-3 flex flex-col">
+                {prasadFor(deity.id).map((it, k) => (
+                  <button
+                    key={it.id}
+                    onClick={() => offerPrasad(it)}
+                    className="flex items-center gap-3 py-2.5 text-left"
+                    style={{ borderTop: k ? "1px solid var(--line)" : undefined }}
+                  >
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: "var(--surface-2)" }}>
+                      <PrasadVisual item={it} size={30} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-medium leading-tight text-ink">{it.name}</span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-muted">{it.note}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full px-3 py-1.5 text-[11px] btn-saffron">Offer</span>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
+  );
+}
+
+/** One prasad item's picture: its illustration, its icon, or drawn laddoos. */
+function PrasadVisual({ item, size }: { item: PrasadItem; size: number }) {
+  if (item.img) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={item.img} alt="" width={size} height={size} className="object-contain" style={{ width: size, height: size }} />;
+  }
+  if (item.icon) return <Iconify icon={item.icon} width={size} height={size} />;
+  if (item.drawn) return <Laddoos tint={item.drawn.tint} size={size} />;
+  return null;
+}
+
+/** Three laddoos stacked as on a thali: no emoji or illustration of one exists. */
+function Laddoos({ tint, size }: { tint: string; size: number }) {
+  const id = `laddoo-${tint.slice(1)}`;
+  const ball = (cx: number, cy: number) => (
+    <g key={`${cx}-${cy}`}>
+      <circle cx={cx} cy={cy} r="9" fill={`url(#${id})`} />
+      {[[-3, -3], [2, -4], [4, 1], [-1, 2], [-4, 3], [1, 5]].map(([dx, dy], k) => (
+        <circle key={k} cx={cx + dx} cy={cy + dy} r="0.9" fill="rgba(255,255,255,0.35)" />
+      ))}
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 40 34" width={size} height={size * 0.85} aria-hidden>
+      <defs>
+        <radialGradient id={id} cx="38%" cy="32%" r="70%">
+          <stop offset="0" stopColor="#FFE3A8" />
+          <stop offset="0.45" stopColor={tint} />
+          <stop offset="1" stopColor="#7A3E10" />
+        </radialGradient>
+      </defs>
+      {ball(11, 24)}
+      {ball(29, 24)}
+      {ball(20, 11)}
+    </svg>
+  );
+}
+
+/** The brass thali set before the deity, on a banana leaf, carrying the prasad. */
+function PrasadThali({ item }: { item: PrasadItem }) {
+  return (
+    <div className="relative w-full" style={{ aspectRatio: "5 / 3" }}>
+      {/* a soft warm glow under the plate */}
+      <motion.span
+        className="absolute rounded-full"
+        style={{ left: "-20%", right: "-20%", top: "10%", bottom: "-30%", background: "radial-gradient(ellipse, rgba(255,200,110,0.55) 0%, rgba(255,180,80,0) 65%)" }}
+        animate={{ opacity: [0.6, 1, 0.6] }}
+        transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <svg viewBox="0 0 100 60" className="absolute inset-x-0 bottom-0 w-full" aria-hidden>
+        <defs>
+          <linearGradient id="prasadRim" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#F3CF7A" />
+            <stop offset="1" stopColor="#9A6420" />
+          </linearGradient>
+          <radialGradient id="prasadBed" cx="50%" cy="40%" r="60%">
+            <stop offset="0" stopColor="#F7DC97" />
+            <stop offset="1" stopColor="#C38E3C" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="50" cy="44" rx="48" ry="13" fill="url(#prasadRim)" />
+        <ellipse cx="50" cy="42" rx="41" ry="9.5" fill="url(#prasadBed)" />
+        <path d="M18 42 Q50 26 84 40 Q50 52 18 42 Z" fill="#4F8A3A" opacity="0.92" />
+        <path d="M20 42 Q50 38 82 40" stroke="#88B866" strokeWidth="0.8" fill="none" />
+      </svg>
+      <div className="absolute left-1/2 flex -translate-x-1/2 justify-center" style={{ bottom: "26%", width: "56%" }}>
+        <PrasadVisual item={item} size={44} />
+      </div>
+    </div>
+  );
+}
+
+/** A small brass thali with laddoos, for the Offer Prasad button. */
+function ThaliIcon() {
+  return (
+    <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden>
+      <defs>
+        <linearGradient id="thaliIconRim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#E9BD5E" />
+          <stop offset="1" stopColor="#8E5A1C" />
+        </linearGradient>
+        <radialGradient id="thaliIconLaddoo" cx="38%" cy="32%" r="70%">
+          <stop offset="0" stopColor="#FFE3A8" />
+          <stop offset="0.45" stopColor="#F2A33A" />
+          <stop offset="1" stopColor="#7A3E10" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="24" cy="34" rx="20" ry="6.5" fill="url(#thaliIconRim)" />
+      <ellipse cx="24" cy="33" rx="16.5" ry="4.6" fill="#F2D08A" />
+      <circle cx="17.5" cy="28.5" r="5.2" fill="url(#thaliIconLaddoo)" />
+      <circle cx="30.5" cy="28.5" r="5.2" fill="url(#thaliIconLaddoo)" />
+      <circle cx="24" cy="21.5" r="5.2" fill="url(#thaliIconLaddoo)" />
+    </svg>
   );
 }
 

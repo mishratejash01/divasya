@@ -7,6 +7,7 @@ import * as db from "@/lib/db";
 import { Profile, UserState, EMPTY_STATE } from "@/lib/types";
 import { rashiLabel } from "@/lib/astro";
 import { logEvent } from "@/lib/chat";
+import { AppLang, contentLang, isAppLang, langInfo } from "@/lib/i18n/langs";
 
 // ---------------------------------------------------------------------------
 // Offline copies. Japa done in a tunnel must never vanish, and an offline
@@ -62,13 +63,20 @@ export type ScreenName =
   | "shop" | "product" | "cart" | "checkout" | "sacred"
   | "account" | "profile" | "orders" | "wallet"
   | "journeys" | "reminders" | "journal" | "gita" | "paths"
+  // Dec 2026 wave: feature search, rashifal for every period, transits,
+  // Kundli matching, Kundli-based muhurta, the month calendar, kids corner,
+  // and the 12 Jyotirlinga / 51 Shakti Peetha lists.
+  | "search" | "rashifal" | "transits" | "matching" | "muhurta"
+  | "calendar" | "kids" | "sites"
   // Reached only when a guest taps "Sign in" on a walled screen. Popping back
   // from here returns them to exactly what they were trying to open.
   | "signin";
 
 export type ScreenState = { name: ScreenName; params?: Record<string, unknown> };
 export type PushPayload = { title: string; body: string; tone?: "auspicious" | "info" };
+/** The content language existing screens switch on. See lib/i18n/langs.ts. */
 export type Lang = "en" | "hi";
+export type { AppLang };
 
 type Ctx = {
   // auth / profile
@@ -104,8 +112,12 @@ type Ctx = {
   clearPush: () => void;
   haptic: (pattern?: number | number[]) => void;
   // language
+  /** content language: "hi" only when Hindi is picked, otherwise "en" */
   lang: Lang;
-  setLang: (l: Lang) => void;
+  /** the interface language the person picked, one of seven */
+  uiLang: AppLang;
+  /** pick any of the seven; `lang` follows */
+  setLang: (l: AppLang) => void;
 };
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -164,6 +176,7 @@ const PREVIEW_PROFILE: Profile = {
   rashi: null,
   nakshatra: null,
   onboarded: true,
+  interests: ["kundli", "mantra", "temples"],
 };
 
 const PREVIEW_STATE: UserState = {
@@ -185,7 +198,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [screen, setScreen] = useState<ScreenState>({ name: "home" });
   const [history, setHistory] = useState<ScreenState[]>([]);
   const [push, setPush] = useState<PushPayload | null>(null);
-  const [lang, setLangState] = useState<Lang>("en");
+  const [uiLang, setUiLangState] = useState<AppLang>("en");
+  const lang: Lang = contentLang(uiLang);
 
   // Keep the current screen across a refresh. The first render stays on home to
   // match the server HTML (no hydration mismatch); the screen you were on is
@@ -509,15 +523,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, []);
 
-  // Language preference (EN / हिं) — remembered across sessions. Read after mount
-  // so server and first client render agree; localStorage is not available on SSR.
+  // Language preference (seven languages) — remembered across sessions. Read
+  // after mount so server and first client render agree; localStorage is not
+  // available on SSR. Stored values from before ("en" | "hi") stay valid.
   useEffect(() => {
-    try { const v = localStorage.getItem("divasya-lang"); if (v === "hi" || v === "en") setLangState(v); } catch {}
+    try { const v = localStorage.getItem("divasya-lang"); if (isAppLang(v)) setUiLangState(v); } catch {}
   }, []);
-  const setLang = useCallback((l: Lang) => {
-    setLangState(l);
+  const setLang = useCallback((l: AppLang) => {
+    setUiLangState(l);
     try { localStorage.setItem("divasya-lang", l); } catch {}
   }, []);
+  useEffect(() => {
+    try { document.documentElement.lang = langInfo(uiLang).bcp47; } catch {}
+  }, [uiLang]);
 
   const addJapa = useCallback((n = 1) => {
     apply((s) => {
@@ -610,7 +628,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         punya: stats.punya, wallet: stats.wallet,
         addJapa, addPunya, addWallet, spendWallet,
         push, sendPush, clearPush: () => setPush(null), haptic,
-        lang, setLang,
+        lang, uiLang, setLang,
       }}
     >
       {children}

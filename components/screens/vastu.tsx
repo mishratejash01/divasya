@@ -686,7 +686,7 @@ function EntranceTab() {
 type ChatMsg = { role: "user" | "assistant"; content: string };
 
 function GuruTab({ seed, context }: { seed: string | null; context: string }) {
-  const { profile, lang } = useApp();
+  const { profile, uiLang } = useApp();
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState(seed ?? "");
   const [busy, setBusy] = useState(false);
@@ -705,7 +705,7 @@ function GuruTab({ seed, context }: { seed: string | null; context: string }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: next, lang, context,
+          messages: next, lang: uiLang, context,
           profile: { name: profile?.name, rashi: profile?.rashi },
         }),
       });

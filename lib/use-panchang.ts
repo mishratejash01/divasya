@@ -2,9 +2,11 @@
 
 // Client hook: fetches the jyotish-grade panchang from /api/panchang (the engine
 // is server-only) with the user's location, refreshing periodically so the
-// choghadiya/NOW stays current.
+// choghadiya/NOW stays current. With no coords given, the place is the person's
+// own (useUserCoords: profile location, Hyderabad only when none is known).
 
 import { useEffect, useState } from "react";
+import { useUserCoords } from "./user-coords";
 
 export interface HomePanchang {
   tithiDisplay: string;
@@ -20,8 +22,6 @@ export interface HomePanchang {
   active: { name: string; good: boolean; to: string; toISO: string } | null;
   precision?: string;
 }
-
-const DEFAULT = { lat: 17.385, lon: 78.4867, tz: "Asia/Kolkata" };
 
 export interface ChoghadiyaSlot { name: string; good: boolean; night: boolean; from: string; to: string; active: boolean }
 export interface FullPanchang {
@@ -40,10 +40,19 @@ export interface FullPanchang {
   home: HomePanchang;
 }
 
+type Coords = { lat: number; lon: number; tz: string; label?: string };
+
+/** The coords asked for, else the person's own. `place` is a short name for display. */
+function usePlace(coords?: Coords): { c: Coords; place: string | undefined } {
+  const own = useUserCoords(); // always called: hooks cannot be conditional
+  const c = coords || own;
+  return { c, place: coords ? coords.label : own.label };
+}
+
 /** Full detail panchang for the Panchang screen. */
-export function useFullPanchang(coords?: { lat: number; lon: number; tz: string }): { data: FullPanchang | null } {
+export function useFullPanchang(coords?: Coords): { data: FullPanchang | null; place?: string } {
   const [data, setData] = useState<FullPanchang | null>(null);
-  const c = coords || DEFAULT;
+  const { c, place } = usePlace(coords);
   useEffect(() => {
     let on = true;
     const load = async () => {
@@ -57,16 +66,17 @@ export function useFullPanchang(coords?: { lat: number; lon: number; tz: string 
     const id = setInterval(load, 120000);
     return () => { on = false; clearInterval(id); };
   }, [c.lat, c.lon, c.tz]);
-  return { data };
+  return { data, place };
 }
 
-export function usePanchang(coords?: { lat: number; lon: number; tz: string }): {
+export function usePanchang(coords?: Coords): {
   panchang: HomePanchang | null;
   loading: boolean;
+  place?: string;
 } {
   const [panchang, setPanchang] = useState<HomePanchang | null>(null);
   const [loading, setLoading] = useState(true);
-  const c = coords || DEFAULT;
+  const { c, place } = usePlace(coords);
 
   useEffect(() => {
     let on = true;
@@ -83,5 +93,5 @@ export function usePanchang(coords?: { lat: number; lon: number; tz: string }): 
     return () => { on = false; clearInterval(id); };
   }, [c.lat, c.lon, c.tz]);
 
-  return { panchang, loading };
+  return { panchang, loading, place };
 }

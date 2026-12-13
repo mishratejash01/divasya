@@ -17,6 +17,10 @@ import {
   type Festival, type Shloka,
 } from "@/lib/catalog";
 import { useFullPanchang, usePanchang, type ChoghadiyaSlot } from "@/lib/use-panchang";
+import { ShareButton } from "../share-button";
+import { ExplainThis } from "../explain-this";
+import { festivalText, panchangText } from "@/lib/share-text";
+import { DEFAULT_COORDS } from "@/lib/user-coords";
 
 function Header({ title, sub, gradient, shadow, art }: {
   title: string; sub?: string; gradient?: string; shadow?: string; art?: string;
@@ -242,8 +246,9 @@ function FarmaanSeal({ phase }: { phase: FarmaanPhase }) {
 }
 
 export function PanchangScreen() {
-  const { data: p } = useFullPanchang();
+  const { data: p, place: herePlace } = useFullPanchang();
   const phase = useFarmaanPhase(!!p);
+  const { lang } = useApp();
   if (!p) return <div className="h-full pt-24 text-center text-muted">Computing panchang…</div>;
   const daySlots = p.choghadiya.filter((c) => !c.night);
   const nightSlots = p.choghadiya.filter((c) => c.night);
@@ -269,6 +274,37 @@ export function PanchangScreen() {
     { code: "gulika", sa: "गुलिक", en: "Gulika Kaal", why: "Avoid travel and signing", art: "/panchang/gulika.webp" },
   ];
   const ganesha = deityById("ganesha");
+  // The panchang is computed for the person's own place (useUserCoords inside
+  // useFullPanchang), so that is the place the share and the explanation name.
+  const place = herePlace ?? DEFAULT_COORDS.label;
+  const rahu = kaal("rahu_kaal");
+  // Only the day's fixed values, so the 2-minute refresh keeps the same
+  // explanation instead of asking again.
+  const explainPayload = {
+    date: p.home.dateLabel,
+    place,
+    vaara: p.vaara.name_en,
+    tithi: { name: p.tithi.name, paksha: paksha, endsAt: p.tithi.endsAt },
+    nakshatra: { name: p.nakshatra.name, endsAt: p.nakshatra.endsAt },
+    yoga: { name: p.yoga.name },
+    karana: { name: p.karana.name },
+    sunrise: p.sun.rise,
+    sunset: p.sun.set,
+    rahuKaal: rahu ? `${rahu.from} to ${rahu.to}` : null,
+    masa: `${p.masa.amanta}${p.masa.isAdhika ? " (Adhika)" : ""}`,
+  };
+  const shareText = () => panchangText({
+    dateLabel: p.home.dateLabel,
+    weekday: p.vaara.name_en,
+    place,
+    tithi: { paksha: p.tithi.paksha, name: p.tithi.name, endsAt: p.tithi.endsAt },
+    nakshatra: { name: p.nakshatra.name, endsAt: p.nakshatra.endsAt },
+    yoga: { name: p.yoga.name, endsAt: p.yoga.endsAt },
+    sunrise: p.sun.rise,
+    sunset: p.sun.set,
+    rahuKaal: rahu ? { from: rahu.from, to: rahu.to } : null,
+    lang,
+  });
   const chogRows = (slots: ChoghadiyaSlot[]) =>
     slots.map((c, i) => (
       <div key={i} className="flex items-center gap-3 px-1 py-1.5"
@@ -327,6 +363,7 @@ export function PanchangScreen() {
               <div className="text-[12px]" style={{ color: F_INK }}>{p.vaara.name_en}</div>
               <div className="mt-1 text-[9.5px] leading-snug" style={{ color: F_MUT }}>{p.masa.amanta} {paksha} पक्ष · विक्रम संवत् {p.samvat.vikram} · शक {p.samvat.shaka}</div>
               {p.home.vrat && <div className="mt-2 flex justify-center"><Pill tone="gold">{p.home.vrat}</Pill></div>}
+              <div className="mt-3 flex justify-center"><ShareButton text={shareText} /></div>
             </div>
 
           <FHeading sa="पञ्चाङ्ग" en="The Five Limbs" />
@@ -344,6 +381,10 @@ export function PanchangScreen() {
                 {l.until && <div className="shrink-0 text-right text-[10px] tnum" style={{ color: F_GOLD }}>till<br />{l.until}</div>}
               </div>
             ))}
+          </div>
+
+          <div className="pt-3">
+            <ExplainThis kind="panchang" payload={explainPayload} />
           </div>
 
           <FHeading sa="सूर्य व चन्द्र" en="Sun & Moon" />
@@ -520,6 +561,18 @@ export function FestivalsScreen() {
           </div>
           {(hero.about || hero.about_hi) && <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">{tr(lang, hero.about, hero.about_hi)}</p>}
           {(hero.muhurat || hero.muhurat_hi) && <div className="mt-2 text-[11px] text-gold">{lang === "hi" ? "मुहूर्त" : "Muhurat"} · {tr(lang, hero.muhurat, hero.muhurat_hi)}</div>}
+          <div className="mt-3">
+            <ShareButton
+              text={() => festivalText({
+                name: tr(lang, hero.name, hero.name_hi),
+                deva: hero.deva,
+                date: hero.date,
+                about: tr(lang, hero.about, hero.about_hi),
+                muhurat: tr(lang, hero.muhurat, hero.muhurat_hi),
+                lang,
+              })}
+            />
+          </div>
         </div>
       )}
 

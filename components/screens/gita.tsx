@@ -5,6 +5,8 @@ import { CaretDown, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { ScreenHeader } from "../ui";
 import { Iconify } from "../iconify";
+import { ShareButton } from "../share-button";
+import { gitaVerseText } from "@/lib/share-text";
 
 /* ────────────────────────────────────────────────────────────────
    Bhagavad Gita — the Verse Experience.
@@ -231,6 +233,7 @@ function cleanShlok(s: string): string {
 
 export function GitaScreen() {
   const { back, haptic } = useApp();
+  const { lang } = useApp();
   const [data, setData] = useState<GitaData | null>(null);
   const [ch, setCh] = useState(2);
   const [v, setV] = useState(47);
@@ -396,6 +399,17 @@ export function GitaScreen() {
                       </Layer>
                     </>
                   )}
+                </div>
+
+                {/* the verse as shown: Sanskrit, then the meaning in the reader's language */}
+                <div className="mt-3 flex justify-center">
+                  <ShareButton
+                    text={() => gitaVerseText({
+                      chapter: ch, verse: v, sanskrit: shlokLines,
+                      translation: lang === "hi" ? (gv.h || gv.e) : gv.e,
+                      lang,
+                    })}
+                  />
                 </div>
 
                 <div className="mt-5 flex flex-col items-center gap-1.5">

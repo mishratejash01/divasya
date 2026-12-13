@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CaretRight } from "@phosphor-icons/react";
+import { CaretRight, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { PageHeader } from "../page-header";
 import { SACRED_STATES, loadSacredState, type SacredState, type SacredStateRef } from "@/lib/hidden-sacred";
+import { Iconify } from "../iconify";
+import { openDirections } from "@/lib/maps";
+import { hiddenTempleMaps, searchHiddenSacred } from "@/lib/sacred-sites";
 
 /**
  * The Hidden Sacred — lesser-known temples, state by state.
@@ -47,6 +50,7 @@ function useSacredState(id: string) {
 
 function AllStates() {
   const { back, go, lang } = useApp();
+  const [q, setQ] = useState("");
   const total = SACRED_STATES.reduce((n, s) => n + s.temples.length, 0);
   return (
     <div className="h-full overflow-y-auto no-scrollbar screen-bottom">
@@ -70,12 +74,90 @@ function AllStates() {
           </div>
         </div>
       </div>
+      <TempleSearch q={q} setQ={setQ} />
+      {q.trim() ? (
+        <TempleResults q={q} onClear={() => setQ("")} />
+      ) : (
       <div className="grid grid-cols-2 gap-x-3 gap-y-5 gutter pt-5 pb-6">
         {SACRED_STATES.map((s, i) => (
           <StateCard key={s.id} s={s} i={i} onOpen={() => go("sacred", { state: s.id })} />
         ))}
       </div>
+      )}
     </div>
+  );
+}
+
+/* ---------- search across every state, with directions ---------- */
+
+function TempleSearch({ q, setQ }: { q: string; setQ: (v: string) => void }) {
+  return (
+    <div className="gutter-m mt-4 flex items-center gap-2 rounded-2xl px-3 py-2.5 surface" data-i18n-new>
+      <MagnifyingGlass size={15} className="shrink-0 text-muted" />
+      <input
+        // text, not search: the native clear cross would double ours
+        type="text"
+        inputMode="search"
+        enterKeyHint="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Search temple, place, deity or state"
+        aria-label="Search temples"
+        className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-muted"
+      />
+      {q && (
+        <button onClick={() => setQ("")} aria-label="Clear search" className="shrink-0 text-muted"><X size={13} /></button>
+      )}
+    </div>
+  );
+}
+
+function TempleResults({ q, onClear }: { q: string; onClear: () => void }) {
+  const { go } = useApp();
+  const hits = searchHiddenSacred(SACRED_STATES, q);
+  if (!hits.length) {
+    return (
+      <div className="gutter pt-10 pb-6 text-center" data-i18n-new>
+        <p className="text-[12.5px] text-ink">No temple matches that search.</p>
+        <button onClick={onClear} className="mt-3 rounded-full px-4 py-2 text-[11.5px] btn-saffron">Clear search</button>
+      </div>
+    );
+  }
+  return (
+    <div className="gutter pt-2 pb-6" data-i18n-new>
+      <p className="pb-1 text-[11px] text-muted tnum">{hits.length === 1 ? "1 temple found" : `${hits.length} temples found`}</p>
+      <div className="flex flex-col">
+        {hits.map(({ state, temple: t }, i) => (
+          <div key={t.id} className="flex items-start gap-3 py-3" style={{ borderTop: i ? "1px solid var(--line)" : "none" }}>
+            {/* the row opens the story; Directions sits beside it, never nested in the button */}
+            <button onClick={() => go("sacred", { state: state.id, temple: t.id })} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img loading="lazy" src={`/hidden-sacred/t/${t.id}.webp`} alt="" className="h-[56px] w-[56px] shrink-0 object-contain" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-medium leading-snug text-ink">{t.name}</span>
+                <span className="mt-0.5 block text-[11px] text-muted">{t.place ? `${t.place}, ${state.name}` : state.name}</span>
+                <span className="mt-1 line-clamp-2 block text-[12px] italic leading-snug text-ink-dim">{t.essence}</span>
+              </span>
+            </button>
+            <DirectionsButton onClick={() => openDirections(hiddenTempleMaps(state, t))} compact />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DirectionsButton({ onClick, compact }: { onClick: () => void; compact?: boolean }) {
+  const { haptic } = useApp();
+  return (
+    <button
+      onClick={() => { haptic(6); onClick(); }}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-medium btn-saffron ${compact ? "mt-0.5 px-3 py-1.5 text-[11.5px]" : "px-3.5 py-1.5 text-[12px]"}`}
+      data-i18n-new
+    >
+      <Iconify icon="solar:map-arrow-right-bold-duotone" width={compact ? 15 : 16} />
+      Get directions
+    </button>
   );
 }
 
@@ -225,6 +307,9 @@ function TempleStory({ stateRef, templeId }: { stateRef: SacredStateRef; templeI
           {String(idx + 1).padStart(2, "0")} / {String(stateRef.temples.length).padStart(2, "0")}
         </div>
         <h2 className="mt-1.5 font-display text-[22px] leading-tight text-ink">{ref.essence}</h2>
+        <div className="mt-3">
+          <DirectionsButton onClick={() => openDirections(hiddenTempleMaps(stateRef, ref))} />
+        </div>
 
         <div className="mt-4 text-[13.5px] leading-[1.75] text-ink">
           {temple ? (

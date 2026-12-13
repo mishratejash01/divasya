@@ -1,4 +1,5 @@
 import { Profile } from "./types";
+import type { AppLang } from "./i18n/langs";
 
 export type ChatMsg = { role: "user" | "assistant"; content: string };
 export type ChatResult = { text: string; fallback: boolean };
@@ -15,7 +16,8 @@ export async function streamChat(
     astrologerId?: string;
     messages: ChatMsg[];
     profile?: Partial<Profile> | null;
-    lang?: "en" | "hi";
+    /** any of the seven app languages (lib/i18n/langs.ts) */
+    lang?: AppLang;
   },
   onDelta: (chunk: string, full: string) => void
 ): Promise<ChatResult> {

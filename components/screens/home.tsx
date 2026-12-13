@@ -10,6 +10,7 @@ import { DeityPortrait, DevotionalIllustration, cx, type DevotionalIllustrationN
 import { Iconify } from "../iconify";
 import { HomeHorizon } from "../home-horizon";
 import { HomeMood } from "../home-mood";
+import { HomeForYou } from "../home-for-you";
 import { HomePromo } from "../home-promo";
 import { ScreenParked } from "../reveal-text";
 import { StateCard } from "./hidden-sacred";
@@ -95,6 +96,8 @@ const TABS: { id: string; label: string; art: string; to?: ScreenName; params?: 
   { id: "store", label: "Store", art: "/home/tools/store.webp" },
   { id: "tools", label: "Guides", art: "/home/trust/tradition.webp", to: "category", params: { id: "tools" } },
   { id: "library", label: "Library", art: "/home/tools/darshan.webp" },
+  // every other feature, grouped — the full map of the app
+  { id: "more", label: "More", art: "/home/trust/tradition.webp", to: "menu" },
 ];
 
 // Poster verses. Unlike festival dates these are safe to hold locally: they are
@@ -575,7 +578,18 @@ export function HomeScreen() {
               }}
             />
           </button>
-          <div className="ml-auto flex shrink-0 items-center gap-3.5">
+          {/* search every feature by name, everyday word or translated name */}
+          <button
+            onClick={() => { haptic(6); go("search"); }}
+            aria-label="Search features"
+            data-i18n-new
+            className="ml-auto flex min-w-0 flex-1 items-center gap-2 rounded-full px-3 py-2 text-left"
+            style={{ background: "rgba(255,255,255,0.14)", maxWidth: 220 }}
+          >
+            <Iconify icon="solar:magnifer-linear" width={17} height={17} className="shrink-0 text-white" />
+            <span className="truncate text-[12.5px] text-white">Search</span>
+          </button>
+          <div className="flex shrink-0 items-center gap-3.5">
             <button
               ref={bellRef}
               aria-label="Notifications"
@@ -650,6 +664,8 @@ export function HomeScreen() {
 
       {/* How is your mind today? — the day shaped around the person's mood */}
       <HomeMood />
+      {/* shortcuts picked from the interests chosen at onboarding; nothing when none */}
+      <HomeForYou />
 
       {/* Promo carousel — deep-jewel banners for the key journeys. */}
       <div className="reveal pt-2 lg:col-span-2">

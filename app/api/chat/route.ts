@@ -1,4 +1,5 @@
 import { jyotishiSystem, deitySystem, consultSystem, languageRule } from "@/lib/prompts";
+import { isAppLang, contentLang, type AppLang } from "@/lib/i18n/langs";
 import { deityById, astrologerById } from "@/lib/demo";
 import { supabaseAdmin } from "@/lib/supabase";
 import { Profile } from "@/lib/types";
@@ -121,10 +122,12 @@ export async function POST(req: Request) {
   if (mode === "deity") system = deitySystem(await loadDeity(body.deityId || profile.deity_id), profile, chart, today);
   else if (mode === "consult") system = consultSystem(await loadAstrologer(body.astrologerId || "a1"), profile, chart, today);
   else system = jyotishiSystem(profile, chart, today);
-  const lang: "en" | "hi" = body.lang === "hi" ? "hi" : "en";
+  // any of the seven app languages; the canned offline reply exists in en/hi
+  const uiLang: AppLang = isAppLang(body.lang) ? body.lang : "en";
+  const lang = contentLang(uiLang);
   system += `
 
-${languageRule(lang)}`;
+${languageRule(uiLang)}`;
 
   const key = process.env.GEMINI_API_KEY;
   const fallbackHeaders = { "Content-Type": "text/plain; charset=utf-8", "X-Divasya-Mode": "fallback" };
