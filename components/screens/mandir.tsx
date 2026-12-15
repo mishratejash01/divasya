@@ -256,7 +256,7 @@ export function MandirScreen() {
         </span>
       </>
     );
-  } else if (aarti) {
+  } else if (aarti && !ios) {
     const sub = blessed
       ? t("Darshan complete, +21 punya", "दर्शन सम्पूर्ण, +21 पुण्य")
       : audioMsg === "missing" ? t(`Aarti audio for ${deity.name} is coming soon`, `${deity.deva} की आरती का स्वर जल्द आएगा`)
@@ -288,6 +288,10 @@ export function MandirScreen() {
         </span>
       </>
     );
+  } else if (aarti) {
+    // iOS: no now-playing strip while the aarti runs, as before - no aarti
+    // audio plays there (see startSong), so there is nothing to show or pause.
+    line = null;
   } else {
     line = <p className={hi ? "font-deva" : undefined}>{lit ? t("Now begin the aarti", "अब आरती शुरू कीजिए") : t("Light the diya, then begin the aarti", "दीया जलाइए, फिर आरती शुरू कीजिए")}</p>;
   }
