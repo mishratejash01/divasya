@@ -14,7 +14,7 @@ export const SHARE_URL = "https://divasya.life";
 
 /** Every shared message ends the way Aaj ka Sandesh already does, plus the site. */
 export function withSignature(text: string): string {
-  return `${text.trim()}\n\nShared via Divasya · ${SHARE_URL}`;
+  return `${text.trim()}\n\nShared via Divasya: ${SHARE_URL}`;
 }
 
 export function whatsAppUrl(text: string): string {

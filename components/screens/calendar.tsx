@@ -1,578 +1,566 @@
 "use client";
 
-// The Hindu calendar: a month grid (Sunday first) for the person's own place,
-// read in the regional reckoning they choose, a detail panel for the tapped
-// date, and a search over upcoming vrats and festivals. Every time is shown in
-// the calendar's own zone, so a day reads the same wherever it is opened.
-
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CaretLeft, CaretRight, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { CalendarBlank, CaretDown, CaretLeft, CaretRight, Check, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { cx, FilterChips } from "../ui";
-import { PageHeader } from "../page-header";
-import { Iconify } from "../iconify";
 import { useUserCoords } from "@/lib/user-coords";
-// Types only: the engine behind them is server-side.
+import { SYSTEMS, isSystem, type CalDay, type CalMonth, type ObservanceId, type RegionalSystem, type SearchHit } from "@/lib/calendar/types";
+import { BottomSheet } from "../muhurat/sheet";
+import { computePanchang as quickPanchang } from "@/lib/panchang";
+import { sunriseSunset } from "@/lib/astro-core";
+import { useCatalog, getFestivals, tr, type Festival } from "@/lib/catalog";
 import {
-  SYSTEMS, isSystem,
-  type CalDay, type CalMonth, type CalObservance, type NamedSpan, type RegionalSystem, type SearchHit, type TithiSpan,
-} from "@/lib/calendar/types";
+  AVOID, MONTH, STAR, WEEKDAY, YOGA,
+  chogWord, fmtMin, lunarSpecial, masaIndex, masaWord, masaWordAt, resolvePlace, tithiLong, tithiNext,
+  toMin, useDayPanchang, useNowMinutes, type Lang, type Place,
+} from "../panchang/core";
+import { MoonPhase, ageFromTithi } from "../panchang/moon";
+import s from "./calendar.module.css";
 
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const WD_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
+const T = {
+  en: {
+    title: "Hindu Calendar", today: "Today", prev: "Previous month", next: "Next month", back: "Back",
+    wk: ["S", "M", "T", "W", "T", "F", "S"], fast: "Fast day", fest: "Festival",
+    star: "Star of the day", quality: "Day's quality", month: "Hindu month", year: "Hindu year",
+    sm: "Sun and Moon", sunrise: "Sunrise", sunset: "Sunset", moonrise: "Moonrise", moonset: "Moonset",
+    rightNow: "Right now", best: "Best time of the day", good: "A good time", wait: "Better to wait", none: "No good time today",
+    through: "Through the day", avoid: "Better to avoid", now: "Now", avoidPre: "Avoid", to: "to", until: "until",
+    waiting: "Working out the hours of this day",
+    calendar: (name: string) => `${name} calendar`, which: "Which calendar do you follow?",
+    find: "Search festivals and fasts", clear: "Clear search", searching: "Searching the next 12 months",
+    found: (n: number) => (n === 1 ? "1 date in the next 12 months" : `${n} dates in the next 12 months`),
+    nothing: "Nothing by that name in the next 12 months. Try Ekadashi, Full moon, New moon, Pradosh or a festival name.",
+    searchFailed: "Could not search right now. Please try again.",
+    keptOn: (name: string, date: string) => `${name} is kept on ${date}`,
+  },
+  hi: {
+    title: "हिन्दू कैलेंडर", today: "आज", prev: "पिछला महीना", next: "अगला महीना", back: "वापस",
+    wk: ["र", "सो", "मं", "बु", "गु", "शु", "श"], fast: "व्रत", fest: "त्योहार",
+    star: "आज का नक्षत्र", quality: "योग", month: "हिन्दू मास", year: "विक्रम संवत",
+    sm: "सूर्य और चंद्र", sunrise: "सूर्योदय", sunset: "सूर्यास्त", moonrise: "चंद्रोदय", moonset: "चंद्रास्त",
+    rightNow: "अभी", best: "दिन का सबसे शुभ समय", good: "शुभ समय", wait: "रुकना अच्छा", none: "आज कोई शुभ समय नहीं",
+    through: "दिन भर", avoid: "इनसे बचें", now: "अभी", avoidPre: "न करें", to: "से", until: "तक",
+    waiting: "इस दिन के समय तैयार हो रहे हैं",
+    calendar: (name: string) => `${name} पंचांग`, which: "आप कौन-सा पंचांग मानते हैं?",
+    find: "त्योहार और व्रत खोजें", clear: "खोज साफ़ करें", searching: "अगले 12 महीनों में खोज रहे हैं",
+    found: (n: number) => `अगले 12 महीनों में ${n} तिथियाँ`,
+    nothing: "अगले 12 महीनों में इस नाम से कुछ नहीं मिला। एकादशी, पूर्णिमा, अमावस्या, प्रदोष या किसी त्योहार का नाम लिखें।",
+    searchFailed: "अभी खोज नहीं हो सकी। फिर से कोशिश करें।",
+    keptOn: (name: string, date: string) => `${name} ${date} को रखा जाएगा`,
+  },
+} as const;
+
+// The regional calendars of the calendar engine, named in each language.
+const SYSTEM_NAME: Record<RegionalSystem, { en: string; hi: string }> = {
+  north: { en: "North Indian", hi: "उत्तर भारतीय" },
+  gujarati: { en: "Gujarati", hi: "गुजराती" },
+  marathi: { en: "Marathi", hi: "मराठी" },
+  telugu: { en: "Telugu", hi: "तेलुगु" },
+  kannada: { en: "Kannada", hi: "कन्नड़" },
+  tamil: { en: "Tamil", hi: "तमिल" },
+  malayalam: { en: "Malayalam", hi: "मलयालम" },
+};
 const SYSTEM_KEY = "divasya:calendar:system";
 // The interface language is the best first guess at a tradition.
 const SYSTEM_FOR_LANG: Record<string, RegionalSystem> = { ta: "tamil", te: "telugu", kn: "kannada", mr: "marathi" };
-
-const parts = (iso: string) => iso.split("-").map(Number) as [number, number, number];
-const niceDate = (iso: string) => { const [y, m, d] = parts(iso); return `${d} ${MON[m - 1]} ${y}`; };
-const shortDate = (iso: string) => { const [, m, d] = parts(iso); return `${d} ${MON[m - 1]}`; };
-/** The same date as separate text pieces, so the weekday and month names translate. */
-function LongDate({ iso, wd }: { iso: string; wd: number }) {
-  const [y, m, d] = parts(iso);
-  return <>{WEEKDAYS[wd]}, {d} {MONTHS[m - 1]} {y}</>;
-}
-
-/** The civil date of an instant in tz, "YYYY-MM-DD". */
-const dateIn = (ms: number | string, tz: string) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
-const timeIn = (iso: string | null, tz: string) =>
-  iso ? new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso)) : "—";
-/** A time, with the date in front when it falls on another civil day than `day`. */
-const stamp = (iso: string, day: string, tz: string) => {
-  const d = dateIn(iso, tz);
-  return d === day ? timeIn(iso, tz) : `${shortDate(d)}, ${timeIn(iso, tz)}`;
-};
-const tithiLabel = (t: TithiSpan) =>
-  t.num === 15 || t.num === 30 ? t.name : `${t.paksha === "shukla" ? "Shukla" : "Krishna"} ${t.name}`;
-
 function initialSystem(uiLang: string): RegionalSystem {
   try {
-    const s = localStorage.getItem(SYSTEM_KEY);
-    if (isSystem(s)) return s;
-  } catch {}
+    const v = localStorage.getItem(SYSTEM_KEY);
+    if (isSystem(v)) return v;
+  } catch { /* storage blocked */ }
   return SYSTEM_FOR_LANG[uiLang] ?? "north";
 }
 
+// The engine's monthly observances, in the screen's plain words; full and new
+// moon read as festival days, the rest as fasts.
+const OBS: Record<ObservanceId, { en: string; hi: string; k: "fast" | "fest" }> = {
+  ekadashi: { en: "Ekadashi fast", hi: "एकादशी व्रत", k: "fast" },
+  pradosh: { en: "Pradosh fast", hi: "प्रदोष व्रत", k: "fast" },
+  purnima: { en: "Full moon", hi: "पूर्णिमा", k: "fest" },
+  amavasya: { en: "New moon", hi: "अमावस्या", k: "fest" },
+  sankashti: { en: "Sankashti Chaturthi", hi: "संकष्टी चतुर्थी", k: "fast" },
+  vinayaka: { en: "Vinayaka Chaturthi", hi: "विनायक चतुर्थी", k: "fast" },
+  shivaratri: { en: "Monthly Shivaratri", hi: "मासिक शिवरात्रि", k: "fast" },
+  kalashtami: { en: "Kalashtami", hi: "कालाष्टमी", k: "fast" },
+};
+const obsWord = (id: string, fallback: string, L: Lang) => {
+  const o = OBS[id as ObservanceId];
+  return o ? o[L] : fallback;
+};
+
+type YMD = { y: number; m: number; d: number };
+const ymdOf = (iso: string): YMD => { const [y, m, d] = iso.split("-").map(Number); return { y, m: m - 1, d }; };
+const sameDay = (a: YMD, b: YMD) => a.y === b.y && a.m === b.m && a.d === b.d;
+const isoDate = ({ y, m, d }: YMD) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const minsOf = (d: Date | null) => (d ? d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 : NaN);
+
+/** The day's lunar facts at its sunrise, computed on the device (instant, for the grid and the first paint). */
+function quickDay({ y, m, d }: YMD, lat: number, lon: number) {
+  const noon = new Date(y, m, d, 12, 0, 0);
+  const { sunrise, sunset } = sunriseSunset(noon, lat, lon);
+  const at = sunrise ? new Date(sunrise.getTime() + 5 * 60000) : new Date(y, m, d, 6, 30);
+  const p = quickPanchang(at, { lat, lon });
+  return {
+    at,
+    tithiIdx: p.tithi.index,
+    star: p.nakshatra.index,
+    yoga: p.yoga.index,
+    masaIdx: masaIndex(p.masa),
+    rise: minsOf(sunrise),
+    set: minsOf(sunset),
+  };
+}
+
+/** Vikram year from the Gregorian date and the Hindu month (the year turns at Chaitra). */
+const vikramOf = (y: number, m: number, masaIdx: number) => (m >= 3 ? y + 57 : m <= 1 ? y + 56 : masaIdx === 0 ? y + 57 : y + 56);
+
 export function CalendarScreen() {
-  const { back, screen, haptic, uiLang } = useApp();
+  const { back, haptic, profile, lang, uiLang, screen } = useApp();
+  const L: Lang = lang === "hi" ? "hi" : "en";
+  const t = T[L];
+  // where the person lives: the geocoded profile place, else the nearest known city
   const coords = useUserCoords();
-  const { tz } = coords;
-  const today = dateIn(Date.now(), tz);
+  const fallback = useMemo(() => resolvePlace(profile?.current_location), [profile?.current_location]);
+  const place: Place = useMemo(
+    () => (coords.source === "profile" ? { lat: coords.lat, lon: coords.lon, tz: coords.tz, name: coords.label, nameHi: coords.label } : fallback),
+    [coords.source, coords.lat, coords.lon, coords.tz, coords.label, fallback],
+  );
+  const festivals = useCatalog<Festival[]>(getFestivals, []);
+  const festById = useMemo(() => new Map(festivals.map((f) => [String(f.id), f])), [festivals]);
+  const festName = (id: string, name: string) => {
+    const f = festById.get(id);
+    return f ? tr(L, f.name, f.name_hi) : name;
+  };
+  const nowMin = useNowMinutes(place.tz);
 
-  const params = screen.params ?? {};
-  const paramSearch = typeof params.search === "string" ? params.search : "";
-  const paramDate = typeof params.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : null;
+  const now = new Date();
+  const today: YMD = { y: now.getFullYear(), m: now.getMonth(), d: now.getDate() };
+  // another screen may open a date or a search
+  const dateParam = screen.params?.date;
+  const askedDate = typeof dateParam === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? ymdOf(dateParam) : null;
+  const [view, setView] = useState(() => (askedDate ? { y: askedDate.y, m: askedDate.m } : { y: today.y, m: today.m }));
+  const [sel, setSel] = useState<YMD>(() => askedDate ?? today);
 
+  const [slide, setSlide] = useState<0 | 1 | -1>(0);
+  const [slideKey, setSlideKey] = useState(0);
+
+  // the regional calendar the person follows
   const [system, setSystem] = useState<RegionalSystem>(() => initialSystem(uiLang));
-  const [ym, setYm] = useState(() => { const [y, m] = parts(paramDate ?? today); return { y, m }; });
-  const [selected, setSelected] = useState<string>(paramDate ?? today);
-  const [data, setData] = useState<CalMonth | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState(paramSearch);
-  const detailRef = useRef<HTMLDivElement>(null);
-
-  const chooseSystem = (s: string) => {
-    if (!isSystem(s)) return;
-    haptic(6);
-    setSystem(s);
-    try { localStorage.setItem(SYSTEM_KEY, s); } catch {}
+  const [sysSheet, setSysSheet] = useState(false);
+  const chooseSystem = (x: RegionalSystem) => {
+    haptic(12);
+    setSystem(x);
+    setSysSheet(false);
+    try { localStorage.setItem(SYSTEM_KEY, x); } catch { /* storage blocked */ }
   };
 
+  // the month from the calendar engine: observances kept by their rules,
+  // festivals, and the regional month and year of each day
+  const [cal, setCal] = useState<CalMonth | null>(null);
   useEffect(() => {
     let on = true;
-    setBusy(true);
-    setErr(null);
     const q = new URLSearchParams({
-      year: String(ym.y), month: String(ym.m), system,
-      lat: String(coords.lat), lon: String(coords.lon), tz: coords.tz,
+      year: String(view.y), month: String(view.m + 1), system,
+      lat: String(place.lat), lon: String(place.lon), tz: place.tz,
     });
     fetch(`/api/calendar?${q}`)
-      .then(async (r) => {
-        const d = await r.json().catch(() => null);
-        if (!on) return;
-        if (!r.ok || !d?.days) { setErr("Could not compute this month. Please try again."); return; }
-        setData(d as CalMonth);
-      })
-      .catch(() => { if (on) setErr("Could not compute this month. Please try again."); })
-      .finally(() => { if (on) setBusy(false); });
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: CalMonth | null) => { if (on && d?.days) setCal(d); })
+      .catch(() => { /* the phone's own numbers stand in */ });
     return () => { on = false; };
-  }, [ym.y, ym.m, system, coords.lat, coords.lon, coords.tz]);
+  }, [view.y, view.m, system, place.lat, place.lon, place.tz]);
+  const calMonth = cal && cal.year === view.y && cal.month === view.m + 1 && cal.system === system ? cal : null;
+  const calByDate = useMemo(() => new Map((calMonth?.days ?? []).map((d) => [d.date, d])), [calMonth]);
 
-  // The data on screen may still be the previous month while the next loads.
-  const shown = data && data.year === ym.y && data.month === ym.m ? data : null;
-  const day = shown?.days.find((d) => d.date === selected) ?? null;
-
-  const shiftMonth = (n: number) => {
-    haptic(6);
-    const t = ym.y * 12 + (ym.m - 1) + n;
-    const y = Math.floor(t / 12), m = (t % 12) + 1;
-    setYm({ y, m });
-    const [ty, tm] = parts(today);
-    setSelected(ty === y && tm === m ? today : `${y}-${String(m).padStart(2, "0")}-01`);
-  };
-  const openDate = (iso: string) => {
-    const [y, m] = parts(iso);
-    setYm({ y, m });
-    setSelected(iso);
-  };
-  const pick = (iso: string) => {
-    haptic(6);
-    setSelected(iso);
-    // On a phone the detail sits under the grid; bring it into view.
-    if (window.matchMedia("(max-width: 1023px)").matches) {
-      requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-    }
-  };
-
-  const searching = query.trim().replace(/[^a-z]/gi, "").length >= 3;
-  const [ty, tm] = parts(today);
-  const onThisMonth = ty === ym.y && tm === ym.m;
-  const sys = SYSTEMS.find((s) => s.id === system)!;
-
-  return (
-    <div className="h-full overflow-y-auto no-scrollbar screen-bottom" data-i18n-new>
-      <PageHeader
-        title="Hindu Calendar"
-        subtitle="The month at a glance, every date explained"
-        onBack={back}
-        art="/home/tools/festivals.webp"
-        gradient="linear-gradient(135deg, #5B2A86 0%, #2A1145 100%)"
-        shadow="rgba(42,17,69,0.30)"
-      />
-
-      <div className="gutter pt-3">
-        <p className="flex items-center gap-1.5 text-[12px] text-muted">
-          <Iconify icon="solar:map-point-bold-duotone" width={15} height={15} className="shrink-0 text-[var(--bhagwa)]" />
-          <span>{`Calculated for ${coords.label}`}</span>
-        </p>
-        <label className="mt-2.5 flex items-center gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: "var(--line-strong)" }}>
-          <MagnifyingGlass size={18} className="shrink-0 text-muted" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Ekadashi, Purnima, Diwali…"
-            aria-label="Search vrats and festivals"
-            className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted"
-            enterKeyHint="search"
-          />
-          {query && (
-            <button onClick={() => setQuery("")} aria-label="Clear search" className="shrink-0 text-muted">
-              <X size={18} />
-            </button>
-          )}
-        </label>
-      </div>
-
-      <FilterChips chips={SYSTEMS} active={system} onSelect={chooseSystem} />
-      <p className="gutter pt-1.5 text-[11.5px] text-muted">{sys.hint}</p>
-
-      {searching ? (
-        <SearchResults
-          query={query.trim()} system={system} coords={coords} today={today}
-          onOpen={(iso) => { haptic(6); setQuery(""); openDate(iso); }}
-        />
-      ) : (
-        <div className="gutter pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
-          <div className="min-w-0">
-            <MonthBar
-              y={ym.y} m={ym.m} data={shown}
-              onPrev={() => shiftMonth(-1)} onNext={() => shiftMonth(1)}
-              onToday={onThisMonth ? null : () => { haptic(6); openDate(today); }}
-            />
-            {err && !shown && (
-              <div className="mt-3 rounded-xl border border-[var(--line-strong)] p-3 text-center text-[12px] text-muted">{err}</div>
-            )}
-            <Grid
-              y={ym.y} m={ym.m} data={shown} busy={busy} today={today} selected={selected}
-              solar={shown?.system === "tamil" || shown?.system === "malayalam"} onPick={pick}
-            />
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
-              <span className="flex items-center gap-1.5"><Dot color="var(--bhagwa)" />Vrat or observance</span>
-              <span className="flex items-center gap-1.5"><Dot color="var(--icon-ink)" />Festival</span>
-              <span className="flex items-center gap-1.5"><Moon full />Purnima</span>
-              <span className="flex items-center gap-1.5"><Moon />Amavasya</span>
-            </div>
-          </div>
-
-          {/* phone: grid, then the date, then the month's list; desktop: the date beside both */}
-          <div ref={detailRef} className="scroll-mt-24 pt-5 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-0">
-            {day && shown ? (
-              <Detail day={day} tz={shown.tz} system={shown.system} onOpen={openDate} />
-            ) : (
-              !err && <div className="py-10 text-center text-[13px] text-muted">Reading the sky for this month…</div>
-            )}
-          </div>
-          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-            {shown && <MonthList data={shown} selected={selected} onPick={pick} />}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- month header
-
-function MonthBar({ y, m, data, onPrev, onNext, onToday }: {
-  y: number; m: number; data: CalMonth | null;
-  onPrev: () => void; onNext: () => void; onToday: (() => void) | null;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <button onClick={onPrev} aria-label="Previous month" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[var(--line-strong)] text-ink">
-        <CaretLeft size={18} />
-      </button>
-      <div className="min-w-0 flex-1 text-center">
-        <div className="font-display text-[18px] leading-tight text-ink">{MONTHS[m - 1]} {y}</div>
-        <div className="mt-0.5 truncate text-[11.5px] text-muted">
-          {data ? <>{data.header.months.map((mn, k) => <span key={k}>{mn}{" · "}</span>)}<span>{data.header.era}</span></> : " "}
-        </div>
-      </div>
-      <button onClick={onNext} aria-label="Next month" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[var(--line-strong)] text-ink">
-        <CaretRight size={18} />
-      </button>
-      {onToday && (
-        <button onClick={onToday} className="shrink-0 rounded-lg px-3 py-2 text-[12px] font-medium btn-saffron">Today</button>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- grid
-
-const Dot = ({ color }: { color: string }) => (
-  <span className="inline-block h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: color }} />
-);
-const Moon = ({ full }: { full?: boolean }) => (
-  <span
-    className="inline-block h-[9px] w-[9px] shrink-0 rounded-full"
-    style={full ? { background: "#E9B949", border: "1px solid #C99A2E" } : { background: "#3A3833", border: "1px solid #3A3833" }}
-  />
-);
-
-function Grid({ y, m, data, busy, today, selected, solar, onPick }: {
-  y: number; m: number; data: CalMonth | null; busy: boolean; today: string; selected: string;
-  solar: boolean; onPick: (iso: string) => void;
-}) {
-  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); // Sunday first
-  const byDate = useMemo(() => new Map((data?.days ?? []).map((d) => [d.date, d])), [data]);
-  const cells: (string | null)[] = [
-    ...Array.from({ length: lead }, () => null),
-    ...Array.from({ length: n }, (_, i) => `${y}-${String(m).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`),
-  ];
-  while (cells.length % 7) cells.push(null);
-
-  return (
-    <div className={cx("mt-3 overflow-hidden rounded-xl border border-[var(--line-strong)] transition-opacity", busy && "opacity-60")}>
-      <div className="grid grid-cols-7 text-center text-[11px] text-muted" style={{ background: "var(--surface-2)" }}>
-        {WD_SHORT.map((w, i) => (
-          <div key={w} className={cx("py-2", i === 0 && "text-[var(--avoid)]")}>{w}</div>
-        ))}
-      </div>
-      <div className="grid grid-cols-7">
-        {cells.map((iso, i) => {
-          const top = "border-t border-[var(--line)]";
-          const left = i % 7 ? "border-l border-[var(--line)]" : "";
-          if (!iso) return <div key={`b${i}`} className={cx(top, left, "min-h-[64px] lg:min-h-[92px]")} style={{ background: "rgba(0,0,0,0.015)" }} />;
-          const d = byDate.get(iso);
-          return <Cell key={iso} iso={iso} d={d} today={iso === today} on={iso === selected} solar={solar} className={cx(top, left)} onPick={onPick} />;
-        })}
-      </div>
-    </div>
-  );
-}
-
-function Cell({ iso, d, today, on, solar, className, onPick }: {
-  iso: string; d: CalDay | undefined; today: boolean; on: boolean; solar: boolean; className: string;
-  onPick: (iso: string) => void;
-}) {
-  const num = parts(iso)[2];
-  const obs = d?.observances.filter((o) => o.on === "observed") ?? [];
-  const fest = d?.festivals ?? [];
-  const purnima = d?.tithi.num === 15, amavasya = d?.tithi.num === 30;
-  const first = fest[0]?.name ?? obs[0]?.name;
-  return (
-    <button
-      onClick={() => onPick(iso)}
-      aria-label={iso}
-      aria-pressed={on}
-      className={cx("relative flex min-h-[64px] flex-col items-stretch px-[3px] pb-1.5 pt-1 text-left lg:min-h-[92px] lg:px-2 lg:pt-1.5", className)}
-      style={{
-        background: fest.length ? "var(--surface-2)" : undefined,
-        boxShadow: on ? "inset 0 0 0 1.5px var(--bhagwa)" : undefined,
-      }}
-    >
-      <span className="flex items-start justify-between gap-0.5">
-        <span
-          className={cx("grid h-[22px] min-w-[22px] place-items-center rounded-full px-1 text-[13.5px] tnum lg:text-[15px]",
-            today ? "font-medium text-white" : d?.weekday === 0 ? "text-[var(--avoid)]" : "text-ink")}
-          style={today ? { background: "var(--bhagwa)" } : undefined}
-        >
-          {num}
-        </span>
-        {solar && d?.regional.day != null && (
-          <span className="pt-0.5 text-[9.5px] tnum text-muted">{d.regional.day}</span>
-        )}
-      </span>
-      {d && (
-        <span className="mt-0.5 flex items-center gap-1">
-          {(purnima || amavasya) && <Moon full={purnima} />}
-          <span className="min-w-0 truncate text-[9px] leading-tight text-muted lg:text-[11px]">{d.tithi.name}</span>
-        </span>
-      )}
-      {/* a desktop cell has room for the day's first event by name */}
-      {first && <span className="mt-0.5 hidden truncate text-[11px] leading-tight text-ink lg:block">{first}</span>}
-      <span className="mt-auto flex items-center gap-[3px] pt-1">
-        {obs.slice(0, 3).map((o) => <Dot key={o.id} color="var(--bhagwa)" />)}
-        {fest.slice(0, 2).map((f) => <Dot key={f.id} color="var(--icon-ink)" />)}
-      </span>
-    </button>
-  );
-}
-
-// ---------------------------------------------------------------- the month's dates
-
-function MonthList({ data, selected, onPick }: { data: CalMonth; selected: string; onPick: (iso: string) => void }) {
-  const rows = data.days.flatMap((d) => [
-    ...d.festivals.map((f) => ({ date: d.date, wd: d.weekday, name: f.name, festival: true, key: `f${f.id}` })),
-    ...d.observances.filter((o) => o.on === "observed").map((o) => ({ date: d.date, wd: d.weekday, name: o.name, festival: false, key: `o${o.id}${d.date}` })),
-  ]);
-  if (!rows.length) return null;
-  return (
-    <div className="pt-5">
-      <h3 className="section-title mb-2.5 lg:text-[16px]">Vrats and festivals this month</h3>
-      <div className="overflow-hidden rounded-xl border border-[var(--line-strong)]">
-        {rows.map((r, i) => (
-          <button
-            key={r.key}
-            onClick={() => onPick(r.date)}
-            className={cx("flex w-full items-center gap-3 px-3.5 py-2.5 text-left", i > 0 && "border-t border-[var(--line)]")}
-            style={{ background: r.date === selected ? "var(--surface-2)" : undefined }}
-          >
-            <span className="w-[52px] shrink-0 text-[12px] tnum text-muted">{shortDate(r.date)}</span>
-            <span className="w-[34px] shrink-0 text-[12px] text-muted">{WD_SHORT[r.wd]}</span>
-            <Dot color={r.festival ? "var(--icon-ink)" : "var(--bhagwa)"} />
-            <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{r.name}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- one date
-
-function Detail({ day, tz, system, onOpen }: { day: CalDay; tz: string; system: RegionalSystem; onOpen: (iso: string) => void }) {
-  const r = day.regional;
-  const solar = system === "tamil" || system === "malayalam";
-  const sysLabel = SYSTEMS.find((s) => s.id === system)!.label;
-  const span = (s: { start: string; end: string }) => `${stamp(s.start, day.date, tz)} – ${stamp(s.end, day.date, tz)}`;
-
-  return (
-    <div className="rounded-xl border p-3.5 lg:p-4" style={{ borderColor: "var(--line-card)" }}>
-      <div className="font-display text-[17px] leading-tight text-ink"><LongDate iso={day.date} wd={day.weekday} /></div>
-      <div className="mt-1 text-[12.5px] text-muted">
-        {/* names as their own text, so each one can be translated */}
-        {solar ? <>{r.month} {r.day}</> : <>{r.month} month</>}
-        <span> · </span>
-        <span>{tithiLabel(day.tithi)}</span>
-      </div>
-
-      {(day.festivals.length > 0 || day.observances.length > 0) && (
-        <div className="mt-3 flex flex-col gap-2">
-          {day.festivals.map((f) => (
-            <div key={f.id} className="rounded-lg p-3" style={{ background: "var(--surface-2)" }}>
-              <div className="flex items-center gap-2">
-                <Iconify icon="solar:confetti-bold-duotone" width={17} height={17} className="shrink-0 text-[var(--icon-ink)]" />
-                <span className="text-[14px] font-medium text-ink">{f.name}</span>
-              </div>
-              {f.about && <p className="mt-1 text-[12.5px] leading-snug text-muted">{f.about}</p>}
-              {f.muhurat && <p className="mt-1 text-[12px] leading-snug text-ink">{f.muhurat}</p>}
-            </div>
-          ))}
-          {day.observances.map((o) => <Observance key={`${o.id}${o.on}`} o={o} tz={tz} onOpen={onOpen} />)}
-        </div>
-      )}
-
-      {/* sun and moon */}
-      <div className="mt-3 grid grid-cols-4 gap-1.5">
-        {[
-          { label: "Sunrise", v: day.sunrise, icon: "solar:sunrise-bold-duotone" },
-          { label: "Sunset", v: day.sunset, icon: "solar:sunset-bold-duotone" },
-          { label: "Moonrise", v: day.moonrise, icon: "solar:moon-stars-bold-duotone" },
-          { label: "Moonset", v: day.moonset, icon: "solar:moon-sleep-bold-duotone" },
-        ].map((x) => (
-          <div key={x.label} className="min-w-0 rounded-lg px-1.5 py-2 text-center" style={{ background: "var(--surface-2)" }}>
-            <Iconify icon={x.icon} width={18} height={18} className="mx-auto text-[var(--bhagwa)]" />
-            <div className="mt-1 text-[10.5px] text-muted">{x.label}</div>
-            <div className="text-[12px] tnum text-ink">{x.v ? timeIn(x.v, tz) : "—"}</div>
-          </div>
-        ))}
-      </div>
-      {!day.moonrise && <p className="mt-1.5 text-[11px] text-muted">The moon does not rise on this date; it rises after midnight.</p>}
-
-      {/* the five limbs, each with every span touching sunrise to next sunrise */}
-      <h3 className="section-title mt-4 mb-2">Panchang</h3>
-      <p className="-mt-1 mb-2 text-[11px] text-muted">From this sunrise to the next. Times not on this date carry their date.</p>
-      <div className="overflow-hidden rounded-xl border border-[var(--line-strong)]">
-        <table className="w-full border-collapse text-left text-[12.5px]">
-          <tbody>
-            <Limb label="Tithi" rows={day.tithis.map((t) => ({ name: tithiLabel(t), when: span(t) }))} first />
-            <Limb label="Nakshatra" rows={day.nakshatras.map((s: NamedSpan) => ({ name: s.name, when: span(s) }))} />
-            <Limb label="Yoga" rows={day.yogas.map((s) => ({ name: s.name, when: span(s) }))} />
-            <Limb label="Karana" rows={day.karanas.map((s) => ({ name: s.name, when: span(s) }))} />
-          </tbody>
-        </table>
-      </div>
-
-      {/* month and year in every reckoning */}
-      <h3 className="section-title mt-4 mb-2">Month and year</h3>
-      <div className="overflow-hidden rounded-xl border border-[var(--line-strong)]">
-        <table className="w-full border-collapse text-left text-[12.5px]">
-          <tbody>
-            {[
-              ...(system === "north" ? [] : [{ k: `${sysLabel} month`, v: solar ? `${r.month} ${r.day}` : r.month }]),
-              { k: "Purnimanta month", v: `${day.masa.adhika ? "Adhika " : ""}${day.masa.purnimanta}` },
-              { k: "Amanta month", v: `${day.masa.adhika ? "Adhika " : ""}${day.masa.amanta}` },
-              { k: "Paksha", v: day.tithi.paksha === "shukla" ? "Shukla paksha" : "Krishna paksha" },
-              { k: r.era, v: String(r.year) },
-              ...(r.era !== "Vikram Samvat" ? [{ k: "Vikram Samvat", v: String(day.samvat.vikram) }] : []),
-              ...(r.era !== "Shaka" && r.era !== "Shalivahana Shaka" ? [{ k: "Shaka", v: String(day.samvat.shaka) }] : []),
-              { k: "Samvatsara", v: r.samvatsara ?? day.samvat.samvatsara },
-            ].map((row, i) => (
-              <tr key={row.k} className={i ? "border-t border-[var(--line)]" : ""}>
-                <td className="w-[46%] px-3 py-2.5 text-muted">{row.k}</td>
-                <td className="px-3 py-2.5 tnum text-ink">{row.v}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function Limb({ label, rows, first }: { label: string; rows: { name: string; when: string }[]; first?: boolean }) {
-  return (
-    <tr className={first ? "" : "border-t border-[var(--line)]"}>
-      <td className="w-[30%] px-3 py-2.5 align-top text-muted">{label}</td>
-      <td className="px-3 py-2">
-        {rows.map((x, i) => (
-          <div key={i} className={i ? "mt-1.5" : ""}>
-            <div className="text-ink">{x.name}</div>
-            <div className="text-[11px] tnum text-muted">{x.when}</div>
-          </div>
-        ))}
-      </td>
-    </tr>
-  );
-}
-
-function Observance({ o, tz, onOpen }: { o: CalObservance; tz: string; onOpen: (iso: string) => void }) {
-  const kept = o.on === "observed";
-  const day = kept ? o.observedOn : o.tithiDate;
-  return (
-    <div className="rounded-lg border p-3" style={{ borderColor: kept ? "var(--line-card)" : "var(--line)" }}>
-      <div className="flex items-center gap-2">
-        <Iconify icon="solar:star-shine-bold-duotone" width={17} height={17} className={cx("shrink-0", kept ? "text-[var(--bhagwa)]" : "text-muted")} />
-        <span className={cx("text-[14px] font-medium", kept ? "text-ink" : "text-muted")}>{o.name}</span>
-      </div>
-      {kept ? (
-        <p className="mt-1 text-[12.5px] text-ink">
-          {o.differs ? `Kept today. The tithi's own date is ${niceDate(o.tithiDate)}.` : "Kept today."}
-        </p>
-      ) : (
-        <p className="mt-1 text-[12.5px] text-ink">
-          <span>{`Today is the tithi's own date; it is kept on ${niceDate(o.observedOn)}.`}</span>{" "}
-          <button onClick={() => onOpen(o.observedOn)} className="text-[var(--bhagwa)] underline underline-offset-2">Open that day</button>
-        </p>
-      )}
-      <p className="mt-1 text-[11.5px] tnum text-muted">{`${tithiLabel(o.tithi)}: ${stamp(o.tithi.start, day, tz)} – ${stamp(o.tithi.end, day, tz)}`}</p>
-      {kept && o.alt && (
-        <p className="mt-1 text-[12px] text-ink">{`${o.alt.note}: ${niceDate(o.alt.date)}.`}</p>
-      )}
-      <p className="mt-1.5 text-[11px] leading-snug text-muted">{o.rule}</p>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- search
-
-function SearchResults({ query, system, coords, today, onOpen }: {
-  query: string; system: RegionalSystem; coords: { lat: number; lon: number; tz: string };
-  today: string; onOpen: (iso: string) => void;
-}) {
-  const [hits, setHits] = useState<SearchHit[] | null>(null);
-  const [busy, setBusy] = useState(true);
-  const [err, setErr] = useState(false);
-
+  // search over the next twelve months
+  const searchParam = screen.params?.search;
+  const [query, setQuery] = useState(() => (typeof searchParam === "string" ? searchParam : ""));
+  const [hits, setHits] = useState<{ q: string; list: SearchHit[] | null; failed: boolean } | null>(null);
+  const q3 = query.trim();
+  const searching = q3.replace(/[^\p{L}]/gu, "").length >= 3;
   useEffect(() => {
+    if (!searching) return;
     let on = true;
-    setBusy(true);
-    const q = new URLSearchParams({
-      q: query, from: today, months: "12", system,
-      lat: String(coords.lat), lon: String(coords.lon), tz: coords.tz,
+    const sp = new URLSearchParams({
+      q: q3, from: isoDate(today), months: "12", system,
+      lat: String(place.lat), lon: String(place.lon), tz: place.tz,
     });
-    // Wait for typing to settle before asking the server.
-    const t = setTimeout(() => {
-      fetch(`/api/calendar/search?${q}`)
+    const timer = setTimeout(() => {
+      fetch(`/api/calendar/search?${sp}`)
         .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((d: { hits: SearchHit[] }) => { if (on) { setHits(d.hits); setErr(false); } })
-        .catch(() => { if (on) setErr(true); })
-        .finally(() => { if (on) setBusy(false); });
+        .then((d: { hits: SearchHit[] }) => { if (on) setHits({ q: q3, list: d.hits, failed: false }); })
+        .catch(() => { if (on) setHits({ q: q3, list: null, failed: true }); });
     }, 300);
-    return () => { on = false; clearTimeout(t); };
-  }, [query, system, coords.lat, coords.lon, coords.tz, today]);
+    return () => { on = false; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q3, searching, system, place.lat, place.lon, place.tz]);
+  const shownHits = searching && hits?.q === q3 ? hits : null;
+  const openHit = (iso: string) => {
+    haptic(8);
+    const d = ymdOf(iso);
+    setView({ y: d.y, m: d.m });
+    setSel(d);
+    setQuery("");
+    setSlide(0);
+    setSlideKey((k) => k + 1);
+  };
+
+  const festByDate = useMemo(() => {
+    const map = new Map<string, Festival[]>();
+    for (const f of festivals) {
+      const k = (f.date || "").slice(0, 10);
+      if (!k) continue;
+      map.set(k, [...(map.get(k) ?? []), f]);
+    }
+    return map;
+  }, [festivals]);
+
+  // the month grid: the engine's festivals and observances (kept by their
+  // rules) decide festival and fast tiles; until it answers, each date's
+  // lunar day at sunrise on the phone does
+  const monthDays = useMemo(() => {
+    const days = new Date(view.y, view.m + 1, 0).getDate();
+    return Array.from({ length: days }, (_, i) => {
+      const ymd = { y: view.y, m: view.m, d: i + 1 };
+      const cd = calByDate.get(isoDate(ymd));
+      if (cd) {
+        const kept = cd.observances.filter((o) => o.on === "observed");
+        const kind: "fast" | "fest" | null = cd.festivals.length ? "fest"
+          : kept.some((o) => OBS[o.id]?.k === "fest") ? "fest"
+          : kept.length ? "fast" : null;
+        return { d: i + 1, kind };
+      }
+      const q = quickDay(ymd, place.lat, place.lon);
+      const fest = festByDate.get(isoDate(ymd));
+      const lunar = lunarSpecial(q.tithiIdx, L);
+      const kind: "fast" | "fest" | null = fest?.length ? "fest" : lunar?.k ?? null;
+      return { d: i + 1, kind };
+    });
+  }, [view.y, view.m, place.lat, place.lon, festByDate, calByDate, L]);
+  const firstWd = new Date(view.y, view.m, 1).getDay();
+
+  // the chosen day: device numbers first, then the full engine from the API
+  const isToday = sameDay(sel, today);
+  const q = useMemo(() => quickDay(sel, place.lat, place.lon), [sel, place.lat, place.lon]);
+  const api = useDayPanchang(place, isToday ? null : q.at, isToday ? `today-${isoDate(today)}` : `d-${isoDate(sel)}`, isToday);
+
+  const tithiNum = api?.tithi.num ?? q.tithiIdx + 1;
+  const starIdx = api?.nakshatra.index ?? q.star;
+  const yogaIdx = api?.yoga.index ?? q.yoga;
+  const cd: CalDay | undefined = calByDate.get(isoDate(sel));
+  const solar = system === "tamil" || system === "malayalam";
+  // North Indian reads the month as before; the other traditions take the engine's regional month
+  const masaText = system !== "north" && cd
+    ? (solar && cd.regional.day ? `${cd.regional.month} ${cd.regional.day}` : cd.regional.month)
+    : api ? masaWord(api.masa.amanta, !!api.masa.isAdhika, L) : masaWordAt(q.masaIdx, false, L);
+  const year = cd?.regional.year ?? api?.samvat.vikram ?? vikramOf(sel.y, sel.m, q.masaIdx);
+  const rise = api ? toMin(api.sun.rise) : q.rise;
+  const set = api ? toMin(api.sun.set) : q.set;
+  const wd = new Date(sel.y, sel.m, sel.d).getDay();
+
+  const specials: string[] = [];
+  const keptElsewhere: { name: string; date: string }[] = [];
+  if (cd) {
+    for (const f of cd.festivals) specials.push(festName(f.id, f.name));
+    for (const o of cd.observances) {
+      const w = obsWord(o.id, o.name, L);
+      if (o.on === "observed") { if (!specials.includes(w)) specials.push(w); }
+      else {
+        const k = ymdOf(o.observedOn);
+        keptElsewhere.push({ name: w, date: `${WEEKDAY[L][new Date(k.y, k.m, k.d).getDay()]}, ${k.d} ${MONTH[L][k.m]}` });
+      }
+    }
+  } else {
+    for (const f of festByDate.get(isoDate(sel)) ?? []) specials.push(tr(L, f.name, f.name_hi));
+    const lunar = lunarSpecial(tithiNum - 1, L);
+    if (lunar && !specials.includes(lunar.t)) specials.push(lunar.t);
+  }
+
+  // the day in eight parts, with the three periods to avoid laid over them
+  const parts = useMemo(() => {
+    if (!api) return [];
+    const list = api.choghadiya.filter((c) => !c.night).map((c) => ({
+      name: chogWord(c.name, L), good: c.good, from: toMin(c.from), to: toMin(c.to), art: null as string | null,
+    }));
+    for (const av of AVOID) {
+      const k = api.kaals.find((x) => x.code === av.code);
+      if (!k) continue;
+      const hit = list.find((x) => Math.abs(x.from - toMin(k.from)) <= 2);
+      if (hit) { hit.good = false; hit.name = L === "hi" ? av.hi : av.en; hit.art = av.art; }
+    }
+    return list;
+  }, [api, L]);
+  const avoid = useMemo(() => {
+    if (!api) return [];
+    return AVOID.map((av) => {
+      const k = api.kaals.find((x) => x.code === av.code);
+      return k ? { ...av, a: toMin(k.from), b: toMin(k.to) } : null;
+    }).filter((x): x is (typeof AVOID)[number] & { a: number; b: number } => !!x).sort((x, y) => x.a - y.a);
+  }, [api]);
+
+  const cur = isToday ? parts.findIndex((p) => nowMin >= p.from && nowMin < p.to) : -1;
+  const best = parts.find((p) => p.good && p.name === chogWord("Amrit", L)) ?? parts.find((p) => p.good);
+  const focus = cur >= 0 ? parts[cur] : best;
+  const focusIdx = focus ? parts.indexOf(focus) : -1;
+  const C = 2 * Math.PI * 18;
+  const left = cur >= 0 && focus ? (focus.to - nowMin) / (focus.to - focus.from) : 1;
+
+  // swipe row: centre the current (or best) period
+  const slotsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const sl = slotsRef.current;
+    const c = sl?.children[focusIdx] as HTMLElement | undefined;
+    if (sl && c) sl.scrollTo({ left: c.offsetLeft - (sl.clientWidth - c.clientWidth) / 2, behavior: "smooth" });
+  }, [focusIdx, parts.length, sel]);
+
+  // sun's place on its arc: now for today, midday for any other day
+  const f = isToday && Number.isFinite(rise) && Number.isFinite(set) ? Math.min(1, Math.max(0, (nowMin - rise) / (set - rise))) : 0.5;
+  const ang = Math.PI * (1 - f);
+  const sunX = 150 + 130 * Math.cos(ang), sunY = 120 - 105 * Math.sin(ang);
+
+  const shift = (n: 1 | -1) => {
+    haptic(8);
+    setView((v) => {
+      let m = v.m + n, y = v.y;
+      if (m < 0) { m = 11; y--; }
+      if (m > 11) { m = 0; y++; }
+      return { y, m };
+    });
+    setSlide(n);
+    setSlideKey((k) => k + 1);
+  };
+  const goToday = () => {
+    haptic(8);
+    setView({ y: today.y, m: today.m });
+    setSel(today);
+    setSlide(0);
+    setSlideKey((k) => k + 1);
+  };
+  const touchX = useRef<number | null>(null);
+
+  const timeRange = (a: number, b: number) => (L === "hi" ? `${fmtMin(a, L)} से ${fmtMin(b, L)} तक` : `${fmtMin(a, L)} to ${fmtMin(b, L)}`);
 
   return (
-    <div className="gutter pt-4">
-      <h3 className="section-title mb-1 lg:text-[16px]">{hits && !busy ? `${hits.length} dates in the next 12 months` : "Searching the next 12 months…"}</h3>
-      <p className="mb-2.5 text-[11.5px] text-muted">Tap a date to open it in the calendar.</p>
-      {err && <div className="rounded-xl border border-[var(--line-strong)] p-3 text-center text-[12px] text-muted">Could not search right now. Please try again.</div>}
-      {hits && hits.length === 0 && !busy && (
-        <p className="rounded-xl border border-[var(--line-strong)] p-3.5 text-[12.5px] text-muted">
-          Nothing by that name in the next 12 months. Try Ekadashi, Purnima, Amavasya, Pradosh, Sankashti, Shivaratri or a festival name.
-        </p>
-      )}
-      {hits && hits.length > 0 && (
-        <div className={cx("grid gap-2 transition-opacity lg:grid-cols-2", busy && "opacity-60")}>
-          {hits.map((h) => {
-            const [, m, d] = parts(h.date);
+    <div className={s.page}>
+      <div className={s.head}>
+        <button className={s.ic} onClick={back} aria-label={t.back}><CaretLeft size={20} weight="bold" /></button>
+        <div className={s.title}>{t.title}</div>
+        <button className={s.ic} onClick={goToday} aria-label={t.today}><CalendarBlank size={21} /></button>
+      </div>
+
+      <div className={cx(s.scroll, "no-scrollbar screen-bottom")}>
+        {/* which regional calendar */}
+        <button className={s.sys} onClick={() => { haptic(8); setSysSheet(true); }}>
+          <span>{t.calendar(SYSTEM_NAME[system][L])}</span>
+          <CaretDown size={14} weight="bold" />
+        </button>
+
+        {/* month */}
+        <div className={s.month}>
+          <button className={s.arw} onClick={() => shift(-1)} aria-label={t.prev}><CaretLeft size={16} weight="bold" /></button>
+          <div className={s.mname}><b>{MONTH[L][view.m]}</b><span>{view.y}</span></div>
+          <button className={s.arw} onClick={() => shift(1)} aria-label={t.next}><CaretRight size={16} weight="bold" /></button>
+        </div>
+        <div className={s.wk}>{t.wk.map((w, i) => <span key={i}>{w}</span>)}</div>
+        <div
+          key={slideKey}
+          className={cx(s.grid, slide > 0 && s.slideL, slide < 0 && s.slideR)}
+          onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+          onTouchEnd={(e) => {
+            if (touchX.current == null) return;
+            const dx = e.changedTouches[0].clientX - touchX.current;
+            touchX.current = null;
+            if (Math.abs(dx) > 50) shift(dx < 0 ? 1 : -1);
+          }}
+        >
+          {Array.from({ length: firstWd }, (_, i) => <span key={`b${i}`} />)}
+          {monthDays.map((c) => {
+            const ymd = { y: view.y, m: view.m, d: c.d };
             return (
               <button
-                key={`${h.kind}${h.id}${h.date}`}
-                onClick={() => onOpen(h.date)}
-                className="flex items-center gap-3 rounded-xl border p-3 text-left"
-                style={{ borderColor: h.kind === "festival" ? "var(--line-card)" : "var(--line-strong)" }}
+                key={c.d}
+                className={cx(s.cell, c.kind === "fast" && s.fast, c.kind === "fest" && s.fest, sameDay(ymd, today) && s.today, sameDay(ymd, sel) && s.sel)}
+                onClick={() => { haptic(8); setSel(ymd); }}
               >
-                <span className="w-[46px] shrink-0 rounded-lg py-1.5 text-center" style={{ background: "var(--surface-2)" }}>
-                  <span className="block text-[17px] leading-none tnum text-ink">{d}</span>
-                  <span className="mt-0.5 block text-[10.5px] text-muted">{MON[m - 1]}</span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <Dot color={h.kind === "festival" ? "var(--icon-ink)" : "var(--bhagwa)"} />
-                    <span className="truncate text-[14px] font-medium text-ink">{h.name}</span>
-                  </span>
-                  <span className="mt-0.5 block text-[12px] text-muted">
-                    {WEEKDAYS[h.weekday]}{h.regionalMonth ? <>{" · "}{h.regionalMonth}</> : null}
-                  </span>
-                  {h.tithi && <span className="block text-[11.5px] text-muted">{tithiLabel(h.tithi)}</span>}
-                  {h.differs && h.tithiDate && (
-                    <span className="block text-[11.5px] text-muted">{`The tithi's own date is ${niceDate(h.tithiDate)}`}</span>
-                  )}
-                </span>
+                <b>{c.d}</b>
               </button>
             );
           })}
         </div>
-      )}
+        <div className={s.legend}>
+          <span><i className={cx(s.sw, s.swFast)} />{t.fast}</span>
+          <span><i className={cx(s.sw, s.swFest)} />{t.fest}</span>
+          <span><i className={cx(s.sw, s.swNow)} />{t.today}</span>
+        </div>
+
+        {/* find a festival or fast in the year ahead */}
+        <label className={s.find}>
+          <MagnifyingGlass size={18} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.find}
+            enterKeyHint="search"
+            aria-label={t.find}
+          />
+          {query && (
+            <button onClick={() => setQuery("")} aria-label={t.clear}><X size={16} weight="bold" /></button>
+          )}
+        </label>
+        {searching && (
+          <div className={s.hits}>
+            {!shownHits ? (
+              <p className={s.hitNote}>{t.searching}</p>
+            ) : shownHits.failed ? (
+              <p className={s.hitNote}>{t.searchFailed}</p>
+            ) : !shownHits.list?.length ? (
+              <p className={s.hitNote}>{t.nothing}</p>
+            ) : (
+              <>
+                <p className={s.hitNote}>{t.found(shownHits.list.length)}</p>
+                {shownHits.list.map((h) => {
+                  const k = ymdOf(h.date);
+                  const name = h.kind === "festival" ? festName(h.id, h.name) : obsWord(h.id, h.name, L);
+                  return (
+                    <button key={`${h.kind}${h.id}${h.date}`} className={s.hit} onClick={() => openHit(h.date)}>
+                      <span className={s.hitDate}><b>{k.d}</b><span>{MONTH[L][k.m]}</span></span>
+                      <span className={s.hitText}>
+                        <b>{name}</b>
+                        <span>{WEEKDAY[L][h.weekday]}, {k.y}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* the chosen day */}
+        <section className={s.day} key={isoDate(sel)}>
+          <div className={s.moon}><MoonPhase age={ageFromTithi(tithiNum)} /></div>
+          <span className={s.dwk}>{isToday ? `${t.today}, ${WEEKDAY[L][wd]}` : WEEKDAY[L][wd]}</span>
+          <b className={s.dnum}>{sel.d}</b>
+          <span className={s.dmo}>{MONTH[L][sel.m]} {sel.y}</span>
+          <div className={s.ltxt}>
+            <b>{tithiLong(tithiNum, L)}</b>
+            {api?.tithi.endsAt && (
+              <span>
+                {L === "hi"
+                  ? `${fmtMin(toMin(api.tithi.endsAt), L)} से ${tithiNext(tithiNum, L)}`
+                  : `Moves to ${tithiNext(tithiNum, L)} at ${fmtMin(toMin(api.tithi.endsAt), L)}`}
+              </span>
+            )}
+          </div>
+          {specials.length > 0 && (
+            <div className={s.chips}>{specials.map((x) => <span key={x} className={s.chip}>{x}</span>)}</div>
+          )}
+          {keptElsewhere.map((k) => <span key={k.name} className={s.kept}>{t.keptOn(k.name, k.date)}</span>)}
+        </section>
+
+        <div className={s.tiles}>
+          <div className={s.tile}><span className={s.tag}>{t.star}</span><b>{STAR[L][starIdx] ?? ""}</b></div>
+          <div className={s.tile}><span className={s.tag}>{t.quality}</span><b>{YOGA[L][yogaIdx] ?? ""}</b></div>
+          <div className={s.tile}><span className={s.tag}>{t.month}</span><b>{masaText}</b></div>
+          <div className={s.tile}><span className={s.tag}>{L === "hi" && system !== "north" && system !== "gujarati" ? "हिन्दू वर्ष" : t.year}</span><b>{year}</b></div>
+        </div>
+
+        {/* sun and moon */}
+        <section className={s.sky}>
+          <span className={s.tag}>{t.sm}</span>
+          <svg viewBox="0 0 300 130" className={s.arc}>
+            <path className={s.arcBg} d="M20 120 A130 105 0 0 1 280 120" />
+            <path className={s.arcDone} d="M20 120 A130 105 0 0 1 280 120" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - f} />
+            <g className={s.sun} style={{ transform: `translate(${sunX.toFixed(1)}px, ${sunY.toFixed(1)}px)` }}>
+              <image href="/planets/sun.webp" x="-17" y="-17" width="34" height="34" />
+            </g>
+          </svg>
+          <div className={s.sunrow}>
+            <div><b>{fmtMin(rise, L)}</b><span>{t.sunrise}</span></div>
+            <div><b>{fmtMin(set, L)}</b><span>{t.sunset}</span></div>
+          </div>
+          {api && (
+            <div className={s.moonrow}>
+              <div><span className={s.mini}><MoonPhase age={ageFromTithi(tithiNum)} /></span><span><b>{fmtMin(toMin(api.moon.rise), L) || "—"}</b>{t.moonrise}</span></div>
+              <div><span className={s.mini}><MoonPhase age={ageFromTithi(tithiNum)} /></span><span><b>{fmtMin(toMin(api.moon.set), L) || "—"}</b>{t.moonset}</span></div>
+            </div>
+          )}
+        </section>
+
+        {!api ? (
+          <p className={s.waiting} style={{ marginTop: 40 }}>{t.waiting}</p>
+        ) : (
+          <>
+            {/* right now, or for another day its best stretch */}
+            <h3 className={s.h}>{cur >= 0 ? t.rightNow : t.best}</h3>
+            <div className={cx(s.nowc, focus && !focus.good && s.nowBad)}>
+              <div className={s.nowtxt}>
+                <b>{!focus ? t.none : cur >= 0 ? (focus.good ? t.good : t.wait) : focus.name}</b>
+                {focus && (
+                  <span>
+                    {cur >= 0
+                      ? (L === "hi" ? `${focus.name} ${fmtMin(focus.to, L)} ${t.until}` : `${focus.name} ${t.until} ${fmtMin(focus.to, L)}`)
+                      : timeRange(focus.from, focus.to)}
+                  </span>
+                )}
+              </div>
+              <svg className={s.ring} viewBox="0 0 44 44">
+                <circle className={s.ringBase} cx="22" cy="22" r="18" />
+                <circle className={s.ringLeft} cx="22" cy="22" r="18" strokeDasharray={C} strokeDashoffset={C * (1 - left)} />
+              </svg>
+            </div>
+
+            {/* through the day */}
+            <h3 className={s.h}>{t.through}</h3>
+            <div className={cx(s.slots, "no-scrollbar")} ref={slotsRef}>
+              {parts.map((p, i) => (
+                <div key={i} className={cx(s.slot, !p.good && s.slotBad, i === cur && s.slotCur)}>
+                  {i === cur && <em className={s.nowTag}>{t.now}</em>}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {p.art ? <img src={p.art} alt="" /> : <i className={s.sd} />}
+                  <b>{fmtMin(p.from, L)}</b>
+                  <span>{p.name}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* better to avoid */}
+            <h3 className={s.h}>{t.avoid}</h3>
+            <div className={s.avl}>
+              {avoid.map((r) => {
+                const on = isToday && nowMin >= r.a && nowMin < r.b;
+                return (
+                  <div key={r.code} className={s.avr}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={r.art} alt="" />
+                    <div className={s.avm}>
+                      <b>{L === "hi" ? r.hi : r.en}{on && <em className={s.nowTag}>{t.now}</em>}</b>
+                      <span>{L === "hi" ? `${r.whyHi} ${t.avoidPre}` : `${t.avoidPre}: ${r.whyEn.toLowerCase()}`}</span>
+                    </div>
+                    <div className={s.avtm}>
+                      <b>{fmtMin(r.a, L)}</b>
+                      <span>{L === "hi" ? `${fmtMin(r.b, L)} तक` : `to ${fmtMin(r.b, L)}`}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+
+      <BottomSheet open={sysSheet} onClose={() => setSysSheet(false)} title={t.which}>
+        <div className={s.opts}>
+          {SYSTEMS.map((x) => (
+            <button key={x.id} className={cx(s.opt, x.id === system && s.optOn)} onClick={() => chooseSystem(x.id)}>
+              <b>{SYSTEM_NAME[x.id][L]}</b>
+              <Check size={18} weight="bold" className={s.tick} />
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
     </div>
   );
 }

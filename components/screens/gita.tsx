@@ -1,34 +1,38 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
-import { CaretDown, CaretLeft, CaretRight } from "@phosphor-icons/react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { Cormorant_Garamond } from "next/font/google";
+import { ArrowLeft, ArrowRight, CaretDown, CaretLeft, CaretRight, Pause, Play } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { ScreenHeader } from "../ui";
-import { Iconify } from "../iconify";
+import { cx } from "../ui";
 import { ShareButton } from "../share-button";
 import { gitaVerseText } from "@/lib/share-text";
+import s from "./gita.module.css";
 
 /* ────────────────────────────────────────────────────────────────
-   Bhagavad Gita — the Verse Experience.
+   Bhagavad Gita: Sri Krishna speaking.
 
-   Each verse is revealed through six layers: the Sanskrit itself, a
-   clear translation, a plain-words reading, one thing to try today,
-   what the three great acharyas said, and where the verse lands in a
-   modern life. The Sanskrit sits in a gold-framed card styled after a
-   printed scripture page; the softer layers open as an accordion so
-   the reader takes the verse one breath at a time.
+   The scene (Krishna and Arjuna), who is speaking this verse (read off
+   the Sanskrit's own "uvacha" markers), and the verse itself arriving
+   word by word. Listen reads it aloud and lights each word as it is
+   said; the Sanskrit opens on request; the four authored verses carry
+   a "Go deeper" set of swipe cards. The chapter line opens a picker:
+   chapters, then a verse dial.
    ──────────────────────────────────────────────────────────────── */
 
-// Almanac palette — the same gold/cream/kumkum a printed panchang or
-// pothi carries, so the verse reads as scripture, not as a UI card.
-const GOLD = "#B98A2E", GOLD_D = "#9A6B1E", INK_M = "#5A2A14", INK_S = "#8a5a2a";
-const LINE = "rgba(185,138,46,.35)", CREAM = "#F4E4BE";
+const serif = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--font-cormorant",
+});
 
 type Acharya = { name: string; line: string };
 type Modern = { area: string; line: string };
 
 type Verse = {
-  id: string;          // chip label, e.g. "2.47"
+  id: string;          // "2.47"
   ref: string;         // "Chapter 2 · Verse 47"
   theme: string;       // one-line theme
   deva: string[];      // Sanskrit lines (Devanagari)
@@ -159,268 +163,429 @@ const VERSES: Verse[] = [
   },
 ];
 
-/* An open gold rule with a diamond centre — the divider a pothi uses. */
-function GoldRule() {
-  return (
-    <div className="flex items-center justify-center gap-2" style={{ color: GOLD }}>
-      <span className="h-px w-14" style={{ background: LINE }} />
-      <span className="text-[10px] leading-none">◆</span>
-      <span className="h-px w-14" style={{ background: LINE }} />
-    </div>
-  );
+/* The full Gita (chapters + all 700 verses: Sanskrit, transliteration,
+   English and Hindi) is bundled at /public/gita.json and fetched on open.
+   The four authored verses above are the "Go deeper" cards where they match. */
+type GVerse = { s: string; t: string; e: string; h: string };
+type GChapter = { n: number; count: number; deva: string; name: string; meaning: string };
+type GitaData = { chapters: GChapter[]; verses: Record<string, GVerse> };
+type Speaker = "krishna" | "arjuna" | "sanjaya" | "dhritarashtra";
+type Lang = "en" | "hi";
+
+const DEEP: Record<string, Verse> = Object.fromEntries(VERSES.map((v) => [v.id, v]));
+
+const WHO: Record<Speaker, Record<Lang, string>> = {
+  krishna: { en: "Sri Krishna says", hi: "श्रीकृष्ण कहते हैं" },
+  arjuna: { en: "Arjuna says", hi: "अर्जुन कहते हैं" },
+  sanjaya: { en: "Sanjaya says", hi: "संजय कहते हैं" },
+  dhritarashtra: { en: "Dhritarashtra asks", hi: "धृतराष्ट्र पूछते हैं" },
+};
+
+const T = {
+  title: { en: "Bhagavad Gita", hi: "भगवद् गीता" },
+  art: { en: "Sri Krishna speaking to Arjuna", hi: "श्रीकृष्ण अर्जुन से कहते हुए" },
+  where: { en: (c: number, v: number) => `Chapter ${c}, verse ${v}`, hi: (c: number, v: number) => `अध्याय ${c}, श्लोक ${v}` },
+  listen: { en: "Listen", hi: "सुनें" },
+  pause: { en: "Pause", hi: "रोकें" },
+  skOpen: { en: "Read it in Sanskrit", hi: "संस्कृत में पढ़ें" },
+  skClose: { en: "Hide the Sanskrit", hi: "संस्कृत छिपाएँ" },
+  deeper: { en: "Go deeper", hi: "और गहराई से" },
+  prev: { en: "Previous verse", hi: "पिछला श्लोक" },
+  next: { en: "Next verse", hi: "अगला श्लोक" },
+  opening: { en: "Opening the Gita", hi: "गीता खुल रही है" },
+  choose: { en: "Choose a chapter", hi: "अध्याय चुनें" },
+  allChapters: { en: "All chapters", hi: "सभी अध्याय" },
+  chapter: { en: (n: number) => `Chapter ${n}`, hi: (n: number) => `अध्याय ${n}` },
+  verse: { en: "Verse", hi: "श्लोक" },
+  hasDeep: { en: "This verse has a deeper reading", hi: "" },
+  read: { en: (n: number) => `Read verse ${n}`, hi: (n: number) => `श्लोक ${n} पढ़ें` },
+  back: { en: "Back", hi: "वापस" },
+};
+
+/** Who is speaking: the text marks where each speaker begins; the voice carries until the next mark. */
+function speakersOf(d: GitaData): Record<string, Speaker> {
+  const out: Record<string, Speaker> = {};
+  let who: Speaker = "dhritarashtra";
+  for (const c of d.chapters) {
+    for (let n = 1; n <= c.count; n++) {
+      const sk = d.verses[`${c.n}.${n}`]?.s ?? "";
+      if (/श्रीभगवानुवाच/.test(sk)) who = "krishna";
+      else if (/अर्जुन\s*उवाच/.test(sk)) who = "arjuna";
+      else if (/सञ्जय\s*उवाच/.test(sk)) who = "sanjaya";
+      else if (/धृतराष्ट्र\s*उवाच/.test(sk)) who = "dhritarashtra";
+      out[`${c.n}.${n}`] = who;
+    }
+  }
+  return out;
 }
 
-/* One accordion layer: a titled row with a kumkum icon and a caret that
-   opens to reveal its body. */
-function Layer({
-  icon,
-  title,
-  sub,
-  open,
-  onToggle,
-  children,
-}: {
-  icon: string;
-  title: string;
-  sub: string;
-  open: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-}) {
+const english = (e?: string) => (e || "").replace(/^\s*\d+\.\d+(?:-\d+)?\s*/, "").replace(/\s+/g, " ").trim();
+const hindi = (h?: string) => (h || "").replace(/^\s*।।[\d.\-\s]+।।\s*/, "").replace(/।।\s*$/, "।").replace(/\s+/g, " ").trim();
+const sanskritLines = (sk?: string) =>
+  (sk || "").replace(/\|\|[^|]*\|\|/g, "").replace(/\|/g, "।")
+    .split("\n").map((l) => l.trim())
+    // drop the speaker line ("श्रीभगवानुवाच ।"), keep verses that merely contain "uvacha"
+    .filter((l) => l && l !== "।" && !/^[^\s।]+(?:\s+[^\s।]+)?\s*(?:उवाच|ुवाच)\s*।?$/.test(l) && !/^\S*(?:उवाच|ुवाच)\s*।?$/.test(l));
+const plain = (t: string) => t.replace(/ — /g, ", ");
+
+const DEEP_ART = [
+  { art: "/mandir/flowers/lotus.webp", tint: "#FCEDF1", title: "In simple words" },
+  { art: "/home/ticker/sunrise.webp", tint: "#FCF3DA", title: "Use it today" },
+  { art: "/home/trust/tradition.webp", tint: "#FBEADB", title: "What the great teachers said" },
+  { art: "/guides/vastu.webp", tint: "#E8F1F9", title: "For your life now" },
+] as const;
+
+export function GitaScreen() {
+  const { back, haptic, lang } = useApp();
+  const L: Lang = lang === "hi" ? "hi" : "en";
+  const [data, setData] = useState<GitaData | null>(null);
+  const [pos, setPos] = useState({ ch: 2, vn: 47 });
+  const [phase, setPhase] = useState<"" | "outL" | "outR">("");
+  const [showSk, setShowSk] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [lit, setLit] = useState(-1);
+  const [card, setCard] = useState(0);
+  const [picker, setPicker] = useState<{ chapter: number | null } | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const swipeX = useRef<number | null>(null);
+  const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  useEffect(() => {
+    let on = true;
+    fetch("/gita.json").then((r) => r.json()).then((d: GitaData) => { if (on) setData(d); }).catch(() => {});
+    if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.getVoices();
+    return () => {
+      on = false;
+      if (timer.current) clearTimeout(timer.current);
+      utterRef.current = null;
+      if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
+    };
+  }, []);
+
+  const speakers = useMemo(() => (data ? speakersOf(data) : {}), [data]);
+  const { ch, vn } = pos;
+  const key = `${ch}.${vn}`;
+  const gv = data?.verses[key] ?? null;
+  const chapter = data?.chapters.find((c) => c.n === ch) ?? null;
+  const deep = L === "en" ? DEEP[key] ?? null : null;
+  const who: Speaker = speakers[key] ?? "krishna";
+  const text = !gv ? "" : L === "hi" ? hindi(gv.h) || english(gv.e) : DEEP[key]?.translation ?? english(gv.e);
+  const words = text.split(" ").filter(Boolean);
+  const deva = gv ? sanskritLines(gv.s) : [];
+  const atStart = ch === 1 && vn === 1;
+  const atEnd = !!data && ch === data.chapters.length && vn === (chapter?.count ?? 0);
+
+  function stopVoice() {
+    utterRef.current = null;
+    if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
+    setPlaying(false);
+    setLit(-1);
+  }
+
+  // Listen: the phone reads the verse aloud and each word lights as it is said.
+  function listen() {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    if (utterRef.current) { stopVoice(); return; }
+    const said = words.join(" ");
+    const starts: number[] = [];
+    let p = 0;
+    words.forEach((w) => { starts.push(p); p += w.length + 1; });
+    const u = new SpeechSynthesisUtterance(said);
+    const vs = window.speechSynthesis.getVoices();
+    u.voice = L === "hi"
+      ? vs.find((v) => /hi-IN/i.test(v.lang)) ?? null
+      : vs.find((v) => /en-IN/i.test(v.lang) && /male|ravi|rishi|prabhat/i.test(v.name))
+        ?? vs.find((v) => /en-IN/i.test(v.lang)) ?? vs.find((v) => /^en/i.test(v.lang)) ?? null;
+    u.lang = L === "hi" ? "hi-IN" : "en-IN";
+    u.rate = 0.86;
+    u.pitch = 0.9;
+    u.onboundary = (e) => {
+      if (e.name !== "word" || utterRef.current !== u) return;
+      const i = starts.findIndex((st, k) => e.charIndex >= st && (k === starts.length - 1 || e.charIndex < starts[k + 1]));
+      setLit(i);
+    };
+    u.onend = () => {
+      if (utterRef.current !== u) return;
+      setLit(words.length);
+      setTimeout(() => { if (utterRef.current === u) stopVoice(); }, 600);
+    };
+    u.onerror = () => { if (utterRef.current === u) stopVoice(); };
+    utterRef.current = u;
+    window.speechSynthesis.speak(u);
+    haptic(8);
+    setLit(-1);
+    setPlaying(true);
+  }
+
+  function moveTo(nc: number, nv: number, dir: number) {
+    if (busy.current) return;
+    stopVoice();
+    busy.current = true;
+    setPhase(dir > 0 ? "outL" : "outR");
+    timer.current = setTimeout(() => {
+      setPos({ ch: nc, vn: nv });
+      setShowSk(false);
+      setCard(0);
+      setPhase("");
+      bodyRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      busy.current = false;
+    }, 260);
+  }
+
+  function step(dir: number) {
+    if (!data || !chapter || busy.current) return;
+    let nc = ch, nv = vn + dir;
+    if (nv < 1) {
+      if (ch === 1) return;
+      nc = ch - 1;
+      nv = data.chapters.find((c) => c.n === nc)?.count ?? 1;
+    } else if (nv > chapter.count) {
+      if (ch === data.chapters.length) return;
+      nc = ch + 1;
+      nv = 1;
+    }
+    haptic(6);
+    moveTo(nc, nv, dir);
+  }
+
+  const onDown = (e: RPointerEvent) => { swipeX.current = e.clientX; };
+  const onUp = (e: RPointerEvent) => {
+    const x = swipeX.current;
+    swipeX.current = null;
+    if (x !== null && Math.abs(e.clientX - x) > 60) step(e.clientX < x ? 1 : -1);
+  };
+
+  const onCards = () => {
+    const el = cardsRef.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    if (!el || !first) return;
+    setCard(Math.round(el.scrollLeft / (first.offsetWidth + 14)));
+  };
+
+  const openPicker = () => {
+    haptic(8);
+    setPicker({ chapter: ch });
+    requestAnimationFrame(() => requestAnimationFrame(() => setSheetOpen(true)));
+  };
+  const closePicker = () => {
+    setSheetOpen(false);
+    setTimeout(() => setPicker(null), 300);
+  };
+  const pick = (nc: number, nv: number) => {
+    haptic(10);
+    closePicker();
+    if (nc === ch && nv === vn) return;
+    moveTo(nc, nv, nc * 1000 + nv > ch * 1000 + vn ? 1 : -1);
+  };
+
+  const deepCards = deep
+    ? [
+        [{ t: plain(deep.simple) }],
+        [{ t: plain(deep.today) }],
+        deep.acharyas.map((x) => ({ k: x.name, t: plain(x.line) })),
+        deep.modern.map((x) => ({ k: x.area, t: plain(x.line) })),
+      ] as { k?: string; t: string }[][]
+    : null;
+
   return (
-    <div>
-      <button
-        onClick={onToggle}
-        className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left"
-      >
-        <span
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full"
-          style={{ background: "var(--surface-2)", border: "1px solid var(--line)" }}
-        >
-          <Iconify icon={icon} width={19} className="text-[var(--icon-ink)]" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[13.5px] font-medium leading-tight text-ink">{title}</span>
-          <span className="mt-0.5 block truncate text-[11px] leading-tight text-muted">{sub}</span>
-        </span>
-        <CaretDown
-          size={16}
-          weight="bold"
-          className="shrink-0 text-[var(--muted-2)] transition-transform duration-200"
-          style={{ transform: open ? "rotate(180deg)" : "none" }}
-        />
-      </button>
-      {open && (
-        <div className="px-3.5 pb-3.5 pt-0">
-          {children}
+    <div className={cx(s.page, serif.variable)}>
+      <div ref={bodyRef} className={cx(s.body, "no-scrollbar")}>
+        <div className={s.hero}>
+          <div className={s.head}>
+            <button className={s.ic} onClick={back} aria-label={T.back[L]}><CaretLeft size={20} weight="bold" /></button>
+            <b>{T.title[L]}</b>
+            <span className={s.ic} />
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={s.art} src="/guides/gita-pair.webp" alt={T.art[L]} />
+          <button className={s.where} onClick={openPicker} disabled={!data}>
+            <span>{T.where[L](ch, vn)}</span>
+            <CaretDown size={15} weight="bold" />
+          </button>
+        </div>
+
+        {!gv ? (
+          <p className={s.loading}>{T.opening[L]}</p>
+        ) : (
+          <>
+            <div
+              className={cx(s.speech, phase && s.out, phase === "outL" && s.outL, phase === "outR" && s.outR)}
+              onPointerDown={onDown}
+              onPointerUp={onUp}
+              onPointerCancel={() => { swipeX.current = null; }}
+            >
+              <p className={cx(s.who, who === "krishna" && s.krishna)}>{WHO[who][L]}</p>
+              <p key={`${key}-${L}`} className={cx(s.verse, L === "hi" && s.hi, playing && s.listening)}>
+                {words.map((w, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && " "}
+                    <span className={cx(i <= lit && s.lit)} style={{ animationDelay: `${180 + i * 55}ms` }}>{w}</span>
+                  </Fragment>
+                ))}
+              </p>
+              <div className={s.acts}>
+                <button className={s.listen} onClick={listen}>
+                  {playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
+                  <span>{playing ? T.pause[L] : T.listen[L]}</span>
+                </button>
+                {/* the verse as shown: the Sanskrit, then the meaning in the reader's language */}
+                <ShareButton
+                  className={s.share}
+                  text={() => gitaVerseText({ chapter: ch, verse: vn, sanskrit: deva, translation: text, lang: L })}
+                />
+              </div>
+            </div>
+
+            {deva.length > 0 && (
+              <>
+                <button className={cx(s.sk, showSk && s.open)} onClick={() => { setShowSk((v) => !v); haptic(5); }}>
+                  {showSk ? T.skClose[L] : T.skOpen[L]}<CaretDown size={14} weight="bold" />
+                </button>
+                {showSk && (
+                  <p className={s.deva}>
+                    {deva.map((l, i) => <span key={i}>{i > 0 && <br />}{l}</span>)}
+                  </p>
+                )}
+              </>
+            )}
+
+            {deepCards && (
+              <>
+                <h3 className={s.h}>{T.deeper[L]}</h3>
+                <div key={key} ref={cardsRef} className={s.cards} onScroll={onCards}>
+                  {deepCards.map((body, i) => (
+                    <article key={i} className={s.dcard} style={{ "--i": i, "--tint": DEEP_ART[i].tint } as CSSProperties}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={DEEP_ART[i].art} alt="" />
+                      <h4>{DEEP_ART[i].title}</h4>
+                      {body.map((b, j) => (
+                        <p key={j}>{b.k && <strong>{b.k}</strong>}{b.t}</p>
+                      ))}
+                    </article>
+                  ))}
+                </div>
+                <div className={s.dots}>
+                  {deepCards.map((_, i) => <i key={i} className={cx(i === card && s.on)} />)}
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className={cx(s.foot, "above-tabbar")}>
+        <button className={s.step} onClick={() => step(-1)} disabled={!data || atStart} aria-label={T.prev[L]}>
+          <ArrowLeft size={18} weight="bold" />
+        </button>
+        <button className={cx(s.step, s.next)} onClick={() => step(1)} disabled={!data || atEnd}>
+          {T.next[L]}<ArrowRight size={18} weight="bold" />
+        </button>
+      </div>
+
+      {picker && data && (
+        <div className={cx(s.sheet, sheetOpen && s.open)} onClick={(e) => { if (e.target === e.currentTarget) closePicker(); }}>
+          <div className={s.sheetbox}>
+            <i className={s.grab} />
+            <div className={s.sheetbody}>
+              {picker.chapter === null ? (
+                <>
+                  <b className={s.sheeth}>{T.choose[L]}</b>
+                  <div className={s.chs}>
+                    {data.chapters.map((c) => (
+                      <button key={c.n} className={cx(c.n === ch && s.on)} onClick={() => { haptic(6); setPicker({ chapter: c.n }); }}>
+                        <span className={s.n}>{c.n}</span>
+                        <b className={L === "hi" ? "font-deva" : undefined}>{L === "hi" ? c.deva : c.meaning}</b>
+                        <CaretRight size={16} weight="bold" />
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <VerseDial
+                  key={picker.chapter}
+                  chapter={data.chapters.find((c) => c.n === picker.chapter) ?? data.chapters[0]}
+                  start={picker.chapter === ch ? vn : 1}
+                  L={L}
+                  haptic={haptic}
+                  onBack={() => { haptic(5); setPicker({ chapter: null }); }}
+                  onGo={(v) => pick(picker.chapter ?? ch, v)}
+                />
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-/* The full Gita — chapters + all 700 verses (Sanskrit, transliteration, English
-   & Hindi) — is bundled at /public/gita.json and fetched on open. The four
-   authored verses above stay as the "Go deeper" experience where they match. */
-type GVerse = { s: string; t: string; e: string; h: string };
-type GChapter = { n: number; count: number; deva: string; name: string; meaning: string };
-type GitaData = { chapters: GChapter[]; verses: Record<string, GVerse> };
+/* A dial: drag the numbers, the centre one grows; a soft tick on every verse. */
+const W = 76;
+function VerseDial({ chapter, start, L, haptic, onBack, onGo }: {
+  chapter: GChapter; start: number; L: Lang;
+  haptic: (p?: number | number[]) => void;
+  onBack: () => void; onGo: (v: number) => void;
+}) {
+  const dial = useRef<HTMLDivElement>(null);
+  const curRef = useRef(start);
+  const raf = useRef(0);
+  const [cur, setCur] = useState(start);
 
-/* Turn the source's danda pipes into clean Devanagari punctuation. */
-function cleanShlok(s: string): string {
-  return s.replace(/\s*\|\|[^|]*\|\|\s*/g, " ॥").replace(/\s*\|\s*/g, " । ").trim();
-}
-
-export function GitaScreen() {
-  const { back, haptic } = useApp();
-  const { lang } = useApp();
-  const [data, setData] = useState<GitaData | null>(null);
-  const [ch, setCh] = useState(2);
-  const [v, setV] = useState(47);
-  const [open, setOpen] = useState<string | null>("simple");
-
-  useEffect(() => {
-    let on = true;
-    fetch("/gita.json").then((r) => r.json()).then((d: GitaData) => { if (on) setData(d); }).catch(() => {});
-    return () => { on = false; };
-  }, []);
-
-  const chapter = data?.chapters.find((c) => c.n === ch) ?? null;
-  const gv = data?.verses[`${ch}.${v}`] ?? null;
-  const deep = VERSES.find((x) => x.id === `${ch}.${v}`) ?? null;
-
-  const pickChapter = (n: number) => { haptic(6); setCh(n); setV(1); setOpen("simple"); };
-  const pickVerse = (n: number) => { haptic(6); setV(n); setOpen("simple"); };
-  const toggle = (key: string) => { haptic(5); setOpen((cur) => (cur === key ? null : key)); };
-  const step = (dir: number) => {
-    if (!data) return;
-    const cur = data.chapters.find((c) => c.n === ch);
-    if (!cur) return;
-    let nc = ch, nv = v + dir;
-    if (nv < 1) { nc = ch - 1; if (nc < 1) return; nv = data.chapters.find((c) => c.n === nc)!.count; }
-    else if (nv > cur.count) { nc = ch + 1; if (nc > data.chapters.length) return; nv = 1; }
-    haptic(6); setCh(nc); setV(nv); setOpen("simple");
+  const paint = () => {
+    const d = dial.current;
+    if (!d) return;
+    const mid = d.scrollLeft + d.clientWidth / 2;
+    for (const el of Array.from(d.children)) {
+      const it = el as HTMLElement;
+      const dx = Math.abs(it.offsetLeft + W / 2 - mid) / W;
+      const k = Math.max(0, 1 - dx * 0.32);
+      it.style.transform = `scale(${0.62 + 0.38 * k})`;
+      it.style.opacity = String(Math.max(0.18, 1 - dx * 0.28));
+    }
+    const v = Math.min(chapter.count, Math.max(1, Math.round(d.scrollLeft / W) + 1));
+    if (v !== curRef.current) { curRef.current = v; setCur(v); haptic(4); }
   };
 
-  const chipStyle = (on: boolean) =>
-    on
-      ? { background: GOLD, color: "#fff", fontWeight: 500 as const }
-      : { background: "var(--surface-2)", color: "var(--ink)", border: "1px solid var(--line)" };
+  useEffect(() => {
+    const d = dial.current;
+    if (d) d.scrollLeft = (start - 1) * W;
+    paint();
+    return () => cancelAnimationFrame(raf.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const shlokLines = gv?.s ? cleanShlok(gv.s).split("\n").map((l) => l.trim()).filter(Boolean) : [];
-  const translitLines = gv?.t ? gv.t.replace(/\s*\|\|[^|]*\|\|\s*/g, "").split("\n").map((l) => l.trim()).filter(Boolean) : [];
+  const deepHere = L === "en" && !!DEEP[`${chapter.n}.${cur}`];
 
   return (
-    <div className="flex h-full flex-col">
-      <ScreenHeader title="Gita Wisdom" sub="श्रीमद्भगवद्गीता" onBack={back} />
-
-      {/* chapter + verse filter — rectangular chips riding under the header */}
-      <div className="shrink-0 gutter pt-2 lg:mx-auto lg:w-full lg:max-w-5xl">
-        <div className="flex items-center gap-2">
-          <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.14em] text-ink">Adhyaya</span>
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-            {(data?.chapters ?? []).map((c) => (
-              <button key={c.n} onClick={() => pickChapter(c.n)} className="shrink-0 rounded-md px-2.5 py-1 text-[12px] tnum transition-colors" style={chipStyle(c.n === ch)}>{c.n}</button>
-            ))}
-          </div>
-        </div>
-        <div className="mt-1.5 flex items-center gap-2 pb-2">
-          <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.14em] text-ink">Shloka</span>
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-            {Array.from({ length: chapter?.count ?? 0 }).map((_, i) => {
-              const nv = i + 1;
-              return <button key={nv} onClick={() => pickVerse(nv)} className="shrink-0 rounded-md px-2.5 py-1 text-[12px] tnum transition-colors" style={chipStyle(nv === v)}>{nv}</button>;
-            })}
-          </div>
+    <>
+      <div className={s.vhead}>
+        <button onClick={onBack} aria-label={T.allChapters[L]}><CaretLeft size={18} weight="bold" /></button>
+        <span>
+          <small>{T.chapter[L](chapter.n)}</small>
+          <b className={L === "hi" ? "font-deva" : undefined}>{L === "hi" ? chapter.deva : chapter.meaning}</b>
+        </span>
+      </div>
+      <p className={s.dlabel}>{T.verse[L]}</p>
+      <div className={s.dialWrap}>
+        <div
+          ref={dial}
+          className={s.dial}
+          onScroll={() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(paint); }}
+        >
+          {Array.from({ length: chapter.count }, (_, i) => i + 1).map((v) => (
+            <button key={v} onClick={() => dial.current?.scrollTo({ left: (v - 1) * W, behavior: "smooth" })}>
+              {v}
+              {L === "en" && DEEP[`${chapter.n}.${v}`] && <i />}
+            </button>
+          ))}
         </div>
       </div>
-
-      <div className="flex-1 overflow-y-auto no-scrollbar screen-bottom">
-        <div className="gutter pt-1 lg:mx-auto lg:max-w-5xl">
-          {/* chapter line + prev/next */}
-          {chapter && (
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <div className="min-w-0 truncate">
-                <span className="font-deva text-[12px]" style={{ color: GOLD_D }}>{chapter.deva}</span>
-                <span className="ml-2 text-[12px] text-muted">Ch {chapter.n} · {chapter.name}{chapter.meaning ? ` — ${chapter.meaning}` : ""}</span>
-              </div>
-              <div className="flex shrink-0 gap-1.5">
-                <button onClick={() => step(-1)} aria-label="Previous verse" className="grid h-8 w-8 place-items-center rounded-md surface"><CaretLeft size={14} weight="bold" className="text-ink" /></button>
-                <button onClick={() => step(1)} aria-label="Next verse" className="grid h-8 w-8 place-items-center rounded-md surface"><CaretRight size={14} weight="bold" className="text-ink" /></button>
-              </div>
-            </div>
-          )}
-
-          {!data && <div className="py-16 text-center text-[12.5px] text-muted">Opening the Gita…</div>}
-
-          {gv && (
-            <div className="lg:flex lg:items-start lg:gap-6">
-              {/* left — scripture frame + art */}
-              <div className="mt-1 lg:flex-1 lg:min-w-0">
-                <div className="relative overflow-hidden rounded-2xl" style={{ background: CREAM, border: `1.5px solid ${GOLD}`, boxShadow: "inset 0 0 0 3px rgba(185,138,46,.16)" }}>
-                  <div className="pointer-events-none absolute inset-[7px] rounded-[13px]" style={{ border: "1px solid rgba(185,138,46,.5)" }} />
-                  {(["left-[10px] top-[9px]", "right-[10px] top-[9px]", "left-[10px] bottom-[9px]", "right-[10px] bottom-[9px]"] as const).map((pos) => (
-                    <span key={pos} className={`pointer-events-none absolute ${pos} text-[11px] leading-none`} style={{ color: GOLD }}>✦</span>
-                  ))}
-                  <div className="pointer-events-none absolute inset-x-0 top-8 flex justify-center" style={{ opacity: 0.05 }}>
-                    <span className="font-deva leading-none" style={{ color: GOLD, fontSize: 150 }}>ॐ</span>
-                  </div>
-                  <div className="relative px-5 pb-3 pt-6 text-center">
-                    <div className="font-deva text-[10.5px]" style={{ color: INK_S }}>॥ श्रीमद्भगवद्गीता ॥</div>
-                    <div className="mt-1.5 flex items-center justify-center gap-3">
-                      <span className="font-deva text-[14px] leading-none" style={{ color: GOLD }}>ॐ</span>
-                      <span className="text-[12px] uppercase tracking-[0.18em]" style={{ color: GOLD_D }}>Chapter {ch} · Verse {v}</span>
-                      <span className="font-deva text-[14px] leading-none" style={{ color: GOLD }}>ॐ</span>
-                    </div>
-                    {(deep?.theme || chapter?.meaning) && (
-                      <div className="mx-auto mt-1.5 max-w-[26ch] font-display text-[15px] leading-tight" style={{ color: INK_M }}>{deep?.theme ?? chapter?.meaning}</div>
-                    )}
-                  </div>
-                  <div className="px-4 pb-1"><GoldRule /></div>
-                  <div className="relative px-5 pb-5 pt-3 text-center">
-                    <div className="font-deva leading-[2.05]" style={{ color: INK_M }}>
-                      {shlokLines.map((line, i) => (<div key={i} className="text-[18px] lg:text-[21px]">{line}</div>))}
-                    </div>
-                    <div className="mt-3 space-y-0.5">
-                      {translitLines.map((line, i) => (<div key={i} className="text-[11.5px] italic leading-relaxed" style={{ color: INK_S }}>{line}</div>))}
-                    </div>
-                  </div>
-                </div>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/gita-krishna-arjun.webp" alt="Krishna teaching Arjuna" className="mx-auto mt-5 block w-full max-w-xs object-contain lg:mt-6 lg:max-w-sm" />
-              </div>
-
-              {/* right — one common block: translation (+ Hindi) + deep layers when authored */}
-              <div className="mt-4 lg:mt-1 lg:flex-1 lg:min-w-0">
-                <div className="overflow-hidden rounded-2xl" style={{ background: "var(--surface)", border: "1px solid var(--line-card)" }}>
-                  <div className="px-4 pb-2 pt-3.5">
-                    <div className="text-[15px] font-semibold text-ink">Translation</div>
-                    <p className="mt-1 text-[13.5px] leading-relaxed text-ink">{gv.e || "—"}</p>
-                  </div>
-                  {gv.h && (
-                    <div className="px-4 pb-3.5 pt-0">
-                      <div className="text-[15px] font-semibold text-ink">अर्थ</div>
-                      <p className="mt-1 font-deva text-[13px] leading-relaxed text-ink">{gv.h}</p>
-                    </div>
-                  )}
-                  {deep && (
-                    <>
-                      <div className="px-4 pb-0.5 pt-2.5">
-                        <h3 className="section-title">Go deeper</h3>
-                      </div>
-                      <Layer icon="solar:heart-bold-duotone" title="In simple words" sub="A plain, kind reading" open={open === "simple"} onToggle={() => toggle("simple")}>
-                        <p className="text-[13px] leading-relaxed text-ink">{deep.simple}</p>
-                      </Layer>
-                      <Layer icon="solar:sun-bold-duotone" title="Use it today" sub="One thing to try" open={open === "today"} onToggle={() => toggle("today")}>
-                        <p className="text-[13px] leading-relaxed text-ink">{deep.today}</p>
-                      </Layer>
-                      <Layer icon="solar:book-2-bold-duotone" title="What the acharyas say" sub="Shankara · Ramanuja · Madhva" open={open === "acharyas"} onToggle={() => toggle("acharyas")}>
-                        <div className="space-y-3">
-                          {deep.acharyas.map((a) => (
-                            <div key={a.name} className="flex gap-3">
-                              <span className="mt-1 h-full w-[2px] shrink-0 rounded-full" style={{ background: LINE, minHeight: 34 }} />
-                              <div>
-                                <div className="text-[11.5px] font-medium" style={{ color: GOLD_D }}>{a.name}</div>
-                                <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink">{a.line}</p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </Layer>
-                      <Layer icon="solar:compass-bold-duotone" title="For your life now" sub="Career · relationships · mind" open={open === "modern"} onToggle={() => toggle("modern")}>
-                        <div className="space-y-2.5">
-                          {deep.modern.map((m) => (
-                            <div key={m.area}>
-                              <div className="text-[11px] uppercase tracking-[0.1em] text-[var(--muted-2)]">{m.area}</div>
-                              <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink">{m.line}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </Layer>
-                    </>
-                  )}
-                </div>
-
-                {/* the verse as shown: Sanskrit, then the meaning in the reader's language */}
-                <div className="mt-3 flex justify-center">
-                  <ShareButton
-                    text={() => gitaVerseText({
-                      chapter: ch, verse: v, sanskrit: shlokLines,
-                      translation: lang === "hi" ? (gv.h || gv.e) : gv.e,
-                      lang,
-                    })}
-                  />
-                </div>
-
-                <div className="mt-5 flex flex-col items-center gap-1.5">
-                  <GoldRule />
-                  <div className="mt-1 font-deva text-[11px]" style={{ color: INK_S }}>॥ हरिः ॐ तत् सत् ॥</div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      <p className={s.dnote}>{deepHere ? T.hasDeep[L] : ""}</p>
+      <button className={s.go} onClick={() => onGo(cur)}>{T.read[L](cur)}</button>
+    </>
   );
 }

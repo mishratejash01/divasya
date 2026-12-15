@@ -1,11 +1,12 @@
 "use client";
 
+import type { CSSProperties } from "react";
+import { CaretLeft } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { DevotionalIllustration } from "../ui";
-import { PageHeader } from "../page-header";
-import { Iconify } from "../iconify";
-import { NAV, navEntries } from "../nav-map";
+import { NAV, navEntries, type NavEntry } from "../nav-map";
 import { isIosApp } from "@/lib/platform";
+import s from "./category.module.css";
 
 /**
  * The categories behind the main tabs, and the single source of truth for what
@@ -15,66 +16,130 @@ import { isIosApp } from "@/lib/platform";
 /** Kept for the sidebar's import; the map itself lives in nav-map. */
 export const CATEGORIES = NAV;
 
-// Per-category deep theming — header + dark block fill, one colour per category.
-type Theme = { grad: string; shadow: string; art?: string; block: string };
-const THEME: Record<string, Theme> = {
-  astro:    { grad: "linear-gradient(135deg,#153C6B,#0A1F3B)", shadow: "rgba(10,31,59,0.30)",  art: "/home/tools/ai-jyotishi.webp", block: "linear-gradient(150deg,#183B63,#0C2140)" },
-  devotion: { grad: "linear-gradient(135deg,#5B2160,#2E0F32)", shadow: "rgba(46,15,50,0.30)",  art: "/home/tools/my-mandir.webp",   block: "linear-gradient(150deg,#4A1A50,#2A0E30)" },
-  tools:    { grad: "linear-gradient(135deg,#8A3B08,#4E1F03)", shadow: "rgba(78,31,3,0.30)",   art: "/home/trust/tradition.webp",  block: "linear-gradient(150deg,#7A3408,#421903)" },
+/**
+ * Hub card family: one soft wash per hub, full-colour artwork rising out of the
+ * top of each card. The wash, art and order are local to this screen so the
+ * shared nav map stays untouched.
+ */
+type Hub = {
+  /** Card wash, top-left to bottom-right. */
+  wash: [string, string];
+  /** Wider art box (Guides: scrolls and books are landscape pieces). */
+  wideArt?: boolean;
+  /** Artwork per entry label. Anything missing falls back to the nav-map illustration. */
+  art: Record<string, string>;
+  /** Plain-English hint overrides, by label. */
+  hint?: Record<string, string>;
+  /** Display order by label; entries not listed keep their place after these. */
+  order?: string[];
+  /** Entries that exist as screens but are not in the shared nav map. */
+  extra?: (NavEntry & { wide?: boolean })[];
 };
-const FALLBACK: Theme = { grad: "linear-gradient(155deg,#C0440E,#6E1D2E)", shadow: "rgba(110,29,46,0.28)", block: "linear-gradient(150deg,#8A2B22,#4E140F)" };
+
+const HUBS: Record<string, Hub> = {
+  devotion: {
+    wash: ["#F6F2FE", "#ECE5FB"],
+    art: {
+      "Mala Jaap": "/home/tools/mala-jaap.webp",
+      "My Mandir": "/home/tools/my-mandir.webp",
+      "Online Puja": "/home/tools/online-puja.webp",
+      "Live Darshan": "/home/tools/darshan.webp",
+      "Chadhava": "/mandir/flowers/marigold.webp",
+      "Festivals": "/home/tools/festivals.webp",
+      "Journeys": "/mandir/bell.webp",
+      "Divine Paths": "/spot/deity-krishna.webp",
+      "Sacred Sites": "/hidden-sacred/map-uttar-pradesh.webp",
+    },
+    hint: {
+      "Journeys": "21, 28 and 40-day guided practice",
+      "Divine Paths": "A path led by your deity",
+    },
+    extra: [
+      { label: "Sacred Sites", hint: "Hidden temples and holy places, state by state", icon: "solar:map-point-bold-duotone", to: "sacred", wide: true },
+    ],
+  },
+  tools: {
+    wash: ["#FDF8EE", "#F5EAD3"],
+    wideArt: true,
+    art: {
+      "Daily Sandesh": "/guides/sandesh.webp",
+      "Gita Wisdom": "/guides/gita-pair.webp",
+      "Spiritual Library": "/guides/library.webp",
+      "Vastu": "/guides/vastu.webp",
+      "Soul Journal": "/spot/journal.webp",
+      "Reminders": "/spot/reminders.webp",
+    },
+    order: ["Daily Sandesh", "Gita Wisdom", "Spiritual Library", "Vastu", "Soul Journal", "Reminders"],
+  },
+  astro: {
+    wash: ["#F1F5FE", "#E3EAFA"],
+    art: {
+      "My Kundli": "/home/tools/my-kundli.webp",
+      "AI Jyotishi": "/home/tools/ai-jyotishi.webp",
+      "Talk to Devta": "/home/tools/talk-jyotishi.webp",
+      "Panchang": "/home/tools/panchang.webp",
+      "Good Day Finder": "/home/tools/muhurat.webp",
+      "Hindu Calendar": "/cosmic/moon-full.webp",
+      "Horoscope": "/cosmic/zodiac.webp",
+      "Transits": "/home/ticker/nakshatra.webp",
+    },
+  },
+};
+const FALLBACK_HUB: Hub = { wash: ["#F6F2FE", "#ECE5FB"], art: {} };
 
 export function CategoryScreen() {
   const { screen, back, go, haptic } = useApp();
   const ios = isIosApp();
   const id = (screen.params?.id as string) || "astro";
   const cat = CATEGORIES[id] ?? CATEGORIES.astro;
-  const theme = THEME[id] ?? FALLBACK;
+  const hub = HUBS[cat.id] ?? FALLBACK_HUB;
 
-  // The store is a plain one-per-row list; every other category shows its
-  // entries as dark blocks, two to a row, tinted to the category's colour.
-  const grid = cat.layout !== "list";
+  let entries: (NavEntry & { wide?: boolean })[] = [...navEntries(cat, ios), ...(hub.extra ?? [])];
+  if (hub.order) {
+    const rank = (l: string) => { const i = hub.order!.indexOf(l); return i < 0 ? 999 : i; };
+    entries = [...entries].sort((a, b) => rank(a.label) - rank(b.label));
+  }
+
+  const style = { "--wash-a": hub.wash[0], "--wash-b": hub.wash[1] } as CSSProperties;
 
   return (
-    <div className="h-full overflow-y-auto no-scrollbar screen-bottom">
-      <PageHeader title={cat.title} onBack={back} art={theme.art} gradient={theme.grad} shadow={theme.shadow} />
+    <div className={s.screen} style={style}>
+      <div className={s.head}>
+        <button onClick={back} aria-label="Back" className={s.ic}>
+          <CaretLeft size={20} weight="bold" />
+        </button>
+        <h1 className={s.title}>{cat.title}</h1>
+        <span className={s.ic} aria-hidden />
+      </div>
 
-      {grid ? (
-        <div className="grid grid-cols-2 gap-2.5 gutter pt-4">
-          {navEntries(cat, ios).map((t) => (
-            <button
-              key={t.label}
-              onClick={() => { haptic(6); go(t.to, t.params); }}
-              className="flex items-center gap-2.5 rounded-2xl px-3 py-3 text-left transition-transform active:scale-[0.98] lg:gap-3.5 lg:px-4 lg:py-4"
-              style={{ background: theme.block, border: "1px solid rgba(255,255,255,0.10)" }}
-            >
-              {t.art ? (
-                <DevotionalIllustration name={t.art} alt="" className="h-11 w-11 shrink-0 lg:h-16 lg:w-16" />
-              ) : (
-                <Iconify icon={t.icon} className="shrink-0 text-[#F1D9A8] text-[19px] lg:text-[30px]" />
-              )}
-              <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium leading-tight text-white lg:text-[14.5px]">{t.label}</span>
-            </button>
-          ))}
+      <div className={`${s.scroll} no-scrollbar`}>
+        <div className={s.grid}>
+          {entries.map((t, i) => {
+            const art = hub.art[t.label];
+            const isBell = cat.id === "devotion" && t.to === "journeys";
+            return (
+              <button
+                key={t.label}
+                onClick={() => { haptic(8); go(t.to, t.params); }}
+                className={[s.card, t.wide ? s.wide : "", hub.wideArt && !t.wide ? s.wideArt : ""].join(" ")}
+                style={{ animationDelay: `${i * 50}ms` }}
+              >
+                {art ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={art} alt="" className={[s.art, isBell ? s.bell : ""].join(" ")} />
+                ) : t.art ? (
+                  <DevotionalIllustration name={t.art} alt="" className={s.art} />
+                ) : null}
+                <b className={s.name}>{t.label}</b>
+                <span className={s.hint}>{hub.hint?.[t.label] ?? t.hint}</span>
+                {t.to === "temple" && (
+                  <em className={s.live}><i />Live now</em>
+                )}
+              </button>
+            );
+          })}
         </div>
-      ) : (
-        <div className="flex flex-col gutter pt-2">
-          {navEntries(cat, ios).map((t) => (
-            <button
-              key={t.label}
-              onClick={() => { haptic(6); go(t.to, t.params); }}
-              className="flex w-full items-center gap-3 py-3 text-left transition-opacity hover:opacity-70"
-            >
-              {t.art ? (
-                <DevotionalIllustration name={t.art} alt="" className="h-9 w-9 shrink-0" />
-              ) : (
-                <Iconify icon={t.icon} width={22} height={22} className="shrink-0 text-[var(--icon-ink)]" />
-              )}
-              <span className="flex-1 text-[13px] font-medium leading-tight text-ink">{t.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

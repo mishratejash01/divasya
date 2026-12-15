@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { WhatsappLogo } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { ScreenHeader, cx } from "../ui";
+import { cx } from "../ui";
+import { AcHead, authToken } from "../account/shared";
 import { supabaseBrowser } from "@/lib/supabase";
 import { money } from "@/lib/shop";
+import s from "../account/account.module.css";
 
 type OrderRow = {
   id: string; order_no: string; status: string; payment_status: string;
@@ -18,58 +21,68 @@ type BookingRow = {
   startingAt: string | null; mandir: string | null; image: string | null; createdAt: string;
 };
 
-const STATUS: Record<string, { label: string; tone: "good" | "wait" | "bad" }> = {
-  pending: { label: "Awaiting payment", tone: "wait" },
-  paid: { label: "Confirmed", tone: "good" },
-  packed: { label: "Packed", tone: "good" },
-  shipped: { label: "On its way", tone: "good" },
-  delivered: { label: "Delivered", tone: "good" },
-  cancelled: { label: "Cancelled", tone: "bad" },
-  refunded: { label: "Refunded", tone: "bad" },
+type Tone = "ok" | "go" | "bad";
+/** What the card says, its colour, and where it stands on its tracker (-1: no tracker). */
+type Standing = { label: string; tone: Tone; step: number; retry?: boolean };
+
+const PUJA_STEPS = ["Booked", "Sankalp", "Timing", "Puja", "Video"];
+const STORE_STEPS = ["Confirmed", "Packed", "On its way", "Delivered"];
+
+// The ritual's journey on DevPunya's side, in the devotee's words, and the
+// step of the tracker it has reached.
+const RITUAL: Record<string, [string, number]> = {
+  pending: ["Sankalp received", 1],
+  timing_shared: ["Timing shared", 2],
+  started: ["Puja started", 3],
+  conducted: ["Puja done", 4],
+  delivered: ["Video delivered", 5],
 };
 
-// The ritual's journey on DevPunya's side, in the devotee's words.
-const RITUAL: Record<string, string> = {
-  pending: "Sankalp received",
-  timing_shared: "Timing shared",
-  started: "Ritual started",
-  conducted: "Ritual conducted",
-  delivered: "Video delivered",
-};
-
-function bookingStatus(b: BookingRow): { label: string; tone: "good" | "wait" | "bad" } {
-  if (b.paymentStatus === "created") return { label: "Awaiting payment", tone: "wait" };
-  if (b.paymentStatus === "failed") return { label: "Payment failed", tone: "bad" };
-  if (b.paymentStatus === "refunded") return { label: "Refunded", tone: "bad" };
-  return { label: RITUAL[b.ritualStatus ?? ""] ?? "Confirmed", tone: "good" };
+function bookingStanding(b: BookingRow): Standing {
+  if (b.paymentStatus === "failed") return { label: "Payment failed", tone: "bad", step: -1, retry: true };
+  if (b.paymentStatus === "refunded") return { label: "Refunded", tone: "bad", step: -1 };
+  if (b.paymentStatus === "created") return { label: "Awaiting payment", tone: "go", step: 0 };
+  const r = RITUAL[b.ritualStatus ?? ""];
+  if (!r) return { label: "Confirmed", tone: "go", step: 1 };
+  return { label: r[0], tone: r[1] >= PUJA_STEPS.length ? "ok" : "go", step: r[1] };
 }
 
-const prettyDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+function orderStanding(o: OrderRow): Standing {
+  if (o.payment_status === "failed") return { label: "Payment failed", tone: "bad", step: -1, retry: true };
+  switch (o.status) {
+    case "paid": return { label: "Confirmed", tone: "go", step: 0 };
+    case "packed": return { label: "Packed", tone: "go", step: 1 };
+    case "shipped": return { label: "On its way", tone: "go", step: 2 };
+    case "delivered": return { label: "Delivered", tone: "ok", step: STORE_STEPS.length };
+    case "cancelled": return { label: "Cancelled", tone: "bad", step: -1 };
+    case "refunded": return { label: "Refunded", tone: "bad", step: -1 };
+    default: return { label: "Awaiting payment", tone: "go", step: -1 };
+  }
+}
 
-/** Empty-state mark: an open, empty parcel. Duotone line-art in the app's own
- *  hand rather than a stock "no data" clip-art. */
-function EmptyParcel() {
+// "Sunday, 20 December"
+const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+
+function Track({ steps, at }: { steps: string[]; at: number }) {
   return (
-    <svg width="92" height="92" viewBox="0 0 96 96" fill="none" aria-hidden>
-      {/* box body */}
-      <path d="M20 44 L48 56 L76 44 L76 74 L48 86 L20 74 Z"
-        fill="var(--bhagwa)" fillOpacity="0.08" stroke="var(--bhagwa)" strokeWidth="2" strokeLinejoin="round" />
-      <path d="M20 44 L48 56 L76 44" stroke="var(--bhagwa)" strokeWidth="2" strokeLinejoin="round" />
-      <path d="M48 56 L48 86" stroke="var(--bhagwa)" strokeWidth="2" strokeLinejoin="round" />
-      {/* open flaps */}
-      <path d="M20 44 L34 34 L58 44" stroke="var(--bhagwa)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      <path d="M76 44 L62 34 L38 44" stroke="var(--bhagwa)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      {/* nothing inside — three settling dots */}
-      <circle cx="42" cy="24" r="2" fill="var(--bhagwa)" fillOpacity="0.5" />
-      <circle cx="52" cy="18" r="2.4" fill="var(--bhagwa)" fillOpacity="0.35" />
-      <circle cx="50" cy="28" r="1.6" fill="var(--bhagwa)" fillOpacity="0.6" />
-    </svg>
+    <div className={s.track}>
+      {steps.map((label, k) => (
+        <span key={label} className={cx(s.step, k < at && s.done, k === at && s.now)}>
+          <i />
+          <em>{label}</em>
+        </span>
+      ))}
+    </div>
   );
 }
 
+function Status({ st }: { st: Standing }) {
+  return <p className={cx(s.st, s[st.tone])}><i />{st.label}</p>;
+}
+
 export function OrdersScreen() {
-  const { back, go } = useApp();
+  const { back, go, haptic } = useApp();
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [bookings, setBookings] = useState<BookingRow[] | null>(null);
 
@@ -97,8 +110,7 @@ export function OrdersScreen() {
   useEffect(() => {
     (async () => {
       try {
-        const { data: s } = await supabaseBrowser().auth.getSession();
-        const token = s.session?.access_token;
+        const token = await authToken();
         if (!token) { setBookings([]); return; }
         const r = await fetch("/api/devotion/refresh", {
           method: "POST", headers: { Authorization: `Bearer ${token}` },
@@ -132,124 +144,101 @@ export function OrdersScreen() {
     })();
   }, []);
 
+  const loading = orders === null && bookings === null;
+  const empty = orders?.length === 0 && bookings?.length === 0;
+
   return (
-    <div className="h-full overflow-y-auto no-scrollbar screen-bottom">
-      <ScreenHeader title="My orders" onBack={back} />
+    <div className={s.screen}>
+      <AcHead title="My Orders" onBack={back} />
+      <div className={s.scroll}>
+        {loading && <p className={s.loading}>Loading your orders</p>}
 
-      {orders === null && bookings === null && (
-        <div className="gutter pt-6 text-center text-[11.5px] text-muted">Loading…</div>
-      )}
-
-      {orders?.length === 0 && bookings?.length === 0 && (
-        <div className="flex flex-col items-center gutter pt-16 text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/spot/orders.webp" alt="" className="h-36 w-36 object-contain" />
-          <div className="mt-4 font-display text-[15px] text-ink">No orders yet</div>
-          <p className="mt-1.5 measure text-[11.5px] leading-relaxed text-muted">
-            When you buy something from the store, it will show up here with its progress.
-          </p>
-          <button onClick={() => go("shop")} className="mt-4 rounded-full px-5 py-2.5 text-[12px] btn-saffron">
-            Visit the store
-          </button>
-        </div>
-      )}
-
-      {/* puja & chadhava bookings — a ritual's journey, not a parcel's, so the
-          status speaks in sankalp/timing/video terms. Same hairline rows. */}
-      {bookings && bookings.length > 0 && (
-        <>
-          <div className="gutter pt-2">
-            <h3 className="section-title">Puja &amp; Chadhava</h3>
+        {empty && (
+          <div className={s.empty}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/spot/orders.webp" alt="" />
+            <b>No orders yet</b>
+            <button className={s.cta} onClick={() => { haptic(6); go("shop"); }}>Visit the store</button>
           </div>
-          {bookings.map((b, bi) => {
-            const st = bookingStatus(b);
-            return (
-              <div
-                key={b.id}
-                className="gutter py-3.5"
-                style={bi ? { borderTop: "1px solid var(--line)" } : undefined}
-              >
-                <div className="flex items-start gap-2.5">
-                  {b.image && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={b.image} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="line-clamp-2 text-[12px] font-medium leading-snug text-ink">{b.product}</div>
-                    <div className="mt-0.5 text-[10.5px] text-[var(--muted-2)]">
-                      {[b.packageName ?? undefined, b.mandir ?? undefined,
-                        b.startingAt ? prettyDate(b.startingAt) : undefined].filter(Boolean).join(" · ")}
-                    </div>
-                    <div className="mt-0.5 tnum text-[10.5px] text-[var(--muted-2)]">{b.orderNo}</div>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <span
-                      className={cx(
-                        "inline-block rounded-[4px] px-2 py-1 text-[10px]",
-                        st.tone === "good" ? "text-[var(--good)]" : st.tone === "bad" ? "text-[var(--avoid)]" : "text-gold"
-                      )}
-                      style={{ background: "var(--surface-2)" }}
-                    >
-                      {st.label}
+        )}
+
+        {/* pujas and offerings: a ritual's journey, not a parcel's */}
+        {bookings && bookings.length > 0 && (
+          <>
+            <h3 className={s.h}>Pujas and offerings</h3>
+            {bookings.map((b) => {
+              const st = bookingStanding(b);
+              const chadhava = b.kind === "chadhava";
+              const waiting = b.paymentStatus === "paid" && (b.ritualStatus ?? "") !== "delivered";
+              return (
+                <div key={b.id} className={s.order}>
+                  <div className={s.otop}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img className={s.oimg} src={b.image || (chadhava ? "/mandir/flowers/marigold.webp" : "/home/tools/online-puja.webp")} alt="" />
+                    <span className={s.otext}>
+                      <b>{b.product}</b>
+                      {b.packageName && <small>{b.packageName}</small>}
+                      {b.mandir && <small>{b.mandir}</small>}
+                      <small>{longDate(b.startingAt ?? b.createdAt)}</small>
+                      <small>Order {b.orderNo}</small>
                     </span>
-                    <div className="mt-1 tnum text-[12px] text-ink">{money(b.amount)}</div>
+                    <strong className={s.oamt}>{money(b.amount)}</strong>
                   </div>
+                  <Status st={st} />
+                  {st.step >= 0 && <Track steps={PUJA_STEPS} at={st.step} />}
+                  {st.retry && (
+                    <button className={s.retry} onClick={() => { haptic(8); go("puja", chadhava ? { tab: "chadhava" } : undefined); }}>
+                      Try paying again
+                    </button>
+                  )}
+                  {waiting && (
+                    <p className={s.note}><WhatsappLogo size={16} weight="fill" />Updates and the puja video arrive on WhatsApp.</p>
+                  )}
                 </div>
-                {b.paymentStatus === "paid" && (b.ritualStatus ?? "") !== "delivered" && (
-                  <div className="mt-1.5 text-[10px] text-muted">Updates and the ritual video arrive on WhatsApp.</div>
-                )}
-              </div>
-            );
-          })}
-          {(orders?.length ?? 0) > 0 && (
-            <div className="gutter pt-2">
-              <h3 className="section-title">Store</h3>
-            </div>
-          )}
-        </>
-      )}
+              );
+            })}
+          </>
+        )}
 
-      {/* No card, no border around each order — just the order, with a hairline
-          between one and the next. */}
-      {orders?.map((o, oi) => {
-        const st = STATUS[o.status] ?? STATUS.pending;
-        return (
-          <div
-            key={o.id}
-            className="gutter py-3.5"
-            style={oi ? { borderTop: "1px solid var(--line)" } : undefined}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="tnum text-[12.5px] text-ink">{o.order_no}</div>
-                <div className="text-[10.5px] text-[var(--muted-2)]">{prettyDate(o.created_at)}</div>
-              </div>
-              <span
-                className={cx(
-                  "shrink-0 rounded-[4px] px-2 py-1 text-[10px]",
-                  st.tone === "good" ? "text-[var(--good)]" : st.tone === "bad" ? "text-[var(--avoid)]" : "text-gold"
-                )}
-                style={{ background: "var(--surface-2)" }}
-              >
-                {st.label}
-              </span>
-            </div>
-
-            <div className="mt-2">
-              {o.order_items?.map((it, i) => (
-                <div key={i} className="flex items-center justify-between gap-2 py-0.5 text-[11.5px]">
-                  <span className="min-w-0 flex-1 truncate text-muted">{it.name} × {it.qty}</span>
-                  <span className="tnum text-ink">{money(it.total)}</span>
+        {orders && orders.length > 0 && (
+          <>
+            <h3 className={s.h}>From the store</h3>
+            {orders.map((o) => {
+              const st = orderStanding(o);
+              const items = o.order_items ?? [];
+              const count = items.reduce((n, it) => n + (it.qty || 1), 0);
+              const first = items[0];
+              return (
+                <div key={o.id} className={s.order}>
+                  <div className={s.otop}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img className={s.oimg} src={first?.image || "/spot/orders.webp"} alt="" />
+                    <span className={s.otext}>
+                      <b>{first ? (items.length > 1 ? `${first.name} and ${items.length - 1} more` : first.name) : `Order ${o.order_no}`}</b>
+                      <small>{count === 1 ? "1 item" : `${count} items`}</small>
+                      <small>{longDate(o.created_at)}</small>
+                      <small>Order {o.order_no}</small>
+                    </span>
+                    <strong className={s.oamt}>{money(o.total)}</strong>
+                  </div>
+                  {items.length > 1 && (
+                    <div className={s.items}>
+                      {items.map((it, i) => (
+                        <div key={i}><span>{it.name}, {it.qty} {it.qty === 1 ? "piece" : "pieces"}</span><span>{money(it.total)}</span></div>
+                      ))}
+                    </div>
+                  )}
+                  <Status st={st} />
+                  {st.step >= 0 && <Track steps={STORE_STEPS} at={st.step} />}
+                  {st.retry && (
+                    <button className={s.retry} onClick={() => { haptic(8); go("cart"); }}>Try paying again</button>
+                  )}
                 </div>
-              ))}
-              <div className="mt-1.5 flex items-center justify-between">
-                <span className="text-[12px] text-ink">Total</span>
-                <span className="tnum text-[13px] text-ink">{money(o.total)}</span>
-              </div>
-            </div>
-          </div>
-        );
-      })}
+              );
+            })}
+          </>
+        )}
+      </div>
     </div>
   );
 }

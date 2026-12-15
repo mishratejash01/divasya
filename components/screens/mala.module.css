@@ -1,0 +1,82 @@
+/* Mala Jaap: the mala hangs above a Pichwai lotus pond. The painting is the
+   scene; its pond fills the bottom and nothing sits on it. The lavender sky
+   above holds the mantra, the mala and the three controls. */
+.screen { --sky: 233, 216, 242; position: relative; display: flex; flex-direction: column; align-items: center;
+  height: 100%; overflow: hidden; background: rgb(var(--sky)); color: #1C1C1E; }
+
+.pond { position: absolute; left: 0; right: 0; bottom: 0; z-index: 0; pointer-events: none;
+  transform: translateY(12.3%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 1.5%, #000 17%);
+  mask-image: linear-gradient(to bottom, transparent 1.5%, #000 17%); }
+.pond img { display: block; width: 100%; height: auto; }
+
+.head { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 0 16px; }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; color: #3F1E7A; }
+.title { margin: 0; font-size: 17px; font-weight: 500; color: #1C1C1E; }
+
+/* one line: the mantra; tap to change it or the mala */
+.ask { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 48px);
+  margin: 16px 0 0; padding: 0 0 4px; font-size: 20px; font-weight: 600; letter-spacing: -.02em; line-height: 1.75; color: #3F1E7A; }
+.ask span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #3F1E7A; }
+.car { flex: none; color: #3F1E7A; }
+
+/* the mala, with the count inside it */
+.mala { position: relative; z-index: 1; flex: none; margin-top: 26px;
+  width: min(280px, calc(100vw - 80px), calc(var(--app-h, 100dvh) - 410px - env(safe-area-inset-top, 0px)));
+  min-width: 200px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.mala > img { position: relative; z-index: 1; display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 10px rgba(60,30,100,.25)); }
+
+/* progress: a fine violet line just inside the beads, never on top of them */
+.ring { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; overflow: visible; }
+.track { fill: none; stroke: #5B2EA6; stroke-opacity: .14; stroke-width: 9; }
+.arc { fill: none; stroke: #5B2EA6; stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset .35s ease; }
+
+.ping { position: absolute; inset: 4%; z-index: 0; border-radius: 999px; pointer-events: none; }
+
+.count { position: absolute; left: 0; right: 0; top: 57%; z-index: 2; display: flex; flex-direction: column; align-items: center; line-height: 1; pointer-events: none; }
+.count b { font-size: 50px; font-weight: 600; letter-spacing: -.04em; color: #3F1E7A; font-variant-numeric: tabular-nums; }
+.count small { margin-top: 4px; font-size: 13px; font-weight: 600; color: #5B2EA6; }
+
+.done { position: absolute; inset: 20%; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  border-radius: 999px; background: rgba(239,223,247,.96); animation: doneIn .4s ease; pointer-events: none; }
+@keyframes doneIn { from { opacity: 0; transform: scale(.9); } }
+.done img { width: 46px; height: 46px; object-fit: contain; }
+.done b { margin-top: 4px; font-size: 16px; font-weight: 700; color: #3F1E7A; }
+.done em { font-style: normal; font-size: 13px; font-weight: 600; color: #5B2EA6; }
+
+/* three controls with their names, the last thing above the pond */
+.ctrl { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 26px; margin-top: 30px; }
+.small, .auto { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 82px; -webkit-tap-highlight-color: transparent; }
+.small i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: rgba(91,46,166,.09); color: #3F1E7A; transition: transform .12s; }
+.auto i { display: grid; place-items: center; width: 62px; height: 62px; margin-top: -7px; border-radius: 999px; background: #5B2EA6; color: #fff;
+  box-shadow: 0 10px 20px -10px rgba(91,46,166,.8); transition: transform .12s, background .2s; }
+.auto.on i { background: #3F1E7A; }
+.small span, .auto span { font-size: 12px; font-weight: 600; color: #3F1E7A; white-space: nowrap; }
+.small:active i, .auto:active i { transform: scale(.93); }
+
+/* share today's japa: one pill under the controls; the mala shrinks to make room */
+.mala.roomy { width: min(280px, calc(100vw - 80px), calc(var(--app-h, 100dvh) - 466px - env(safe-area-inset-top, 0px))); }
+.screen .share { position: relative; z-index: 1; flex: none; margin-top: 18px; color: #3F1E7A; }
+
+/* the sheet: three mala pictures, then the mantra list */
+.sheetbox { padding-left: 22px; padding-right: 22px; }
+.malas { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 14px; padding-bottom: 18px; border-bottom: 1px solid #EFE7FD; }
+.mpick { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #1C1C1E; }
+.mpick i { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 999px; background: #F5F0FE; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .2s; }
+.mpick img { width: 58px; height: 58px; object-fit: contain; }
+.mpick.on i { box-shadow: inset 0 0 0 2.5px #5B2EA6; }
+.mpick span { color: #1C1C1E; }
+.mpick.on span { color: #3F1E7A; }
+
+.opts { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding-bottom: 26px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent); }
+.opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border-radius: 14px; text-align: left; }
+.opt.on { background: #F5F0FE; }
+.opt > span { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.opt b { font-size: 16px; font-weight: 600; color: #1C1C1E; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt small { font-size: 13px; color: #1C1C1E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt.on b, .opt.on small { color: #3F1E7A; }
+.tick { opacity: 0; flex: none; color: #5B2EA6; }
+.opt.on .tick { opacity: 1; }

@@ -53,10 +53,13 @@ const SCREEN_LOADERS = {
   naamkaran: () => import("./screens/naamkaran"),
   devotion: () => import("./screens/devotion"),
   search: () => import("./screens/search"),
+  panchang: () => import("./screens/panchang"),
+  festivals: () => import("./screens/festivals"),
+  library: () => import("./screens/library"),
   rashifal: () => import("./screens/rashifal"),
   transits: () => import("./screens/transits"),
-  matching: () => import("./screens/matching"),
-  muhurta: () => import("./screens/muhurta"),
+  matching: () => import("./screens/match"),
+  muhurta: () => import("./screens/muhurat"),
   calendar: () => import("./screens/calendar"),
   kids: () => import("./screens/kids"),
   sites: () => import("./screens/sacred-sites"),
@@ -89,9 +92,9 @@ const JyotishiScreen = lazyScreen(SCREEN_LOADERS.jyotishi, (m) => m.JyotishiScre
 const ConsultScreen = lazyScreen(SCREEN_LOADERS.consult, (m) => m.ConsultScreen);
 const ConsultChatScreen = lazyScreen(SCREEN_LOADERS.consult, (m) => m.ConsultChatScreen);
 const MoreScreen = lazyScreen(SCREEN_LOADERS.more, (m) => m.MoreScreen);
-const PanchangScreen = lazyScreen(SCREEN_LOADERS.content, (m) => m.PanchangScreen);
-const FestivalsScreen = lazyScreen(SCREEN_LOADERS.content, (m) => m.FestivalsScreen);
-const LibraryScreen = lazyScreen(SCREEN_LOADERS.content, (m) => m.LibraryScreen);
+const PanchangScreen = lazyScreen(SCREEN_LOADERS.panchang, (m) => m.PanchangScreen);
+const FestivalsScreen = lazyScreen(SCREEN_LOADERS.festivals, (m) => m.FestivalsScreen);
+const LibraryScreen = lazyScreen(SCREEN_LOADERS.library, (m) => m.LibraryScreen);
 const SandeshScreen = lazyScreen(SCREEN_LOADERS.content, (m) => m.SandeshScreen);
 const HiddenSacredScreen = lazyScreen(SCREEN_LOADERS.sacred, (m) => m.HiddenSacredScreen);
 const VastuScreen = lazyScreen(SCREEN_LOADERS.vastu, (m) => m.VastuScreen);
@@ -101,8 +104,8 @@ const TempleScreen = lazyScreen(SCREEN_LOADERS.devotion, (m) => m.TempleScreen);
 const SearchScreen = lazyScreen(SCREEN_LOADERS.search, (m) => m.SearchScreen);
 const RashifalScreen = lazyScreen(SCREEN_LOADERS.rashifal, (m) => m.RashifalScreen);
 const TransitsScreen = lazyScreen(SCREEN_LOADERS.transits, (m) => m.TransitsScreen);
-const MatchingScreen = lazyScreen(SCREEN_LOADERS.matching, (m) => m.MatchingScreen);
-const MuhurtaScreen = lazyScreen(SCREEN_LOADERS.muhurta, (m) => m.MuhurtaScreen);
+const MatchingScreen = lazyScreen(SCREEN_LOADERS.matching, (m) => m.MatchScreen);
+const MuhurtaScreen = lazyScreen(SCREEN_LOADERS.muhurta, (m) => m.MuhuratScreen);
 const CalendarScreen = lazyScreen(SCREEN_LOADERS.calendar, (m) => m.CalendarScreen);
 const KidsScreen = lazyScreen(SCREEN_LOADERS.kids, (m) => m.KidsScreen);
 const SacredSitesScreen = lazyScreen(SCREEN_LOADERS.sites, (m) => m.SacredSitesScreen);

@@ -62,16 +62,16 @@ export const NAV: Record<string, NavGroup> = {
     entries: [
       { label: "My Kundli", hint: "Your birth chart, cast and read", icon: "solar:star-bold-duotone", art: "star", to: "kundli" },
       { label: "AI Jyotishi", hint: "Ask anything about your chart", icon: "solar:eye-scan-bold-duotone", art: "eye", to: "ai", params: { mode: "jyotishi" } },
-      { label: "Talk to Devta", hint: "Sit with your ishta devta", icon: "mdi:temple-hindu", art: "om", to: "ai", params: { mode: "deity" } },
-      { label: "Panchang", hint: "Tithi, nakshatra and the day's muhurat", icon: "solar:calendar-bold-duotone", art: "panchang", to: "panchang" },
+      { label: "Talk to Devta", hint: "Sit with your chosen deity", icon: "mdi:temple-hindu", art: "om", to: "ai", params: { mode: "deity" } },
+      { label: "Panchang", hint: "The lunar day, birth star and good times today", icon: "solar:calendar-bold-duotone", art: "panchang", to: "panchang" },
+      { label: "Hindu Calendar", hint: "Fasts, festivals and every lunar day", icon: "solar:calendar-date-bold-duotone", art: "sun", to: "calendar" },
+      { label: "Horoscope", hint: "Today, this week, this month and this year, for every sign", icon: "solar:stars-bold-duotone", art: "sitara", to: "rashifal" },
+      { label: "Transits", hint: "Where the planets are today, and what it means for you", icon: "solar:planet-bold-duotone", art: "chakra", to: "transits" },
+      { label: "Horoscope Match", hint: "Match two horoscopes for marriage", icon: "solar:hearts-bold-duotone", art: "lotus", to: "matching" },
+      { label: "Good Day Finder", hint: "Good dates chosen from your own chart", icon: "solar:calendar-mark-bold-duotone", art: "diya", to: "muhurta" },
       // Consult (talk to a real astrologer) is hidden for now — the screen and
       // route stay; re-add this entry to bring it back.
-      { label: "Naamkaran", hint: "Name a child by its birth nakshatra", icon: "solar:smile-circle-bold-duotone", art: "time", to: "naamkaran" },
-      { label: "Rashifal", hint: "Daily, weekly, monthly and yearly, all 12 rashis", icon: "solar:stars-bold-duotone", art: "sun", to: "rashifal" },
-      { label: "Hindu Calendar", hint: "The month at a glance, every date explained", icon: "solar:calendar-date-bold-duotone", art: "chakra", to: "calendar" },
-      { label: "Transits", hint: "Planets changing signs, and their conjunctions", icon: "solar:planet-bold-duotone", art: "serpent", to: "transits" },
-      { label: "Kundli Matching", hint: "36 gunas, Mangal dosha, Nadi and Bhakoot", icon: "solar:hearts-bold-duotone", art: "bow", to: "matching" },
-      { label: "Muhurta Finder", hint: "Good dates chosen from your own chart", icon: "solar:calendar-mark-bold-duotone", art: "bael", to: "muhurta" },
+      { label: "Naamkaran", hint: "Name a child by its birth star", icon: "solar:smile-circle-bold-duotone", art: "time", to: "naamkaran" },
     ],
   },
   devotion: {
@@ -88,7 +88,7 @@ export const NAV: Record<string, NavGroup> = {
       { label: "Festivals", hint: "What is coming, and how it is kept", icon: "solar:fire-bold-duotone", art: "diya", to: "festivals" },
       { label: "Journeys", hint: "21, 28 & 40-day guided sadhana", icon: "solar:flag-2-bold-duotone", art: "swastik", to: "journeys" },
       { label: "Divine Paths", hint: "A deity-led path to walk", icon: "solar:map-point-wave-bold-duotone", art: "feather", to: "paths" },
-      { label: "Sacred Sites", hint: "12 Jyotirlingas and 51 Shakti Peethas, with directions", icon: "mdi:temple-hindu", art: "nandi", to: "sites" },
+      { label: "Jyotirlingas and Shakti Peethas", hint: "The twelve and the fifty-one, with directions", icon: "mdi:temple-hindu", art: "nandi", to: "sites" },
     ],
   },
   store: {

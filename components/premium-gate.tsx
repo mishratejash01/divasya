@@ -59,19 +59,19 @@ export function PremiumLock({ product, compact }: { product: PremiumId; compact?
           icon="solar:lock-keyhole-minimalistic-bold-duotone"
           width={compact ? 26 : 34}
           height={compact ? 26 : 34}
-          className={compact ? "shrink-0 text-[var(--bhagwa)]" : "mx-auto text-[var(--bhagwa)]"}
+          className={compact ? "shrink-0 text-[#1C1C1E]" : "mx-auto text-[#1C1C1E]"}
         />
         <div className={compact ? "min-w-0 flex-1" : "mt-2"}>
           <div className="font-display text-[15px] text-ink">{a.product?.title ?? "Premium"}</div>
           {a.product?.description && (
-            <p className="mt-1 text-[12px] leading-snug text-muted">{a.product.description}</p>
+            <p className="mt-1 text-[12px] leading-snug text-ink">{a.product.description}</p>
           )}
         </div>
       </div>
       <button
         onClick={unlock}
         disabled={busy}
-        className={(compact ? "mt-3 w-full" : "mt-4 w-full") + " rounded-xl py-2.5 text-[13.5px] font-medium btn-saffron disabled:opacity-60"}
+        className={(compact ? "mt-3 w-full" : "mt-4 w-full") + " rounded-full py-3 text-[13.5px] font-medium text-white bg-[#5B2EA6] disabled:opacity-60"}
       >
         {busy ? "Opening payment…" : user ? `Unlock for ₹${a.price.toLocaleString("en-IN")}` : "Sign in to unlock"}
       </button>

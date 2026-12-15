@@ -1,438 +1,439 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+// Transits (gochar). Built from the approved design preview
+// (design-preview/transits.html + transit.js + transit.css): today's sky as a
+// wheel with your Moon sign on top and the real planets in their signs, a
+// plain-language reading of the tapped planet, swipeable "What matters most"
+// cards, and the planets sharing a sign. Positions come from the real engine
+// at /api/gochar. When each planet leaves its sign, and which planets sit
+// together when, come from the transit engine at /api/transits (Swiss
+// Ephemeris, to the minute); the day a planet entered its sign, the Moon, and
+// anything past the engine's one-year window are walked out on the phone with
+// lib/astro-core.
+
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { CaretLeft, ShareNetwork } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { cx, FilterChips } from "../ui";
-import { PageHeader } from "../page-header";
-import { Planet } from "../planets";
-import { Iconify } from "../iconify";
-import { PremiumGate } from "../premium-gate";
-import type { TransitEvent, TransitGrahaId, TransitWindow } from "@/lib/transits/index";
-import {
-  RASHI_NAMES, RASHI_EN, GRAHA_NAME, INGRESS_TEXT, SIGN_TEXT, HOUSE_TEXT, TONE_TEXT,
-  RETRO_TEXT, DIRECT_TEXT, REMEDY, REMEDY_NOTE, pairText, parseRashi, houseFromMoon, gocharaSupportive,
-} from "@/lib/transits/meanings";
+import s from "../transits/transits.module.css";
+import { Planet3D, type GrahaId } from "../kundli/planet3d";
+import { GRAHA_IDS, PLANET, RASHIS_SA, SIGN, signArt, signIndexFrom, type Lang } from "../kundli/astro-text";
+import { TT, effectOf, type Fx } from "../transits/transit-text";
+import { entered, leaves, sadeSati } from "../transits/sky";
+import type { TransitGrahaId, TransitWindow } from "@/lib/transits/index";
 
-const ORDER: TransitGrahaId[] = ["sun", "mars", "mercury", "jupiter", "venus", "saturn", "rahu", "ketu"];
-// the first view stays short enough that the reading for your rashi is in reach
-const FIRST_VIEW = 12;
-const SLOW: TransitGrahaId[] = ["jupiter", "saturn", "rahu", "ketu"];
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const RANGES = [
-  { id: "90", label: "3 months" },
-  { id: "180", label: "6 months" },
-  { id: "365", label: "1 year" },
-];
-
-const gName = (g: TransitGrahaId) => GRAHA_NAME[g].name;
-const list = (gs: TransitGrahaId[]) => gs.map(gName).join(", ");
-
-/** "2026-12-02" + "17:29" → "2 Dec, 5:29 pm" */
-function when(dateIST: string, timeIST: string): string {
-  const [, m, d] = dateIST.split("-").map(Number);
-  const [h, mi] = timeIST.split(":").map(Number);
-  const h12 = h % 12 || 12;
-  return `${d} ${MON[m - 1]}, ${h12}:${String(mi).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
-}
-const shortDate = (dateIST: string) => {
-  const [, m, d] = dateIST.split("-").map(Number);
-  return `${d} ${MON[m - 1]}`;
+type Gochar = {
+  moonSign: string;
+  saturnHouse: number; jupiterHouse: number;
+  sadeSati: { active: boolean; phase: "rising" | "peak" | "setting" | null };
+  kantakaShani: boolean; ashtamaShani: boolean;
+  transits: Record<string, { sign: string; house: number; retro: boolean }>;
 };
+type Planet = { id: GrahaId; sign: number; house: number; retro: boolean; fx: Fx; until: Date | null };
+type Card = { id: GrahaId; tag: string; head: string; line: string; from: string; to: string; pos: number; fx: Fx };
 
-// One card per moment in the list: an ingress with the yutis it makes or
-// breaks, Rahu and Ketu moving together, a station, or an exact meeting.
-type Item =
-  | { id: string; type: "ingress"; at: string; dateIST: string; timeIST: string; moves: { graha: TransitGrahaId; fromSign: number; toSign: number; retrograde: boolean; joins: TransitGrahaId[]; leaves: TransitGrahaId[] }[] }
-  | { id: string; type: "station"; at: string; dateIST: string; timeIST: string; graha: TransitGrahaId; direction: "retrograde" | "direct"; sign: number }
-  | { id: string; type: "exact"; at: string; dateIST: string; timeIST: string; grahas: [TransitGrahaId, TransitGrahaId]; sign: number };
+const TINT: Record<GrahaId, string> = {
+  sun: "#FDEBD3", moon: "#E6EEF8", mars: "#FBE1DC", mercury: "#E2F2E6", jupiter: "#FBE6D8",
+  venus: "#FBE3EE", saturn: "#F6EDD6", rahu: "#E9E3FA", ketu: "#F3E6DA",
+};
+const locale = (lang: Lang) => (lang === "hi" ? "hi-IN" : "en-GB");
+const monthYear = (d: Date, lang: Lang) => d.toLocaleDateString(locale(lang), { month: "long", year: "numeric" });
 
-function toItems(events: TransitEvent[]): Item[] {
-  const items: Item[] = [];
-  const ingressAt = new Map<string, Extract<Item, { type: "ingress" }>>();
-  for (const e of events) {
-    const base = { at: e.at, dateIST: e.dateIST, timeIST: e.timeIST };
-    if (e.kind === "ingress" || e.kind === "yuti-start" || e.kind === "yuti-end") {
-      let it = ingressAt.get(e.at);
-      if (!it) {
-        it = { id: `i-${e.at}`, type: "ingress", ...base, moves: [] };
-        ingressAt.set(e.at, it);
-        items.push(it);
-      }
-      let mv = it.moves.find((m) => m.graha === e.graha);
-      if (!mv) {
-        mv = { graha: e.graha, fromSign: -1, toSign: -1, retrograde: false, joins: [], leaves: [] };
-        it.moves.push(mv);
-      }
-      if (e.kind === "ingress") Object.assign(mv, { fromSign: e.fromSign, toSign: e.toSign, retrograde: e.retrograde });
-      if (e.kind === "yuti-start") mv.joins = e.with;
-      if (e.kind === "yuti-end") mv.leaves = e.with;
-    } else if (e.kind === "station") {
-      items.push({ id: `s-${e.graha}-${e.at}`, type: "station", ...base, graha: e.graha, direction: e.direction, sign: e.sign });
-    } else {
-      items.push({ id: `x-${e.grahas.join("-")}-${e.at}`, type: "exact", ...base, grahas: e.grahas, sign: e.sign });
-    }
+function untilText(d: Date | null, lang: Lang, now: Date): string | null {
+  if (!d) return null;
+  const U = TT[lang].until;
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOf(d) - startOf(now)) / 86400000);
+  if (days <= 0) return U.today;
+  if (days === 1) return U.tomorrow;
+  if (days < 7) return U.day(d.toLocaleDateString(locale(lang), { weekday: "long" }));
+  return U.month(monthYear(d, lang));
+}
+/* ---------------------------------------------------------------- planets together */
+
+type Together = { a: TransitGrahaId; b: TransitGrahaId; sign: number; from: Date | null; to: Date | null; exact: Date | null };
+
+const TOG = {
+  en: {
+    h: "Planets together",
+    title: (a: string, b: string) => `${a} and ${b} together`,
+    now: (sign: string, to: string | null) => (to ? `In ${sign}, until ${to}` : `In ${sign}, for now`),
+    later: (sign: string, from: string, to: string | null) => (to ? `In ${sign}, from ${from} to ${to}` : `In ${sign}, from ${from}`),
+    exact: (d: string) => `They meet exactly on ${d}.`,
+    pair: {
+      "jupiter-venus": "Two kind planets together: good for harmony, learning and celebrations.",
+      "mars-saturn": "Drive meets restraint. Be patient, and take care with machines and tempers.",
+      "jupiter-rahu": "Choose advisers carefully and stay close to your values.",
+      "rahu-sun": "Stay humble, and keep your reputation and health in good order.",
+      "ketu-sun": "A quiet, inward time, better for reflection than for show.",
+      "saturn-sun": "Authority and discipline meet. Steady, honest work is the way through.",
+      "mars-sun": "Plenty of energy and courage. Point it at good work.",
+      "mars-venus": "Warmth and passion run high. Kindness keeps it sweet.",
+      "jupiter-sun": "Good counsel, faith and dignity are favoured.",
+      "mercury-venus": "Graceful words, art and pleasant dealings.",
+      "jupiter-saturn": "Wisdom meets patience. Good for long term plans.",
+    } as Record<string, string>,
+    general: "When planets share a sign their themes blend, and that part of life gets busy for a while.",
+  },
+  hi: {
+    h: "साथ चलते ग्रह",
+    title: (a: string, b: string) => `${a} और ${b} साथ`,
+    now: (sign: string, to: string | null) => (to ? `${sign} में, ${to} तक` : `${sign} में, अभी`),
+    later: (sign: string, from: string, to: string | null) => (to ? `${sign} में, ${from} से ${to} तक` : `${sign} में, ${from} से`),
+    exact: (d: string) => `${d} को दोनों ठीक एक साथ होंगे।`,
+    pair: {
+      "jupiter-venus": "दो शुभ ग्रह साथ: मेल-जोल, पढ़ाई और उत्सवों के लिए अच्छा।",
+      "mars-saturn": "जोश और संयम का मेल। धैर्य रखें, मशीनों और गुस्से से सावधान रहें।",
+      "jupiter-rahu": "सलाहकार सोच-समझकर चुनें और अपने मूल्यों पर टिके रहें।",
+      "rahu-sun": "विनम्र रहें, मान-सम्मान और सेहत का ध्यान रखें।",
+      "ketu-sun": "शांत, भीतर देखने का समय, दिखावे से अधिक चिंतन के लिए।",
+      "saturn-sun": "अधिकार और अनुशासन का मेल। लगन और ईमानदारी से काम करें।",
+      "mars-sun": "भरपूर ऊर्जा और साहस। इसे अच्छे काम में लगाएँ।",
+      "mars-venus": "प्रेम और जोश बढ़ता है। कोमलता इसे मधुर रखती है।",
+      "jupiter-sun": "अच्छी सलाह, आस्था और गरिमा के लिए अनुकूल।",
+      "mercury-venus": "मधुर वाणी, कला और अच्छे व्यवहार का समय।",
+      "jupiter-saturn": "ज्ञान और धैर्य का मेल। लंबी योजनाओं के लिए अच्छा।",
+    } as Record<string, string>,
+    general: "जब ग्रह एक राशि में साथ होते हैं तो उनके असर मिल जाते हैं, और जीवन का वह भाग कुछ समय व्यस्त रहता है।",
+  },
+};
+const pairKey = (a: TransitGrahaId, b: TransitGrahaId) => [a, b].sort().join("-");
+// Mercury never strays far from the Sun, so the two are nearly always together: not news.
+const SKIP_PAIRS = new Set(["mercury-sun", "ketu-rahu"]);
+
+/** Every stretch in the window when two planets share a sign, from the engine's ingresses. */
+function togetherSpans(w: TransitWindow): Together[] {
+  const signs = { ...w.start.signs };
+  const ids = Object.keys(signs) as TransitGrahaId[];
+  const open = new Map<string, Together>();
+  const out: Together[] = [];
+  const openPair = (a: TransitGrahaId, b: TransitGrahaId, from: Date | null) => {
+    const k = pairKey(a, b);
+    if (SKIP_PAIRS.has(k) || open.has(k)) return;
+    open.set(k, { a, b, sign: signs[a], from, to: null, exact: null });
+  };
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    if (signs[ids[i]] === signs[ids[j]]) openPair(ids[i], ids[j], null);
   }
-  return items;
+  for (const e of w.events) {
+    if (e.kind === "yuti-exact") {
+      const t = open.get(pairKey(e.grahas[0], e.grahas[1]));
+      if (t && !t.exact) t.exact = new Date(e.at);
+      continue;
+    }
+    if (e.kind !== "ingress") continue;
+    const at = new Date(e.at);
+    for (const [k, t] of open) {
+      if (t.a === e.graha || t.b === e.graha) { t.to = at; out.push(t); open.delete(k); }
+    }
+    signs[e.graha] = e.toSign;
+    for (const o of ids) if (o !== e.graha && signs[o] === e.toSign) openPair(e.graha, o, at);
+  }
+  out.push(...open.values());
+  return out;
 }
 
-function Badge({ tone, children }: { tone: "good" | "avoid" | "accent" | "plain"; children: string }) {
-  const c = tone === "good" ? "var(--good)" : tone === "avoid" ? "var(--avoid)" : tone === "accent" ? "var(--bhagwa)" : "var(--muted)";
-  return (
-    <span className="whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10.5px]" style={{ color: c, border: `1px solid ${c}` }}>
-      {children}
-    </span>
-  );
-}
+const frac = (a: Date | null, b: Date | null, now: Date) =>
+  a && b ? Math.max(0.02, Math.min(0.98, (now.getTime() - a.getTime()) / (b.getTime() - a.getTime()))) : 0.5;
 
 export function TransitsScreen() {
-  const { back, profile } = useApp();
-  const [range, setRange] = useState("180");
-  const [data, setData] = useState<TransitWindow | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const profileRashi = parseRashi(profile?.rashi);
-  const [rashi, setRashi] = useState<number>(profileRashi ?? 0);
-  const [picked, setPicked] = useState<string | null>(null);
+  const { back, profile, user, lang, haptic } = useApp();
+  const W = TT[lang];
+  const [moon, setMoon] = useState<number>(() => signIndexFrom(profile?.rashi));
+  const [g, setG] = useState<Gochar | null>(null);
+  const [err, setErr] = useState<"needProfile" | "needSignIn" | "failed" | null>(null);
+  const [win, setWin] = useState<TransitWindow | null>(null);
 
-  useEffect(() => { if (profileRashi != null) setRashi(profileRashi); }, [profileRashi]);
+  // the year ahead from the transit engine: exact sign changes and meetings
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/transits?days=365").then((r) => r.json()).then((d) => {
+      if (alive && Array.isArray(d?.events) && d?.start?.signs) setWin(d as TransitWindow);
+    }).catch(() => { /* the phone's own walk stands in */ });
+    return () => { alive = false; };
+  }, []);
+
+  // the natal Moon sign: from the profile, else cast from the birth details
+  useEffect(() => {
+    const fromProfile = signIndexFrom(profile?.rashi);
+    if (fromProfile >= 0) { setMoon(fromProfile); return; }
+    if (!profile?.dob) { setErr(user ? "needProfile" : "needSignIn"); return; }
+    const q = new URLSearchParams({ dob: profile.dob });
+    if (profile.tob) q.set("tob", profile.tob);
+    if (profile.birthplace) q.set("place", profile.birthplace);
+    let alive = true;
+    fetch(`/api/kundli?${q}`).then((r) => r.json()).then((k) => {
+      if (!alive) return;
+      const i = typeof k?.grahas?.moon?.signIndex === "number" ? k.grahas.moon.signIndex : RASHIS_SA.indexOf(k?.moon?.sign);
+      if (i >= 0) setMoon(i); else setErr("failed");
+    }).catch(() => { if (alive) setErr("failed"); });
+    return () => { alive = false; };
+  }, [profile?.rashi, profile?.dob, profile?.tob, profile?.birthplace, user]);
 
   useEffect(() => {
-    let on = true;
+    if (moon < 0) return;
+    let alive = true;
     setErr(null);
-    fetch(`/api/transits?days=${range}`)
-      .then((r) => r.json())
-      .then((d) => { if (!on) return; if (d.error) setErr("Could not load the transits. Please try again."); else setData(d); })
-      .catch(() => { if (on) setErr("Could not load the transits. Please try again."); });
-    return () => { on = false; };
-  }, [range]);
+    fetch(`/api/gochar?moon=${moon}`).then((r) => r.json()).then((d) => {
+      if (!alive) return;
+      if (d?.transits) setG(d); else setErr("failed");
+    }).catch(() => { if (alive) setErr("failed"); });
+    return () => { alive = false; };
+  }, [moon]);
 
-  const items = useMemo(() => (data ? toItems(data.events) : []), [data]);
-  const [showAll, setShowAll] = useState(false);
-  const shown = useMemo(() => (showAll ? items : items.slice(0, FIRST_VIEW)), [items, showAll]);
-  const months = useMemo(() => {
-    const m = new Map<string, Item[]>();
-    for (const it of shown) m.set(it.dateIST.slice(0, 7), [...(m.get(it.dateIST.slice(0, 7)) ?? []), it]);
-    return [...m.entries()];
-  }, [shown]);
-  const ingresses = items.filter((i): i is Extract<Item, { type: "ingress" }> => i.type === "ingress");
-  const selected = ingresses.find((i) => i.id === picked) ?? ingresses[0];
+  const errText = err ? W[err] : null;
 
   return (
-    <div className="h-full overflow-y-auto no-scrollbar screen-bottom" data-i18n-new>
-      <PageHeader
-        title="Transits"
-        subtitle="Planets changing signs, and their conjunctions"
-        onBack={back}
-        art="/home/tools/panchang.webp"
-        gradient="linear-gradient(135deg, #3A2A6E 0%, #17123A 100%)"
-        shadow="rgba(23,18,58,0.30)"
-      />
-
-      <FilterChips chips={RANGES} active={range} onSelect={(id) => { setRange(id); setData(null); setShowAll(false); setPicked(null); }} />
-
-      {err && <div className="gutter-m mt-3 rounded-2xl border border-[var(--tile-line)] p-3 text-center text-[11.5px] text-muted">{err}</div>}
-      {!data && !err && <div className="mt-24 text-center text-muted">Reading the sky…</div>}
-
-      {data && (
-        <div className="lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-2">
-          <div>
-            <NowInSky data={data} />
-
-            {/* free overview: the list, month by month */}
-            <div className="gutter pt-5">
-              <h3 className="section-title mb-2.5 lg:text-[16px]">Upcoming transits</h3>
-              {months.length === 0 && <p className="text-[12.5px] text-muted">No sign changes in this range.</p>}
-              {months.map(([ym, its]) => {
-                const [y, m] = ym.split("-").map(Number);
-                return (
-                  <div key={ym} className="mb-4">
-                    <div className="eyebrow mb-1.5 text-muted"><span>{MONTHS[m - 1]}</span> <span className="tnum">{y}</span></div>
-                    <div className="overflow-hidden rounded-xl border border-[var(--line-strong)]">
-                      {its.map((it, i) => (
-                        <EventRow key={it.id} it={it} first={i === 0} active={picked != null && it.id === selected?.id} onPick={it.type === "ingress" ? () => setPicked(it.id) : undefined} />
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-              {items.length > shown.length && (
-                <button onClick={() => setShowAll(true)} className="mb-3 w-full rounded-xl border border-[var(--line-strong)] py-2.5 text-[13px] text-ink">
-                  {`Show all ${items.length} events`}
-                </button>
-              )}
-              <p className="mt-1 text-[10.5px] text-muted">Times in IST. Sidereal (Lahiri) positions, mean nodes.</p>
-            </div>
+    <div className={`${s.root} ${lang === "hi" ? s.hi : ""}`}>
+      {g && moon >= 0 ? (
+        <TransitsBody g={g} win={win} moon={moon} onBack={back} haptic={haptic} lang={lang} />
+      ) : (
+        <>
+          <div className={s.head}>
+            <button className={s.ic} onClick={back} aria-label={W.back}><CaretLeft size={20} weight="bold" /></button>
+            <div className={s.title}>{W.title}</div>
+            <span className={s.ic} />
           </div>
-
-          {/* premium: the reading for one rashi, all twelve, retrogrades, remedies */}
-          <div className="gutter pt-5">
-            <PremiumGate product="transits_detailed" compact>
-              <Detailed
-                data={data}
-                ingresses={ingresses}
-                selected={selected}
-                onPick={setPicked}
-                rashi={rashi}
-                setRashi={setRashi}
-                fromProfile={profileRashi != null && profileRashi === rashi}
-              />
-            </PremiumGate>
-          </div>
-        </div>
+          <div className={s.scroll}><p className={s.msg}>{errText ?? W.loading}</p></div>
+        </>
       )}
     </div>
   );
 }
 
-function NowInSky({ data }: { data: TransitWindow }) {
-  return (
-    <div className="gutter pt-4">
-      <h3 className="section-title mb-2.5 lg:text-[16px]">In the sky today</h3>
-      <div className="grid grid-cols-4 gap-2">
-        {ORDER.map((g) => {
-          const retro = data.start.retrograde.includes(g);
-          return (
-            <div key={g} className="min-w-0 rounded-xl px-2 py-2.5 text-center" style={{ background: "var(--surface-2)" }}>
-              <Planet id={g} size={22} className="mx-auto" />
-              <div className="mt-1 truncate text-[11.5px] text-muted">{gName(g)}</div>
-              <div className="truncate text-[12.5px] font-medium text-ink">{RASHI_NAMES[data.start.signs[g]]}</div>
-              {retro && <div className="text-[10px] text-[var(--avoid)]">Retrograde</div>}
-            </div>
-          );
-        })}
-      </div>
-      {data.start.yutis.map((y) => (
-        <p key={y.sign} className="mt-2 flex items-start gap-1.5 text-[12px] text-ink">
-          <Iconify icon="solar:link-circle-bold-duotone" width={16} height={16} className="mt-px shrink-0 text-[var(--bhagwa)]" />
-          <span>{`Graha Yuti now: ${list(y.grahas)} together in ${RASHI_NAMES[y.sign]}`}</span>
-        </p>
-      ))}
-    </div>
-  );
-}
+function TransitsBody({ g, win, moon, onBack, haptic, lang }: { g: Gochar; win: TransitWindow | null; moon: number; onBack: () => void; haptic: (p?: number | number[]) => void; lang: Lang }) {
+  const W = TT[lang];
+  const S = SIGN[lang];
+  const PN = PLANET[lang];
+  const now = useMemo(() => new Date(), []);
 
-function EventRow({ it, first, active, onPick }: { it: Item; first: boolean; active: boolean; onPick?: () => void }) {
-  const lead: TransitGrahaId = it.type === "ingress" ? it.moves[0].graha : it.type === "station" ? it.graha : it.grahas[0];
-  const body = (
-    <div className={cx("flex gap-3 px-3.5 py-3 text-left", !first && "border-t border-[var(--line)]")} style={{ background: active ? "rgba(242,107,15,0.06)" : undefined }}>
-      <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
-        <Planet id={lead} size={24} />
-        {it.type === "exact" && <Planet id={it.grahas[1]} size={18} />}
-        {it.type === "ingress" && it.moves[1] && <Planet id={it.moves[1].graha} size={18} />}
-      </div>
-      <div className="min-w-0 flex-1">
-        {it.type === "ingress" && it.moves.map((m) => (
-          <div key={m.graha} className="text-[13.5px] font-medium text-ink">{`${gName(m.graha)} enters ${RASHI_NAMES[m.toSign]}`}</div>
-        ))}
-        {it.type === "station" && (
-          <div className="text-[13.5px] font-medium text-ink">
-            {it.direction === "retrograde" ? `${gName(it.graha)} turns retrograde in ${RASHI_NAMES[it.sign]}` : `${gName(it.graha)} turns direct in ${RASHI_NAMES[it.sign]}`}
-          </div>
-        )}
-        {it.type === "exact" && (
-          <div className="text-[13.5px] font-medium text-ink">{`${gName(it.grahas[0])} and ${gName(it.grahas[1])} meet in ${RASHI_NAMES[it.sign]}`}</div>
-        )}
-        <div className="mt-0.5 tnum text-[11.5px] text-muted">{when(it.dateIST, it.timeIST)}</div>
+  // ---- today's planets, with the day each leaves its sign ----
+  // The engine's next ingress when it agrees on today's sign; else the phone's walk.
+  const P: Planet[] = useMemo(() => GRAHA_IDS.flatMap((id) => {
+    const t = g.transits[id];
+    const sign = t ? RASHIS_SA.indexOf(t.sign) : -1;
+    if (!t || sign < 0) return [];
+    let until: Date | null = null;
+    if (win && id !== "moon" && win.start.signs[id as TransitGrahaId] === sign) {
+      const next = win.events.find((e) => e.kind === "ingress" && e.graha === id);
+      if (next) until = new Date(next.at);
+    }
+    return [{ id, sign, house: t.house, retro: t.retro, fx: effectOf(id, t.house), until: until ?? leaves(id, sign, now) }];
+  }), [g, win, now]);
 
-        <p className="mt-1 text-[12px] leading-snug text-[var(--ink-dim)]">
-          {it.type === "ingress" ? INGRESS_TEXT[it.moves[0].graha]
-            : it.type === "station" ? (it.direction === "retrograde" ? RETRO_TEXT[it.graha] : DIRECT_TEXT[it.graha])
-            : pairText(it.grahas[0], it.grahas[1])}
-        </p>
+  // ---- planets sharing a sign: now, and those that meet in the next three months ----
+  const together = useMemo(() => {
+    if (!win) return [];
+    const soon = now.getTime() + 90 * 86400000;
+    return togetherSpans(win)
+      .filter((t) => (t.from == null || t.from.getTime() <= soon) && (t.to == null || t.to.getTime() > now.getTime()))
+      .sort((x, y) => (x.from?.getTime() ?? 0) - (y.from?.getTime() ?? 0))
+      .slice(0, 6);
+  }, [win, now]);
+  const dayMonth = (d: Date) => d.toLocaleDateString(locale(lang), { day: "numeric", month: "long" });
+  const TG = TOG[lang];
 
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {it.type === "station" && (it.direction === "retrograde" ? <Badge tone="avoid">Retrograde</Badge> : <Badge tone="good">Direct</Badge>)}
-          {it.type === "exact" && <Badge tone="accent">Graha Yuti</Badge>}
-          {it.type === "ingress" && it.moves.map((m) => (
-            <span key={m.graha} className="contents">
-              {m.retrograde && <Badge tone="avoid">{`${gName(m.graha)} retrograde`}</Badge>}
-              {m.joins.length > 0 && <Badge tone="accent">{`Graha Yuti: ${gName(m.graha)} joins ${list(m.joins)}`}</Badge>}
-              {m.leaves.length > 0 && <Badge tone="plain">{`${gName(m.graha)} leaves ${list(m.leaves)}`}</Badge>}
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-  return onPick ? <button className="block w-full" onClick={onPick}>{body}</button> : body;
-}
-
-function Detailed({
-  data, ingresses, selected, onPick, rashi, setRashi, fromProfile,
-}: {
-  data: TransitWindow;
-  ingresses: Extract<Item, { type: "ingress" }>[];
-  selected?: Extract<Item, { type: "ingress" }>;
-  onPick: (id: string) => void;
-  rashi: number;
-  setRashi: (r: number) => void;
-  fromProfile: boolean;
-}) {
-  // retrograde periods inside the window, including one already under way
-  const retros = useMemo(() => {
-    const out: { graha: TransitGrahaId; from: string | null; to: string | null; sign: number }[] = [];
-    const open = new Map<TransitGrahaId, { from: string | null; sign: number }>();
-    for (const g of data.start.retrograde) open.set(g, { from: null, sign: data.start.signs[g] });
-    for (const e of data.events) {
-      if (e.kind !== "station") continue;
-      if (e.direction === "retrograde") open.set(e.graha, { from: e.dateIST, sign: e.sign });
-      else {
-        const o = open.get(e.graha);
-        out.push({ graha: e.graha, from: o?.from ?? null, to: e.dateIST, sign: o?.sign ?? e.sign });
-        open.delete(e.graha);
+  // ---- what matters most ----
+  const cards: Card[] = useMemo(() => {
+    const out: Card[] = [];
+    const sat = P.find((p) => p.id === "saturn");
+    if (sat) {
+      const ss = sadeSati(moon, now);
+      if (g.sadeSati.active && g.sadeSati.phase) {
+        out.push({
+          id: "saturn", tag: W.sade.tag, head: W.sade.on, line: W.sade.onLine[g.sadeSati.phase],
+          from: ss.start ? String(ss.start.getFullYear()) : W.today, to: ss.end ? String(ss.end.getFullYear()) : "",
+          pos: frac(ss.start, ss.end, now), fx: g.sadeSati.phase === "setting" ? "mixed" : "careful",
+        });
+      } else if (g.ashtamaShani || g.kantakaShani) {
+        const a = entered("saturn", sat.sign, now);
+        out.push({
+          id: "saturn", tag: PN.saturn, head: g.ashtamaShani ? W.sade.eighth : W.sade.fourth, line: g.ashtamaShani ? W.sade.eighthLine : W.sade.fourthLine,
+          from: a ? monthYear(a, lang) : W.today, to: sat.until ? monthYear(sat.until, lang) : "", pos: frac(a, sat.until, now), fx: "careful",
+        });
+      } else {
+        const y = ss.next ? String(ss.next.getFullYear()) : null;
+        out.push({
+          id: "saturn", tag: W.sade.tag, head: W.sade.off, line: y ? W.sade.offLine(y) : W.sade.offLineNone,
+          from: W.today, to: y ?? "", pos: 0.04, fx: "good",
+        });
       }
     }
-    for (const [g, o] of open) out.push({ graha: g, from: o.from, to: null, sign: o.sign });
-    return out.sort((a, b) => (a.from ?? "").localeCompare(b.from ?? ""));
-  }, [data]);
+    const jup = P.find((p) => p.id === "jupiter");
+    if (jup) {
+      const good = jup.fx === "good";
+      const area = W.areaShort[jup.house];
+      const a = entered("jupiter", jup.sign, now);
+      out.push({
+        id: "jupiter", tag: PN.jupiter, head: good ? W.jup.good(area) : W.jup.slow(area), line: W.jup.line(W.area[jup.house], good),
+        from: a ? monthYear(a, lang) : W.today, to: jup.until ? monthYear(jup.until, lang) : "", pos: frac(a, jup.until, now), fx: jup.fx,
+      });
+    }
+    const rahu = P.find((p) => p.id === "rahu");
+    if (rahu) {
+      const good = rahu.fx === "good";
+      const area = W.areaShort[rahu.house];
+      const a = entered("rahu", rahu.sign, now);
+      out.push({
+        id: "rahu", tag: PN.rahu, head: good ? W.node.good(area) : W.node.test(area),
+        line: W.node.line(W.area[rahu.house], good, untilText(rahu.until, lang, now) ?? ""),
+        from: a ? monthYear(a, lang) : W.today, to: rahu.until ? monthYear(rahu.until, lang) : "", pos: frac(a, rahu.until, now), fx: rahu.fx,
+      });
+    }
+    return out;
+  }, [P, g, moon, now, lang, W, PN]);
 
-  // remedies for the grahas now sitting in a house that asks for care
-  const careful = ORDER.filter((g) => !gocharaSupportive(g, houseFromMoon(rashi, data.start.signs[g])));
-  const remedyFor = careful.length ? careful : SLOW;
-  const moves = ingresses.flatMap((it) => it.moves.filter((m) => m.toSign >= 0).map((m) => ({ it, m })));
-  const [allMoves, setAllMoves] = useState(false);
+  // ---- the chosen planet ----
+  const [sel, setSel] = useState<GrahaId>("jupiter");
+  const [swapKey, setSwapKey] = useState(0);
+  const cur = P.find((p) => p.id === sel) ?? P[0];
+  const pick = (id: GrahaId) => { setSel(id); setSwapKey((n) => n + 1); haptic(8); };
+
+  // ---- the wheel: your Moon sign at the top, signs going clockwise ----
+  const ang = (sign: number) => (((sign - moon) * 30 - 90) * Math.PI) / 180;
+  const at = (r: number, a: number): [number, number] => [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
+  const wp = (r: number, a: number) => at(r, a).map((v) => v.toFixed(2)).join(" ");
+  const w0 = ang(moon) - Math.PI / 12, w1 = ang(moon) + Math.PI / 12;
+  const bySign: Record<number, Planet[]> = {};
+  P.forEach((p) => (bySign[p.sign] ||= []).push(p));
+  const R = [22.5, 31.5, 27, 27, 22.5, 31.5, 27, 27, 27], A = [0, 0, 0.3, -0.3, 0.42, 0.42, -0.6, 0.6, 0];
+
+  const [dot, setDot] = useState(0);
+  const bigRef = useRef<HTMLDivElement>(null);
+  const onBig = () => {
+    const el = bigRef.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    if (!el || !first) return;
+    setDot(Math.max(0, Math.min(cards.length - 1, Math.round(el.scrollLeft / (first.offsetWidth + 12)))));
+  };
+
+  const share = async () => {
+    if (!cur) return;
+    haptic(8);
+    const text = W.shareText(PN[cur.id], S[cur.sign], W.fx[cur.fx]);
+    try {
+      if (navigator.share) await navigator.share({ title: W.title, text });
+      else await navigator.clipboard?.writeText(text);
+    } catch { /* closed the sheet */ }
+  };
+
+  const [pre, area, post] = cur ? W.sentence(PN[cur.id], S[cur.sign], W.area[cur.house]) : ["", "", ""];
 
   return (
-    <div data-i18n-new>
-      <h3 className="section-title lg:text-[16px]">For your rashi</h3>
-      <p className="mt-0.5 text-[12px] text-muted">
-        {fromProfile ? "Read from your Moon sign in your profile. Choose another to see theirs." : "Choose a Moon sign (rashi) to read the transits for it."}
-      </p>
-      <FilterChips
-        className="!px-0"
-        chips={RASHI_NAMES.map((n, i) => ({ id: String(i), label: n }))}
-        active={String(rashi)}
-        onSelect={(id) => setRashi(Number(id))}
-      />
-
-      {/* each sign change through this rashi's houses */}
-      <p className="mt-3 text-[11.5px] leading-snug text-muted">{TONE_TEXT.supportive}</p>
-      <p className="mt-0.5 text-[11.5px] leading-snug text-muted">{TONE_TEXT.careful}</p>
-      <div className="mt-2 overflow-hidden rounded-xl border border-[var(--line-strong)]">
-        {moves.length === 0 && <p className="px-3.5 py-3 text-[12.5px] text-muted">No sign changes in this range.</p>}
-        {(allMoves ? moves : moves.slice(0, 8)).map(({ it, m }, i) => {
-          const h = houseFromMoon(rashi, m.toSign);
-          const good = gocharaSupportive(m.graha, h);
-          return (
-            <div key={`${it.id}-${m.graha}`} className={cx("flex gap-3 px-3.5 py-3", i > 0 && "border-t border-[var(--line)]")}>
-              <Planet id={m.graha} size={22} className="mt-0.5 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[13px] font-medium text-ink">{`${gName(m.graha)} through your house ${h}`}</span>
-                  <span className="shrink-0 tnum text-[11px] text-muted">{shortDate(it.dateIST)}</span>
-                </div>
-                <p className="mt-0.5 text-[12px] leading-snug text-[var(--ink-dim)]">{HOUSE_TEXT[h - 1]}</p>
-                <p className="mt-0.5 text-[11px]" style={{ color: good ? "var(--good)" : "var(--avoid)" }}>{good ? "Supportive" : "Go gently"}</p>
-              </div>
-            </div>
-          );
-        })}
-        {!allMoves && moves.length > 8 && (
-          <button onClick={() => setAllMoves(true)} className="block w-full border-t border-[var(--line)] py-2.5 text-[13px] text-ink">
-            {`Show all ${moves.length}`}
-          </button>
-        )}
+    <>
+      <div className={s.head}>
+        <button className={s.ic} onClick={onBack} aria-label={W.back}><CaretLeft size={20} weight="bold" /></button>
+        <div className={s.title}>{W.title}</div>
+        <button className={s.ic} onClick={share} aria-label={W.share}><ShareNetwork size={20} /></button>
       </div>
-
-      {/* one event across all twelve rashis */}
-      {selected && (
-        <div className="pt-5">
-          <h3 className="section-title lg:text-[16px]">Across all 12 rashis</h3>
-          <p className="mt-0.5 text-[12px] text-muted">Tap a sign change in the list, or choose one here.</p>
-          <select
-            value={selected.id}
-            onChange={(e) => onPick(e.target.value)}
-            className="mt-2 w-full rounded-lg border border-[var(--line-strong)] bg-white px-3 py-2 text-[13px] text-ink"
-          >
-            {ingresses.map((it) => (
-              <option key={it.id} value={it.id}>
-                {`${it.moves.map((m) => `${gName(m.graha)} enters ${RASHI_NAMES[m.toSign]}`).join(", ")}, ${shortDate(it.dateIST)}`}
-              </option>
-            ))}
-          </select>
-          <p className="mt-2 text-[12px] leading-snug text-[var(--ink-dim)]">{SIGN_TEXT[selected.moves[0].toSign]}</p>
-          <div className="mt-2 overflow-hidden rounded-xl border border-[var(--line-strong)]">
-            <table className="w-full border-collapse text-left text-[13px]">
-              <thead>
-                <tr className="text-[11.5px] font-semibold text-ink" style={{ background: "var(--surface-2)" }}>
-                  <th className="whitespace-nowrap px-3.5 py-2.5">Rashi</th>
-                  <th className="whitespace-nowrap px-2 py-2.5">House</th>
-                  <th className="px-3.5 py-2.5">What it touches</th>
-                </tr>
-              </thead>
-              <tbody>
-                {RASHI_NAMES.map((n, r) => {
-                  const m = selected.moves[0];
-                  const h = houseFromMoon(r, m.toSign);
-                  const good = gocharaSupportive(m.graha, h);
-                  return (
-                    <tr key={n} className="border-t border-[var(--line)] align-top" style={{ background: r === rashi ? "rgba(242,107,15,0.08)" : undefined }}>
-                      <td className="whitespace-nowrap px-3.5 py-2.5">
-                        <div className="text-ink">{n}</div>
-                        <div className="text-[10.5px] text-muted">{RASHI_EN[r]}</div>
-                      </td>
-                      <td className="px-2 py-2.5 tnum text-ink">{h}</td>
-                      <td className="px-3.5 py-2.5">
-                        <div className="text-[12px] leading-snug text-[var(--ink-dim)]">{HOUSE_TEXT[h - 1]}</div>
-                        <div className="mt-0.5 text-[11px]" style={{ color: good ? "var(--good)" : "var(--avoid)" }}>{good ? "Supportive" : "Go gently"}</div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      <div className={s.scroll}>
+        {/* the sky wheel */}
+        <div className={s.wheel}>
+          <svg viewBox="0 0 100 100" className={s.rings}>
+            <path className={s.you} d={`M${wp(17, w0)} L${wp(47, w0)} A47 47 0 0 1 ${wp(47, w1)} L${wp(17, w1)} A17 17 0 0 0 ${wp(17, w0)}Z`} />
+            <circle cx="50" cy="50" r="47" className={s.ln} />
+            <circle cx="50" cy="50" r="36" className={`${s.ln} ${s.thin}`} />
+            <circle cx="50" cy="50" r="17" className={s.ln} />
+            {Array.from({ length: 12 }, (_, i) => {
+              const a = ang(i) + Math.PI / 12;
+              const [x1, y1] = at(36, a), [x2, y2] = at(47, a);
+              return <line key={i} x1={x1.toFixed(2)} y1={y1.toFixed(2)} x2={x2.toFixed(2)} y2={y2.toFixed(2)} className={`${s.ln} ${s.thin}`} />;
+            })}
+          </svg>
+          <div className={s.centre}>
+            <img src={signArt(moon)} alt="" />
+            <span>{W.moonSign}</span>
+            <b>{S[moon]}</b>
           </div>
-        </div>
-      )}
-
-      {/* retrograde analysis */}
-      <div className="pt-5">
-        <h3 className="section-title lg:text-[16px]">Retrograde analysis</h3>
-        {retros.length === 0 && <p className="mt-1 text-[12.5px] text-muted">No planet turns retrograde in this range.</p>}
-        <div className={cx(retros.length > 0 && "mt-2 overflow-hidden rounded-xl border border-[var(--line-strong)]")}>
-          {retros.map((r, i) => {
-            const h = houseFromMoon(rashi, r.sign);
+          {Array.from({ length: 12 }, (_, i) => {
+            const [x, y] = at(41.5, ang(i));
+            return <img key={i} className={`${s.sign} ${i === moon ? s.signYou : ""}`} src={signArt(i)} alt={S[i]} style={{ left: `${x}%`, top: `${y}%` }} />;
+          })}
+          {P.map((p, k) => {
+            const grp = bySign[p.sign], n = grp.length, j = grp.indexOf(p);
+            const r = n === 1 ? 27 : R[j % R.length];
+            const [x, y] = at(r, ang(p.sign) + (n > 1 ? A[j % A.length] : 0));
             return (
-              <div key={`${r.graha}-${r.from}`} className={cx("flex gap-3 px-3.5 py-3", i > 0 && "border-t border-[var(--line)]")}>
-                <Planet id={r.graha} size={22} className="mt-0.5 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-medium text-ink">{`${gName(r.graha)} retrograde in ${RASHI_NAMES[r.sign]}`}</div>
-                  <div className="mt-0.5 tnum text-[11.5px] text-muted">
-                    {r.from && r.to ? `${shortDate(r.from)} to ${shortDate(r.to)}`
-                      : r.to ? `Already retrograde, direct on ${shortDate(r.to)}`
-                      : r.from ? `From ${shortDate(r.from)}, beyond this range` : "Retrograde through this whole range"}
-                  </div>
-                  <p className="mt-1 text-[12px] leading-snug text-[var(--ink-dim)]">{RETRO_TEXT[r.graha]}</p>
-                  <p className="mt-0.5 text-[11.5px] text-muted">{`For you it works through house ${h}: ${HOUSE_TEXT[h - 1]}`}</p>
-                </div>
-              </div>
+              <button
+                key={p.id}
+                className={`${s.pl} ${sel === p.id ? s.plOn : ""}`}
+                style={{ left: `${x}%`, top: `${y}%`, "--d": `${k * 70}ms` } as CSSProperties}
+                onClick={() => pick(p.id)}
+                aria-label={PN[p.id]}
+              >
+                <Planet3D id={p.id} size={24} />
+              </button>
             );
           })}
         </div>
-      </div>
+        <p className={s.hint}>{W.hint}</p>
 
-      {/* remedies */}
-      <div className="pt-5">
-        <h3 className="section-title lg:text-[16px]">Remedies</h3>
-        <p className="mt-0.5 text-[12px] text-muted">
-          {careful.length ? "For the grahas now moving through houses that ask for care." : "Your current transits are mostly supportive. These are for the slow movers."}
-        </p>
-        <div className="mt-2 overflow-hidden rounded-xl border border-[var(--line-strong)]">
-          {remedyFor.map((g, i) => (
-            <div key={g} className={cx("flex gap-3 px-3.5 py-3", i > 0 && "border-t border-[var(--line)]")}>
-              <Planet id={g} size={22} className="mt-0.5 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-[13px] font-medium text-ink">{gName(g)}</span>
-                  <span className="text-[12px] text-[var(--bhagwa)]" translate="no">{REMEDY[g].mantra}</span>
-                </div>
-                <p className="mt-0.5 text-[12px] leading-snug text-[var(--ink-dim)]">{REMEDY[g].practice}</p>
+        {/* the chosen planet */}
+        {cur && (
+          <section key={swapKey} className={`${s.pick} ${swapKey ? s.swap : ""}`}>
+            <div className={s.pickHead}>
+              <Planet3D key={cur.id} id={cur.id} size={56} />
+              <div>
+                <b className={s.pickName}>{PN[cur.id]}{cur.retro && <em>{W.backwards}</em>}</b>
+                <span className={s.where}>{W.where(S[cur.sign], untilText(cur.until, lang, now))}</span>
               </div>
             </div>
-          ))}
-        </div>
-        <p className="mt-2 text-[10.5px] text-muted">{REMEDY_NOTE}</p>
+            <span className={`${s.effect} ${cur.fx !== "good" ? s[cur.fx] : ""}`}><i />{W.fx[cur.fx]}</span>
+            <p className={s.desc}>{pre}<b>{area}</b>{post}{W.line[cur.house]?.[cur.fx]}</p>
+          </section>
+        )}
+
+        {/* what matters most */}
+        {cards.length > 0 && (
+          <>
+            <h3 className={s.h}>{W.matters}</h3>
+            <div ref={bigRef} className={s.big} onScroll={onBig}>
+              {cards.map((c) => (
+                <article key={c.id + c.tag} className={s.card} style={{ background: TINT[c.id] }}>
+                  <div className={s.sky}><span className={s.float}><Planet3D id={c.id} size={132} /></span></div>
+                  <span className={s.lbl}>{c.tag}</span>
+                  <b className={s.cardHead}>{c.head}</b>
+                  <p className={s.cardLine}>{c.line}</p>
+                  <div className={s.foot}>
+                    <div className={s.span}>
+                      <span>{c.from}</span>
+                      <i style={{ "--p": c.pos } as CSSProperties} />
+                      <span>{c.to}</span>
+                    </div>
+                    <span className={`${s.effect} ${c.fx !== "good" ? s[c.fx] : ""}`}><i />{W.fx[c.fx]}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <div className={s.dots}>{cards.map((c, i) => <i key={c.id} className={i === dot ? s.dotOn : ""} />)}</div>
+          </>
+        )}
+
+        {/* planets together */}
+        {together.length > 0 && (
+          <>
+            <h3 className={s.h}>{TG.h}</h3>
+            <div className={s.tog}>
+              {together.map((t) => (
+                <div key={`${pairKey(t.a, t.b)}-${t.from?.getTime() ?? 0}`} className={s.togRow}>
+                  <div className={s.togIcons}>
+                    <Planet3D id={t.a} size={30} />
+                    <Planet3D id={t.b} size={30} />
+                  </div>
+                  <div className={s.togText}>
+                    <b>{TG.title(PN[t.a], PN[t.b])}</b>
+                    <span>
+                      {t.from == null || t.from.getTime() <= now.getTime()
+                        ? TG.now(S[t.sign], t.to ? dayMonth(t.to) : null)
+                        : TG.later(S[t.sign], dayMonth(t.from), t.to ? dayMonth(t.to) : null)}
+                    </span>
+                    <p>{TG.pair[pairKey(t.a, t.b)] ?? TG.general}{t.exact && t.exact.getTime() > now.getTime() ? ` ${TG.exact(dayMonth(t.exact))}` : ""}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
-    </div>
+    </>
   );
 }

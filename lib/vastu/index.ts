@@ -34,14 +34,14 @@ export const ZONES16: VastuZone[] = [
   { idx: 4, code: "E", sanskrit: "Purva", direction: "East", element: "Air", planet: "Sun", lifeArea: "Social connections", idealFor: ["entrance", "living room", "windows"], avoidFor: ["toilet"], colors: ["white", "wooden"] },
   { idx: 5, code: "ESE", sanskrit: "", direction: "East-Southeast", element: "Fire/Air", planet: "Venus", lifeArea: "Analysis & anxiety", idealFor: ["bathroom"], avoidFor: ["pooja", "bedroom"], colors: ["silver"] },
   { idx: 6, code: "SE", sanskrit: "Agneya", direction: "Southeast", element: "Fire", planet: "Venus", lifeArea: "Cash flow & energy", idealFor: ["kitchen", "electrical"], avoidFor: ["pooja", "water tank", "master bedroom"], colors: ["orange", "red"] },
-  { idx: 7, code: "SSE", sanskrit: "", direction: "South-Southeast", element: "Fire", planet: "Mars", lifeArea: "Confidence & power", idealFor: ["kitchen (alt)"], avoidFor: ["entrance"], colors: ["red"] },
+  { idx: 7, code: "SSE", sanskrit: "", direction: "South-Southeast", element: "Fire", planet: "Mars", lifeArea: "Confidence & power", idealFor: ["second kitchen"], avoidFor: ["entrance"], colors: ["red"] },
   { idx: 8, code: "S", sanskrit: "Dakshina", direction: "South", element: "Fire/Earth", planet: "Mars", lifeArea: "Fame & relaxation", idealFor: ["bedroom", "heavy storage"], avoidFor: ["entrance", "water"], colors: ["red", "coral"] },
   { idx: 9, code: "SSW", sanskrit: "", direction: "South-Southwest", element: "Earth", planet: "Rahu", lifeArea: "Expenditure & waste", idealFor: ["toilet", "store"], avoidFor: ["entrance", "kitchen"], colors: ["yellow", "beige"] },
   { idx: 10, code: "SW", sanskrit: "Nairutya", direction: "Southwest", element: "Earth", planet: "Rahu", lifeArea: "Relationships & stability", idealFor: ["master bedroom", "heavy storage"], avoidFor: ["toilet", "kitchen", "underground water"], colors: ["yellow", "brown"] },
   { idx: 11, code: "WSW", sanskrit: "", direction: "West-Southwest", element: "Earth", planet: "Saturn", lifeArea: "Education & savings", idealFor: ["study", "children bedroom"], avoidFor: ["toilet"], colors: ["cream"] },
   { idx: 12, code: "W", sanskrit: "Paschima", direction: "West", element: "Water/Earth", planet: "Saturn", lifeArea: "Gains & profits", idealFor: ["dining", "children bedroom"], avoidFor: [], colors: ["blue", "white"] },
   { idx: 13, code: "WNW", sanskrit: "", direction: "West-Northwest", element: "Air", planet: "Moon", lifeArea: "Depression & detox", idealFor: ["toilet", "bathroom"], avoidFor: ["pooja"], colors: ["grey"] },
-  { idx: 14, code: "NW", sanskrit: "Vayavya", direction: "Northwest", element: "Air", planet: "Moon", lifeArea: "Support & relationships", idealFor: ["guest room", "store (grains)", "toilet"], avoidFor: ["master bedroom"], colors: ["white", "grey"] },
+  { idx: 14, code: "NW", sanskrit: "Vayavya", direction: "Northwest", element: "Air", planet: "Moon", lifeArea: "Support & relationships", idealFor: ["guest room", "grain store", "toilet"], avoidFor: ["master bedroom"], colors: ["white", "grey"] },
   { idx: 15, code: "NNW", sanskrit: "", direction: "North-Northwest", element: "Air/Water", planet: "Mercury", lifeArea: "Attraction & sensuality", idealFor: ["bedroom"], avoidFor: [], colors: ["green"] },
 ];
 
@@ -140,7 +140,7 @@ export function roomVerdict(room: RoomType, zoneIdx: number): RoomVerdict {
   let grade: Grade, basis: string;
   if (proscribed && info.polluting && sattvic) {
     grade = "severe";
-    basis = `A ${info.label.toLowerCase()} defiles ${zone.direction} (${zone.sanskrit || zone.code}), the most sattvic zone — the classical ashuddhi dosha.`;
+    basis = `A ${info.label.toLowerCase()} in the ${zone.direction.toLowerCase()} spoils the purest zone of the home, the most serious fault in the texts.`;
   } else if (proscribed && (clashAZ || clashZA)) {
     grade = "severe";
     basis = `${info.label} is classically avoided in ${zone.direction}, and its ${aEl} energy clashes with the zone's ${zEl}.`;
@@ -178,7 +178,7 @@ export function deriveRemedy(room: RoomType, zoneIdx: number, grade: Grade): str
   const bridge = CYCLE.includes(aEl) ? bridgeElement(aEl, zEl) : null;
   if (bridge) {
     const ex = ELEMENT_EXPRESSION[bridge];
-    parts.push(`Introduce the ${bridge} element (${ex.hindi}) to digest the clash: ${ex.objects}; lean on ${ex.colors}.`);
+    parts.push(`Bring in the ${bridge} element to settle the clash: ${ex.objects}; lean on ${ex.colors}.`);
   }
   // activity-specific mitigations — assembled, not tabulated per zone
   if (room === "toilet" || room === "septic_tank") {
@@ -190,7 +190,7 @@ export function deriveRemedy(room: RoomType, zoneIdx: number, grade: Grade): str
   } else if (room === "pooja") {
     parts.push("Face east or northeast while praying; keep the space clutter-free and lit with a ghee lamp.");
   } else if (room === "entrance") {
-    parts.push("Keep the entrance brightly lit and spotless; a nameplate and a threshold (dehleez) strengthen any door.");
+    parts.push("Keep the entrance brightly lit and spotless; a nameplate and a raised threshold strengthen any door.");
   }
   parts.push(`Favour this zone's colours here: ${zone.colors.join(", ")}.`);
   return parts.join(" ");
@@ -214,7 +214,7 @@ export function analyzeHome(rooms: HomeRoom[]): HomeAnalysis {
     const zone = ZONES16[r.zone];
     return {
       ...r, verdict, weight: ROOM_INFO[r.room].weight,
-      zoneName: `${zone.direction}${zone.sanskrit ? ` (${zone.sanskrit})` : ""}`,
+      zoneName: zone.direction,
     };
   });
   const totalW = judged.reduce((n, r) => n + r.weight, 0) || 1;
@@ -249,8 +249,8 @@ export function personalDirections(rashi: string | null | undefined): PersonalDi
   const dik = PLANET_DIK[lord];
   return {
     rashi: key, lord, dir: dik.dir, code: dik.code,
-    sleep: "Head toward south for deep rest; east for study years. Never north.",
-    desk: `Face ${dik.dir.toLowerCase()} at your desk — the disha of ${lord}, your rashi lord.`,
+    sleep: "Sleep with your head to the south for deep rest, or to the east in years of study. Never to the north.",
+    desk: `Face ${dik.dir.toLowerCase()} at your desk, the direction of ${lord}, the ruler of your Moon sign.`,
   };
 }
 

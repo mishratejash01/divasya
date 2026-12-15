@@ -90,13 +90,13 @@ const day = {
 test("panchang: date, place, the limbs with end times, sun and Rahu Kaal", () => {
   const s = panchangText({ ...day, lang: "en" });
   assert.equal(s, [
-    "Panchang · 2 December 2026, Wednesday",
+    "Panchang, 2 December 2026, Wednesday",
     "Hyderabad",
     "",
     "Tithi: Krishna Navami till 10:52 PM",
     "Nakshatra: Purva Phalguni till 8:55 AM",
     "Yoga: Vishkambha till 10:31 AM",
-    "Sunrise 6:27 AM · Sunset 5:07 PM",
+    "Sunrise 6:27 AM, Sunset 5:07 PM",
     "Rahu Kaal: 11:47 AM to 1:07 PM",
   ].join("\n"));
   noJunk(s);
@@ -104,7 +104,7 @@ test("panchang: date, place, the limbs with end times, sun and Rahu Kaal", () =>
 
 test("panchang in Hindi, and a limb that runs past the day has no end time", () => {
   const s = panchangText({ ...day, nakshatra: { name: "Purva Phalguni", endsAt: null }, rahuKaal: null, lang: "hi" });
-  assert.ok(s.startsWith("पंचांग · 2 December 2026, Wednesday\nHyderabad\n\nतिथि: कृष्ण Navami तक 10:52 PM"), s);
+  assert.ok(s.startsWith("पंचांग, 2 December 2026, Wednesday\nHyderabad\n\nतिथि: कृष्ण Navami तक 10:52 PM"), s);
   assert.ok(s.includes("\nनक्षत्र: Purva Phalguni\n"));
   assert.ok(!s.includes("राहुकाल"));
   noJunk(s);
@@ -150,5 +150,5 @@ test("the built text survives the WhatsApp link intact", () => {
   const s = gitaVerseText({ chapter: 4, verse: 7, sanskrit: ["यदा यदा हि धर्मस्य"], translation: "Whenever righteousness declines & rises, I come.", lang: "en" });
   const back = decodeURIComponent(whatsAppUrl(s).replace("https://wa.me/?text=", ""));
   assert.ok(back.startsWith(s));
-  assert.ok(back.endsWith("Shared via Divasya · https://divasya.life"));
+  assert.ok(back.endsWith("Shared via Divasya: https://divasya.life"));
 });

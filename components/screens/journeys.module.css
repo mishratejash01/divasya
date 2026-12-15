@@ -1,0 +1,120 @@
+/* Journeys: each journey wears its own soft tint; the deity breaks out of the card.
+   Colour only means something: green = completed, red = today (not done yet), everything else black. */
+.screen {
+  --ok: #1E8A4C;
+  --no: #C62828;
+  --ink: #1C1C1E;
+  position: relative; display: flex; flex-direction: column; height: 100%;
+  background: #fff; color: var(--ink);
+}
+.screen * { box-sizing: border-box; }
+.g { color: var(--ok) !important; }
+
+.head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 12px 4px;
+}
+.head b { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; color: var(--ink); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.one { padding-bottom: 28px; }
+
+/* the journeys */
+.cards { padding-bottom: 28px; }
+.card {
+  position: relative; display: flex; flex-direction: column; width: calc(100% - 40px); margin: 44px 20px 0;
+  padding: 22px 20px 18px; border-radius: 24px; background: var(--tint); text-align: left; color: var(--ink);
+}
+.card:first-child { margin-top: 52px; }
+.card:active { transform: scale(.99); }
+.card > img {
+  position: absolute; right: 8px; top: -40px; width: 118px; height: 132px;
+  object-fit: contain; object-position: bottom; filter: drop-shadow(0 10px 14px rgba(40,20,10,.18));
+}
+.days { align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #fff; font-size: 12px; font-weight: 600; color: var(--ink); }
+.card > b { margin-top: 12px; max-width: 64%; font-size: 21px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
+.card > p { margin: 8px 0 0; max-width: 92%; font-size: 14px; line-height: 1.5; }
+.prog { display: block; height: 6px; margin-top: 16px; border-radius: 9px; background: rgba(0,0,0,.07); overflow: hidden; }
+.prog i { display: block; height: 100%; border-radius: 9px; background: var(--ok); transition: width .5s ease; }
+.state { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 13.5px; font-weight: 500; }
+.state em { display: inline-flex; align-items: center; gap: 6px; font-style: normal; font-weight: 700; color: var(--ink); }
+
+/* one journey: the deity, the text beneath it, then the meter */
+.hero {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 24px 24px;
+  background: var(--tint); border-radius: 0 0 28px 28px; text-align: center;
+}
+.back { position: absolute; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px); background: rgba(255,255,255,.75); }
+.hero > img {
+  width: 150px; height: 160px; object-fit: contain; object-position: bottom;
+  filter: drop-shadow(0 12px 16px rgba(40,20,10,.2));
+}
+.hero h1 { margin: 14px 0 0; font-size: 25px; font-weight: 600; letter-spacing: -.02em; }
+.mantra { margin: 4px 0 0; font-size: 14.5px; font-weight: 500; color: var(--ink); }
+.meter { width: 100%; margin-top: 18px; }
+.big { width: 100%; height: 8px; margin: 0; background: #fff; }
+.meter p { margin: 8px 0 0; font-size: 14px; }
+.meter b { font-weight: 700; color: var(--ok); }
+
+/* today: the day is the headline */
+.todayhead { margin: 30px 20px 4px; }
+.todayhead h2 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.ttl { margin: 6px 0 0; font-size: 19px; font-weight: 500; line-height: 1.3; color: var(--ink); }
+
+/* the steps: plain line icons on a rail, no separator lines */
+.steps { list-style: none; margin: 22px 20px 0; padding: 0; }
+.steps li { position: relative; display: flex; gap: 16px; padding-bottom: 30px; }
+.steps li:not(:last-child)::before {
+  content: ""; position: absolute; left: 13px; top: 36px; bottom: 4px; width: 1.5px; border-radius: 2px; background: #E9E4DD;
+}
+.sic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; color: var(--ink); }
+.steps li > div { flex: 1; min-width: 0; padding-top: 1px; }
+.steps b { display: block; font-size: 16px; font-weight: 600; }
+.steps p { margin: 6px 0 0; font-size: 15.5px; line-height: 1.65; }
+.tick { display: inline-flex; align-items: center; gap: 9px; margin-top: 14px; padding: 0; background: none; font-size: 15px; font-weight: 600; color: var(--ink); }
+.tickOn { color: var(--ok); }
+.ok { position: relative; } /* a finished step; the tick turns green */
+.soon { margin: 14px 20px 0; font-size: 15px; line-height: 1.6; }
+
+/* the path, week by week */
+.h { margin: 18px 20px 12px; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.weeks { display: flex; flex-direction: column; gap: 6px; margin: 0 20px; }
+.week { display: flex; align-items: center; gap: 10px; }
+.week > span { width: 62px; flex: none; font-size: 13.5px; font-weight: 600; }
+.week > div { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
+.dot {
+  width: 34px; height: 34px; display: grid; place-items: center; border-radius: 999px;
+  font-size: 14.5px; font-weight: 500; color: var(--ink); background: none;
+}
+.dot:active { transform: scale(.92); }
+.dot.done { background: var(--ok); color: #fff; }
+.dot.today { background: #fff; color: var(--no); font-weight: 700; box-shadow: inset 0 0 0 2.5px var(--no); }
+.key { display: flex; gap: 18px; margin: 14px 20px 0; font-size: 13px; }
+.key span { display: inline-flex; align-items: center; gap: 7px; }
+.key i { width: 14px; height: 14px; border-radius: 99px; }
+.key i.done { background: var(--ok); }
+.key i.today { box-shadow: inset 0 0 0 2px var(--no); }
+
+/* footer: completing is green; until the steps are done it gently says so */
+.foot { flex: none; padding-top: 12px; padding-left: 20px; padding-right: 20px; background: #fff; box-shadow: 0 -1px 0 #F1ECE6; }
+.cta {
+  display: grid; place-items: center; width: 100%; height: 54px; border-radius: 999px;
+  background: var(--ok); color: #fff; font-size: 16px; font-weight: 600; text-align: center;
+}
+.cta:active { transform: scale(.98); }
+.cta.wait { background: #F5F2EE; color: var(--ink); font-size: 14.5px; }
+.fin { margin: 6px 0; text-align: center; font-size: 15px; font-weight: 600; color: var(--ok); }
+
+/* a past or coming day, read in a sheet */
+.sheet { position: absolute; inset: 0; z-index: 60; display: flex; align-items: flex-end; background: rgba(20,14,10,.42); }
+.sheetbox {
+  width: 100%; max-height: 82%; display: flex; flex-direction: column;
+  padding: 12px 0 calc(env(safe-area-inset-bottom, 0px) + 18px);
+  border-radius: 24px 24px 0 0; background: #fff;
+}
+.grab { display: block; width: 40px; height: 5px; margin: 0 auto 12px; border-radius: 9px; background: #E9E4DD; }
+.sbody { overflow-y: auto; padding-bottom: 8px; }
+.sday { display: block; margin: 0 20px; font-size: 13.5px; font-weight: 600; }
+.sbody h2 { margin: 2px 20px 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.sst { margin: 6px 20px 0; font-size: 14px; font-weight: 600; }

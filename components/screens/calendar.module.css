@@ -1,0 +1,157 @@
+/* Hindu Calendar: a clean month grid, a bold card for the chosen day, the
+   sun's arc, the day's periods and the times to avoid. All text is black;
+   colour lives only in fills, dots and the ring. */
+
+.page { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: #fff; color: #1C1C1E; }
+.page * { box-sizing: border-box; color: #1C1C1E; }
+
+.head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 6px; background: #fff; }
+.title { font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; }
+.ic:active { background: #F4F1EC; }
+
+.scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 20px 0; }
+
+/* month */
+.month { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 10px; }
+.mname { display: flex; align-items: baseline; gap: 8px; }
+.mname b { font-size: 30px; font-weight: 600; letter-spacing: -0.03em; }
+.mname span { font-size: 30px; font-weight: 300; letter-spacing: -0.03em; }
+.arw { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 999px; background: #F6F3FB; transition: transform 0.12s; }
+.arw:active { transform: scale(0.92); }
+.wk { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 24px; text-align: center; font-size: 12px; font-weight: 600; }
+
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 6px; margin-top: 8px; touch-action: pan-y; }
+.slideL { animation: hcSlideL 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.slideR { animation: hcSlideR 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes hcSlideL { from { opacity: 0; transform: translateX(28px); } }
+@keyframes hcSlideR { from { opacity: 0; transform: translateX(-28px); } }
+.cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 48px; transition: transform 0.12s; }
+.cell:active { transform: scale(0.9); }
+.cell b { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; font-size: 16.5px; font-weight: 500; line-height: 1; transition: background 0.2s, box-shadow 0.2s; }
+.fast b { background: #EDE7FE; }
+.fest b { background: #FDE2EC; }
+.today b { background: #FDE68A; font-weight: 700; }
+.sel b { box-shadow: inset 0 0 0 2px #1C1C1E; }
+
+.legend { display: flex; justify-content: center; gap: 20px; margin-top: 16px; font-size: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 5px; }
+.swFast { background: #EDE7FE; }
+.swFest { background: #FDE2EC; }
+.swNow { background: #FDE68A; }
+
+/* the chosen day: a bold card, the real moon rising out of its corner */
+.day { position: relative; display: flex; flex-direction: column; align-items: flex-start; margin-top: 40px; padding: 26px 22px 24px; border-radius: 28px;
+  background: linear-gradient(160deg, #EEE9FF 0%, #F7F2FF 45%, #FFF4E8 100%); animation: hcFade 0.4s ease; }
+@keyframes hcFade { from { opacity: 0; transform: translateY(6px); } }
+.moon { position: absolute; right: -6px; top: -26px; width: 132px; height: 132px; animation: hcMoonIn 1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.moon svg { width: 100%; height: 100%; }
+@keyframes hcMoonIn { from { opacity: 0; transform: translateY(14px) rotate(-14deg); } }
+.dwk { font-size: 14px; font-weight: 600; }
+.dnum { margin-top: 4px; font-size: 88px; font-weight: 600; letter-spacing: -0.05em; line-height: 0.95; }
+.dmo { margin-top: 6px; font-size: 16px; font-weight: 500; }
+.ltxt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 22px; padding-top: 18px; }
+.ltxt b { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
+.ltxt span { font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.chip { padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; background: #fff; }
+
+/* tiles with the corner tag */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 28px; }
+.tile, .sky { position: relative; border-radius: 18px; background: #FBF8F4; overflow: hidden; }
+.tile { padding: 40px 16px 18px; }
+.tile b { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+.page .tag { position: absolute; left: 0; top: 0; padding: 5px 34px 5px 12px; border-top-left-radius: 18px; font-size: 11.5px; font-weight: 500; color: #fff; white-space: nowrap;
+  background: linear-gradient(90deg, #9A3412 0%, #C2410C 50%, rgba(234, 88, 12, 0.9) 72%, rgba(249, 115, 22, 0.35) 88%, rgba(249, 115, 22, 0) 100%); }
+
+/* sun and moon */
+.sky { margin-top: 12px; padding: 44px 18px 18px; }
+.arc { width: 100%; display: block; overflow: visible; }
+.arc path { fill: none; stroke-width: 2.2; stroke-linecap: round; }
+.arcBg { stroke: #FCD34D; stroke-dasharray: 2 6; }
+.arcDone { stroke: #F59E0B; transition: stroke-dashoffset 1.2s cubic-bezier(0.3, 0.7, 0.3, 1); }
+.sun { transition: transform 1.2s cubic-bezier(0.3, 0.7, 0.3, 1); }
+.sunrow { display: flex; justify-content: space-between; margin-top: 6px; }
+.sunrow div { display: flex; flex-direction: column; }
+.sunrow div:last-child { text-align: right; }
+.sunrow b { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+.sunrow span { font-size: 12.5px; }
+.moonrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; padding-top: 16px; }
+.moonrow > div { display: flex; align-items: center; gap: 10px; }
+.moonrow > div > span:last-child { display: flex; flex-direction: column; font-size: 12.5px; }
+.moonrow b { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+.mini { width: 28px; height: 28px; flex: none; }
+.mini svg { width: 100%; height: 100%; }
+
+.h { margin: 48px 0 16px; font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+
+/* right now */
+.nowc { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px; border-radius: 22px; background: #FBF8F4; }
+.nowtxt { display: flex; flex-direction: column; gap: 4px; }
+.nowtxt b { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+.nowtxt b::before { content: ""; display: inline-block; width: 10px; height: 10px; margin: 0 10px 3px 0; border-radius: 999px; background: #22C55E; }
+.nowBad .nowtxt b::before { background: #EF4444; }
+.nowtxt span { font-size: 15px; }
+.ring { width: 52px; height: 52px; flex: none; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 5; stroke-linecap: round; }
+.ringBase { stroke: #fff; }
+.ringLeft { stroke: #22C55E; transition: stroke-dashoffset 1s ease; }
+.nowBad .ringLeft { stroke: #EF4444; }
+
+/* through the day */
+.slots { display: flex; gap: 10px; overflow-x: auto; margin: 0 -20px; padding: 10px 20px 4px; scroll-snap-type: x mandatory; }
+.slot { position: relative; flex: none; width: 116px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 16px 14px 14px; border-radius: 18px; background: #FBF8F4; scroll-snap-align: center; }
+.slotCur { box-shadow: inset 0 0 0 2px #1C1C1E; }
+.slot img { width: 34px; height: 34px; object-fit: contain; margin-bottom: 10px; }
+.sd { width: 12px; height: 12px; margin: 11px 0 21px; border-radius: 999px; background: #22C55E; }
+.slotBad .sd { background: #EF4444; }
+.slot b { font-size: 15px; font-weight: 600; }
+.slot span { font-size: 13px; white-space: nowrap; }
+.nowTag { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #EFE9FB; }
+.slot .nowTag { position: absolute; top: 12px; right: 10px; }
+
+/* better to avoid */
+.avl { display: flex; flex-direction: column; gap: 26px; }
+.avr { display: flex; align-items: center; gap: 16px; }
+.avr > img { width: 48px; height: 48px; object-fit: contain; flex: none; }
+.avm { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.avm b { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+.avm span { font-size: 13.5px; }
+.avtm { display: flex; flex-direction: column; align-items: flex-end; }
+.avtm b { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.avtm span { font-size: 12.5px; white-space: nowrap; }
+
+.waiting { padding: 8px 0; font-size: 14px; font-weight: 500; }
+
+/* which regional calendar: a quiet line you can tap */
+.sys { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 6px auto 0; padding: 0 0 4px; font-size: 14px; font-weight: 600; border-bottom: 2px solid #1C1C1E; }
+.page .sys svg { color: #1C1C1E; }
+
+/* a day whose observance is kept on another date */
+.kept { display: block; margin-top: 10px; font-size: 13px; font-weight: 500; line-height: 1.5; }
+
+/* find a festival or fast */
+.find { display: flex; align-items: center; gap: 10px; height: 48px; margin-top: 22px; padding: 0 14px; border-radius: 12px; background: #FBF8F4; }
+.find input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 15px; font-weight: 500; color: #1C1C1E; }
+.find input::placeholder { color: #1C1C1E; opacity: 1; }
+.find button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; }
+.hits { display: flex; flex-direction: column; margin-top: 8px; }
+.hitNote { margin: 8px 2px 6px; font-size: 13.5px; font-weight: 500; line-height: 1.5; }
+.hit { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 2px; text-align: left; }
+.hit:active { transform: scale(0.98); }
+.hitDate { flex: none; display: flex; flex-direction: column; align-items: center; width: 52px; padding: 7px 0; border-radius: 12px; background: #FBF8F4; }
+.hitDate b { font-size: 19px; font-weight: 600; line-height: 1.1; }
+.hitDate span { font-size: 11px; font-weight: 500; }
+.hitText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hitText b { font-size: 15.5px; font-weight: 600; }
+.hitText span { font-size: 13px; }
+
+/* the calendar choices sheet (rendered outside the page, so colours are set here) */
+.opts { display: flex; flex-direction: column; }
+.opt { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 4px; text-align: left; border-radius: 12px; color: #1C1C1E; }
+.opt:active { background: #FBF8F4; }
+.opt b { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; color: #1C1C1E; }
+.optOn b { font-weight: 700; }
+.tick { flex: none; opacity: 0; color: #1C1C1E; }
+.optOn .tick { opacity: 1; }

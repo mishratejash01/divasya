@@ -116,13 +116,13 @@ export function panchangText(p: {
   const limb = (label: string, value: string, endsAt: string | null) =>
     `${label}: ${value}${endsAt ? ` ${L.till} ${endsAt}` : ""}`;
   return lines([
-    `${L.title} · ${clean(p.dateLabel)}${p.weekday ? `, ${clean(p.weekday)}` : ""}`,
+    `${L.title}, ${clean(p.dateLabel)}${p.weekday ? `, ${clean(p.weekday)}` : ""}`,
     clean(p.place),
     "",
     limb(L.tithi, `${paksha} ${p.tithi.name}`, p.tithi.endsAt),
     limb(L.nak, p.nakshatra.name, p.nakshatra.endsAt),
     limb(L.yoga, p.yoga.name, p.yoga.endsAt),
-    `${L.rise} ${p.sunrise} · ${L.set} ${p.sunset}`,
+    `${L.rise} ${p.sunrise}, ${L.set} ${p.sunset}`,
     p.rahuKaal && `${L.rahu}: ${p.rahuKaal.from} ${L.to} ${p.rahuKaal.to}`,
   ]);
 }

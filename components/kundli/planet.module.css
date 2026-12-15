@@ -1,0 +1,69 @@
+/* Real grahas from NASA imagery (public/planets, see CREDITS.md). The five
+   true planets are drawn as lit 3D globes on a canvas by planet3d.tsx; Sun and
+   Moon are cropped real photos; Rahu and Ketu are eclipse / tail art. */
+
+.gr { position: relative; display: inline-block; width: var(--s); height: var(--s); flex-shrink: 0; isolation: isolate; vertical-align: middle; }
+.sph {
+  position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+}
+/* light from the upper left, dark limb, soft terminator */
+.sph::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 38%),
+    radial-gradient(circle at 42% 40%, rgba(0,0,0,0) 48%, rgba(0,0,0,.42) 78%, rgba(0,0,0,.75) 100%);
+}
+.cv { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+
+/* Surya: the real disc, slowly turning, with a breathing corona */
+.sun .sph { background-position: center; background-size: 100% 100%; background-repeat: no-repeat; animation: grTurn 240s linear infinite; }
+.sun .sph::after { background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 60%, rgba(90,20,0,.35) 100%); }
+.sun::before {
+  content: ""; position: absolute; inset: -18%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,170,60,.55) 40%, rgba(255,120,20,.18) 60%, rgba(255,120,20,0) 72%);
+  animation: grBreathe 4.5s ease-in-out infinite;
+}
+@keyframes grTurn { to { transform: rotate(360deg); } }
+@keyframes grBreathe { 0%, 100% { transform: scale(.92); opacity: .75; } 50% { transform: scale(1.06); opacity: 1; } }
+
+/* Chandra: the real face (it never turns), with a soft phase shadow */
+.moon .sph { background-position: center; background-size: 100% 100%; background-repeat: no-repeat; }
+.moon .sph::after {
+  background:
+    linear-gradient(105deg, rgba(0,0,0,0) 62%, rgba(10,12,30,.32) 92%),
+    radial-gradient(circle at 45% 42%, rgba(0,0,0,0) 62%, rgba(0,0,0,.22) 100%);
+}
+
+/* Shani: rings behind and in front of the globe */
+.saturn::before, .saturn::after {
+  content: ""; position: absolute; left: -42%; right: -42%; top: 34%; height: 32%; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 46%, rgba(214,186,140,.95) 49%, rgba(160,130,90,.7) 56%, rgba(232,210,170,.9) 60%, rgba(190,160,115,.6) 66%, rgba(0,0,0,0) 70%);
+  transform: rotate(-16deg);
+}
+.saturn::before { z-index: -1; }
+.saturn::after { z-index: 2; clip-path: inset(50% 0 0 0); }
+.saturn .cv { z-index: 1; }
+
+/* Rahu: a dark eclipse disc with a slow violet corona */
+.rahu .sph { background: radial-gradient(circle at 40% 35%, #3a2f57 0%, #120d22 55%, #05030b 100%); }
+.rahu::before {
+  content: ""; position: absolute; inset: -16%; z-index: -1; border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(167,139,250,.0), rgba(167,139,250,.75), rgba(124,58,237,.15), rgba(196,181,253,.7), rgba(124,58,237,.0), rgba(167,139,250,.6), rgba(167,139,250,0));
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 58%, #000 66%, transparent 76%);
+          mask: radial-gradient(circle, transparent 54%, #000 58%, #000 66%, transparent 76%);
+  filter: blur(1.5px); animation: grTurn 14s linear infinite;
+}
+
+/* Ketu: a small smoky body with a faint amber tail */
+.ketu .sph { background: radial-gradient(circle at 38% 34%, #7a4a26 0%, #3a1f0d 55%, #140904 100%); }
+.ketu::before {
+  content: ""; position: absolute; z-index: -1; left: 55%; top: 22%; width: 120%; height: 56%; border-radius: 50%;
+  background: linear-gradient(90deg, rgba(251,176,80,.75), rgba(251,146,60,.25) 45%, rgba(251,146,60,0));
+  transform-origin: 0 50%; transform: rotate(-24deg); filter: blur(1.5px);
+  animation: grFlicker 2.6s ease-in-out infinite;
+}
+@keyframes grFlicker { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sph, .gr::before, .gr::after { animation: none !important; }
+}

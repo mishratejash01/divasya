@@ -1,0 +1,97 @@
+/* Sacred Sites: each state's own map on a clean pastel of its own hue; reading first, nothing boxed. */
+.page { display: flex; height: 100%; flex-direction: column; background: #fff; color: #1C1C1E; }
+.page * { box-sizing: border-box; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.tail { height: 30px; }
+
+.head { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px 4px; }
+.head b { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; color: #1C1C1E; }
+
+/* search and the word filters */
+.search { display: flex; align-items: center; gap: 8px; margin: 10px 20px 0; height: 48px; padding: 0 12px 0 14px; border-radius: 16px; background: #F6F2EC; color: #1C1C1E; }
+.search svg { flex: none; }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 16px; color: #1C1C1E; }
+.search input::placeholder { color: #1C1C1E; opacity: .55; }
+.search button { flex: none; display: grid; place-items: center; width: 30px; height: 30px; color: #1C1C1E; }
+.filters { display: flex; gap: 20px; overflow-x: auto; padding: 14px 20px 0; scrollbar-width: none; }
+.filters::-webkit-scrollbar { display: none; }
+.filters button { flex: none; padding: 4px 0 8px; font-size: 14.5px; font-weight: 500; color: #1C1C1E; border-bottom: 2.5px solid transparent; }
+.filters button.on { font-weight: 700; border-bottom-color: #1C1C1E; }
+
+/* every state: its map, floating on a clean pastel of its own colour */
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 12px 20px 0; }
+.state { display: flex; flex-direction: column; align-items: center; padding: 14px 10px 16px; border-radius: 22px; background: var(--wash); text-align: center; color: #1C1C1E; transition: transform .15s; }
+.state img { width: 100%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 8px 12px rgba(60,20,10,.16)); }
+.state b { margin-top: 6px; font-size: 15.5px; font-weight: 600; line-height: 1.25; }
+.state:active { transform: scale(.97); }
+.none { margin: 40px 30px; text-align: center; font-size: 15px; color: #1C1C1E; }
+
+/* hero for a state or a temple */
+.hero { position: relative; display: flex; flex-direction: column; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 14px) 26px 24px; background: var(--wash); border-radius: 0 0 28px 28px; text-align: center; }
+.back { position: absolute; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 8px); width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; background: rgba(255,255,255,.78); color: #1C1C1E; z-index: 2; }
+.hero > img { width: 170px; height: 170px; object-fit: contain; margin-top: 26px; filter: drop-shadow(0 12px 18px rgba(60,20,10,.2)); }
+.heroT > img { width: 190px; height: 190px; }
+.hero h1 { margin: 12px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; color: #1C1C1E; }
+.heroT h1 { margin-top: 4px; }
+.tag { margin: 8px 0 0; font-size: 15.5px; line-height: 1.5; color: #1C1C1E; }
+.place { display: inline-flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: 14px; font-weight: 500; color: #1C1C1E; }
+.dir { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 0 0 4px; font-size: 14.5px; font-weight: 600; color: #1C1C1E; text-decoration: none; border-bottom: 2px solid #1C1C1E; }
+
+/* intro and reading */
+.intro { margin: 22px 20px 0; }
+.intro p { margin: 0 0 12px; font-size: 15px; line-height: 1.65; color: #1C1C1E; }
+.read { display: inline-flex; align-items: center; gap: 6px; padding: 0 0 4px; font-size: 14.5px; font-weight: 600; color: #1C1C1E; border-bottom: 2px solid #1C1C1E; }
+.read svg { transition: transform .25s; }
+.read.open svg { transform: rotate(180deg); }
+.h { margin: 30px 20px 0; font-size: 18px; font-weight: 600; letter-spacing: -.02em; color: #1C1C1E; }
+
+.thread { margin: 30px 20px 0; padding: 22px 20px 10px; border-radius: 22px; background: var(--wash); }
+.thread h3 { margin: 0 0 10px; font-size: 17px; font-weight: 600; color: #1C1C1E; }
+.thread p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.65; color: #1C1C1E; }
+
+/* temples as cards: the temple rises out of a corner (alternating), the essence is the hook */
+.tcards { display: flex; flex-direction: column; margin: 0 20px; }
+.found { margin-top: 6px; }
+.tcard { position: relative; display: flex; flex-direction: column; align-items: stretch; margin-top: 66px; padding: 22px 20px 18px; border-radius: 24px; background: var(--wash); text-align: left; color: #1C1C1E; transition: transform .15s; }
+.tcard:first-child { margin-top: 70px; }
+.found .tcard:first-child { margin-top: 74px; }
+.tcard > img { position: absolute; top: -58px; width: 128px; height: 128px; object-fit: contain; filter: drop-shadow(0 10px 14px rgba(60,20,10,.2)); }
+.tcard.r > img { right: 6px; }
+.tcard.l > img { left: 6px; }
+.tcard:active { transform: scale(.985); }
+.tt { flex: none; display: flex; flex-direction: column; min-height: 62px; max-width: 58%; }
+.tcard.l .tt { margin-left: 128px; max-width: calc(100% - 128px); text-align: left; align-items: flex-start; }
+.tt b { display: block; max-width: 100%; overflow: hidden; font-size: 18px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
+.tt em { display: inline-flex; align-items: flex-start; gap: 4px; margin-top: 4px; font-style: normal; font-size: 13.5px; font-weight: 500; }
+.tt em svg { flex: none; margin-top: 2px; }
+.tcard p { margin: 12px 0 0; font-size: 17px; font-weight: 500; line-height: 1.4; letter-spacing: -.01em; }
+.cardActs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+.cardActs .go { color: #1C1C1E; text-decoration: none; }
+.zoomable { cursor: zoom-in; }
+.go { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+
+/* the essay */
+.essay { margin: 24px 20px 0; }
+.essay h3 { margin: 22px 0 8px; font-size: 17px; font-weight: 600; color: #1C1C1E; }
+.essay p { margin: 0 0 16px; font-size: 16px; line-height: 1.75; color: #1C1C1E; }
+.skel { display: flex; flex-direction: column; gap: 10px; }
+.skel i { display: block; height: 12px; border-radius: 99px; background: var(--wash); }
+
+/* photos: swipeable; empty frames until the real photos are added */
+.photos { display: flex; gap: 12px; overflow-x: auto; margin-top: 10px; padding: 0 20px 6px; scroll-snap-type: x mandatory; scroll-padding-left: 20px; scrollbar-width: none; }
+.photos::-webkit-scrollbar { display: none; }
+.photos figure { position: relative; flex: none; width: 82%; aspect-ratio: 4 / 3; margin: 0; border-radius: 18px; overflow: hidden; scroll-snap-align: start; background: var(--wash); }
+.photos figure img { width: 100%; height: 100%; object-fit: cover; }
+.photos .empty { display: grid; place-items: center; color: #1C1C1E; }
+.photos .empty svg { opacity: .35; }
+.photos figcaption { position: absolute; left: 10px; bottom: 10px; padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 11.5px; }
+
+/* next temple */
+.foot { flex: none; padding-top: 10px; padding-left: 16px; padding-right: 16px; background: #fff; box-shadow: 0 -1px 0 #F1ECE6; }
+.next { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 8px 10px; border-radius: 18px; text-align: left; color: #1C1C1E; }
+.next img { width: 50px; height: 50px; object-fit: contain; flex: none; }
+.next span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.next small { font-size: 13px; font-weight: 500; }
+.next b { font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next svg { flex: none; }

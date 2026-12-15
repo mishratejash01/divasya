@@ -112,18 +112,18 @@ export const PADAS32: Pada[] = [
   { side: "S", num: 2, devta: "Pusha", quality: "inauspicious", effect: "Servitude; loss of standing" },
   { side: "S", num: 3, devta: "Vitatha", quality: "auspicious", effect: "Acceptable south door; gains with some pretence" },
   { side: "S", num: 4, devta: "Grihakshata", quality: "auspicious", effect: "Acceptable south door; material gains" },
-  { side: "S", num: 5, devta: "Yama", quality: "inauspicious", effect: "The lord of death's pada — fear and loss" },
+  { side: "S", num: 5, devta: "Yama", quality: "inauspicious", effect: "The position of the lord of death, bringing fear and loss" },
   { side: "S", num: 6, devta: "Gandharva", quality: "inauspicious", effect: "Scandal; wandering wealth" },
   { side: "S", num: 7, devta: "Bhringaraja", quality: "inauspicious", effect: "Enmity and quarrels" },
   { side: "S", num: 8, devta: "Mriga", quality: "inauspicious", effect: "Anxiety; children's health suffers" },
-  { side: "W", num: 1, devta: "Pitru", quality: "inauspicious", effect: "The ancestors' pada — debts and decline" },
+  { side: "W", num: 1, devta: "Pitru", quality: "inauspicious", effect: "The ancestors' position, bringing debts and decline" },
   { side: "W", num: 2, devta: "Dauvarika", quality: "neutral", effect: "Guarded gains; heavy responsibility" },
   { side: "W", num: 3, devta: "Sugriva", quality: "auspicious", effect: "Strength of allies; recovery of what was lost" },
   { side: "W", num: 4, devta: "Pushpadanta", quality: "auspicious", effect: "Fortune, fame and abundance" },
   { side: "W", num: 5, devta: "Varuna", quality: "auspicious", effect: "Flow of prosperity; blessings of water" },
   { side: "W", num: 6, devta: "Asura", quality: "inauspicious", effect: "Deceit and bad company" },
   { side: "W", num: 7, devta: "Shosha", quality: "inauspicious", effect: "Depletion — wealth and health leak away" },
-  { side: "W", num: 8, devta: "Papayakshma", quality: "inauspicious", effect: "Chronic disease; the most avoided pada" },
+  { side: "W", num: 8, devta: "Papayakshma", quality: "inauspicious", effect: "Chronic disease; the most avoided door position" },
 ];
 
 // ---------------------------------------------------------------- jyotish

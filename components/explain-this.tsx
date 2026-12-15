@@ -53,7 +53,7 @@ export function ExplainThis({ kind, payload }: { kind: "kundli" | "panchang"; pa
       aria-live="polite"
     >
       <div className="flex items-start gap-2.5">
-        <Iconify icon="solar:lightbulb-minimalistic-bold-duotone" width={22} className="mt-px shrink-0" style={{ color: "var(--bhagwa)" }} />
+        <Iconify icon="solar:lightbulb-minimalistic-bold-duotone" width={22} className="mt-px shrink-0" style={{ color: "#1C1C1E" }} />
         <div className="min-w-0 flex-1">
           {cur?.status === "done" ? (
             <button
@@ -62,14 +62,14 @@ export function ExplainThis({ kind, payload }: { kind: "kundli" | "panchang"; pa
               aria-expanded={open}
             >
               <span className="font-display text-[14.5px] text-ink">In plain words</span>
-              <span className="flex shrink-0 items-center gap-1 text-[11.5px] text-muted">
+              <span className="flex shrink-0 items-center gap-1 text-[11.5px] text-ink">
                 {open ? <>Show less <CaretUp size={13} /></> : <>Show explanation <CaretDown size={13} /></>}
               </span>
             </button>
           ) : (
             <>
               <p className="font-display text-[14.5px] leading-snug text-ink">Would you like help understanding this?</p>
-              <p className="mt-0.5 text-[11.5px] text-muted">
+              <p className="mt-0.5 text-[11.5px] text-ink">
                 {kind === "kundli"
                   ? "A short, simple explanation of your chart, every term explained."
                   : "A short, simple explanation of today's panchang, every term explained."}
@@ -78,7 +78,7 @@ export function ExplainThis({ kind, payload }: { kind: "kundli" | "panchang"; pa
           )}
 
           {!cur && (
-            <button onClick={ask} className="mt-3 rounded-lg btn-saffron px-4 py-2 text-[12.5px] font-medium">
+            <button onClick={ask} className="mt-3 rounded-full px-5 py-2.5 text-[13px] font-medium text-white" style={{ background: "#1C1C1E" }}>
               Yes, explain
             </button>
           )}
@@ -88,7 +88,7 @@ export function ExplainThis({ kind, payload }: { kind: "kundli" | "panchang"; pa
               {[100, 92, 96, 64].map((w, i) => (
                 <div key={i} className="h-3 rounded shimmer" style={{ width: `${w}%`, background: "var(--surface-2)" }} />
               ))}
-              <p className="pt-1 text-[11px] text-muted">Writing a simple explanation…</p>
+              <p className="pt-1 text-[11px] text-ink">Writing a simple explanation…</p>
             </div>
           )}
 

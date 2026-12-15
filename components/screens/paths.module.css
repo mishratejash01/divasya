@@ -1,0 +1,159 @@
+/* Divine Paths: same family as Journeys. Soft tint per path, deity breaking
+   out of the card, colour only for meaning (green = you are on this path). */
+.screen {
+  --ok: #1E8A4C;
+  --ink: #1C1C1E;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #fff;
+  color: var(--ink);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 4px;
+  background: #fff;
+}
+.head b { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+.ic {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: var(--ink);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.scroll::-webkit-scrollbar { display: none; }
+.listScroll { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
+.oneScroll { padding-bottom: 28px; }
+
+/* path cards */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - 40px);
+  margin: 70px 20px 0;
+  padding: 22px 20px 18px;
+  border-radius: 24px;
+  background: var(--tint);
+  text-align: left;
+  color: var(--ink);
+  transition: transform 0.15s;
+}
+.card:first-child { margin-top: 74px; }
+.card:active { transform: scale(0.985); }
+.card > img {
+  position: absolute;
+  right: 8px;
+  top: -66px;
+  width: 112px;
+  height: 118px;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 10px 14px rgba(40, 20, 10, 0.18));
+  pointer-events: none;
+}
+.card.wide > img { width: 140px; right: 0; }
+.cardName { max-width: 62%; font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
+.cardText { max-width: 94%; margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
+.state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.on { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ok); }
+.open { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+
+/* one path */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 26px 26px;
+  border-radius: 0 0 28px 28px;
+  background: var(--tint);
+  text-align: center;
+}
+.back {
+  position: absolute;
+  left: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  background: rgba(255, 255, 255, 0.75);
+}
+.heroArt {
+  width: 150px;
+  height: 160px;
+  margin-top: 36px;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 12px 16px rgba(40, 20, 10, 0.2));
+}
+.heroArt.pair { width: 200px; }
+.heroName { margin: 14px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+.heroText { margin: 8px 0 0; font-size: 15px; line-height: 1.6; }
+
+.h { margin: 30px 20px 14px; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+
+/* what you will grow: plain icons, no blobs, no lines */
+.focus { display: flex; flex-direction: column; gap: 22px; margin: 0 20px; }
+.focusRow { display: flex; gap: 16px; }
+.focusRow > svg { flex: none; margin-top: 1px; color: var(--ink); }
+.focusRow b { display: block; font-size: 16px; font-weight: 600; }
+.focusRow p { margin: 4px 0 0; font-size: 15px; line-height: 1.6; }
+
+/* practices: the screens' own artwork */
+.prac { display: flex; flex-direction: column; gap: 6px; margin: 0 20px; }
+.pracRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 0;
+  text-align: left;
+  color: var(--ink);
+}
+.pracRow img { flex: none; width: 54px; height: 54px; object-fit: contain; }
+.pracText { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.pracText b { font-size: 16px; font-weight: 600; }
+.pracText small { font-size: 14px; line-height: 1.45; }
+
+/* begin */
+.foot {
+  flex: none;
+  padding: 12px 20px calc(env(safe-area-inset-bottom, 0px) + 96px);
+  background: #fff;
+  box-shadow: 0 -1px 0 #F1ECE6;
+}
+.cta {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 54px;
+  border-radius: 999px;
+  background: var(--ok);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+.cta:active { transform: scale(0.98); }
+.started { display: flex; align-items: center; gap: 12px; margin: 4px 0; }
+.started > svg { flex: none; color: var(--ok); }
+.started span { display: flex; flex-direction: column; }
+.started b { font-size: 15.5px; font-weight: 600; color: var(--ok); }
+.started small { font-size: 13.5px; color: var(--ink); }
