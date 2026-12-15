@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { useIsIosApp } from "@/lib/platform";
+import { isIosApp } from "@/lib/platform";
 import { cx } from "../ui";
 import { AcHead, authToken, useToast } from "../account/shared";
 import s from "../account/account.module.css";
@@ -47,7 +47,10 @@ const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 
 export function WalletScreen() {
-  const iosApp = useIsIosApp();
+  // read straight through, not via useIsIosApp(): the hook reports false on
+  // the first render, which showed iPhone-hidden rows for a moment. Safe here
+  // because screens render only on the client (see app-shell Screen()).
+  const iosApp = isIosApp();
   const { back, haptic, profile } = useApp();
   const toast = useToast();
   const [balance, setBalance] = useState<number | null>(null);

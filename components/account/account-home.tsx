@@ -7,7 +7,7 @@ import { DevotionalIllustration, cx } from "../ui";
 import { Iconify } from "../iconify";
 import { NAV, NAV_ORDER, navEntries } from "../nav-map";
 import { BottomSheet } from "../bottom-sheet/bottom-sheet";
-import { useIsIosApp } from "@/lib/platform";
+import { isIosApp } from "@/lib/platform";
 import { LANGS, langInfo } from "@/lib/i18n/langs";
 import { AcHead, authToken, signLine, signOf, useToast } from "./shared";
 import s from "./account.module.css";
@@ -30,7 +30,10 @@ function GoogleG() {
  * settings (your details, language, sharing) and the way out.
  */
 export function AccountHome({ title }: { title: string }) {
-  const iosApp = useIsIosApp();
+  // read straight through, not via useIsIosApp(): the hook reports false on
+  // the first render, which showed iPhone-hidden rows for a moment. Safe here
+  // because screens render only on the client (see app-shell Screen()).
+  const iosApp = isIosApp();
   const { back, go, haptic, profile, user, logout, uiLang, setLang } = useApp();
   const toast = useToast();
   const [langOpen, setLangOpen] = useState(false);
