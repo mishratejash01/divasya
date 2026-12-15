@@ -5,6 +5,8 @@ import { Cormorant_Garamond } from "next/font/google";
 import { ArrowLeft, ArrowRight, CaretDown, CaretLeft, CaretRight, Pause, Play } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { cx } from "../ui";
+import { ShareButton } from "../share-button";
+import { gitaVerseText } from "@/lib/share-text";
 import s from "./gita.module.css";
 
 /* ────────────────────────────────────────────────────────────────
@@ -425,10 +427,17 @@ export function GitaScreen() {
                   </Fragment>
                 ))}
               </p>
-              <button className={s.listen} onClick={listen}>
-                {playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
-                <span>{playing ? T.pause[L] : T.listen[L]}</span>
-              </button>
+              <div className={s.acts}>
+                <button className={s.listen} onClick={listen}>
+                  {playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
+                  <span>{playing ? T.pause[L] : T.listen[L]}</span>
+                </button>
+                {/* the verse as shown: the Sanskrit, then the meaning in the reader's language */}
+                <ShareButton
+                  className={s.share}
+                  text={() => gitaVerseText({ chapter: ch, verse: vn, sanskrit: deva, translation: text, lang: L })}
+                />
+              </div>
             </div>
 
             {deva.length > 0 && (

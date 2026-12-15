@@ -1,4 +1,4 @@
-/* My Mandir: the shrine is the scene; one quiet line; five rituals.
+/* My Mandir: the shrine is the scene; one quiet line; six rituals.
    Temple colours only: marble cream ground, kumkum red, brass. */
 .screen { position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; background: #F4E6CF; color: #1C1C1E; }
 
@@ -78,6 +78,13 @@
 .scene:not(.lit) .diya::after { content: ""; position: absolute; inset: 52% 2% -4%; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.85); animation: invite 1.8s ease-out infinite; }
 @keyframes invite { from { transform: scale(.85); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
 
+/* the offered prasad: a brass thali set down on the platform before the deity */
+.prasad { position: absolute; left: 50%; bottom: 12.5%; width: 21%; aspect-ratio: 5 / 3; margin-left: -10.5%; z-index: 4; pointer-events: none;
+  animation: prasadIn .9s cubic-bezier(.22,1,.36,1) both; }
+@keyframes prasadIn { from { opacity: 0; transform: translateY(-40%) scale(.7); } }
+.plate { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: auto; }
+.food { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); display: flex; justify-content: center; }
+
 /* one quiet line */
 .line { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 58px; margin: 0 24px; text-align: left; }
 .line p { margin: 0; font-size: 14px; font-weight: 600; color: #8A1C2B; text-align: center; }
@@ -85,12 +92,13 @@
 .line > span { display: flex; flex-direction: column; min-width: 0; flex: 1; max-width: 230px; }
 .line b { font-size: 15px; font-weight: 600; color: #2A1410; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .line small { font-size: 12.5px; font-weight: 500; color: #8A1C2B; }
+.lineArt { flex: none; display: grid; place-items: center; width: 42px; height: 42px; }
 .pause { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 999px; background: #8A1C2B; color: #fff; }
 
-/* five rituals */
-.acts { flex: none; display: flex; justify-content: space-between; padding: 12px 18px calc(env(safe-area-inset-bottom, 0px) + 20px); }
-.acts button { width: 60px; display: flex; flex-direction: column; align-items: center; gap: 7px; -webkit-tap-highlight-color: transparent; }
-.acts i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 999px; background: rgba(138,28,43,.08);
+/* six rituals */
+.acts { flex: none; display: flex; justify-content: space-between; gap: 4px; padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 20px); }
+.acts button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; -webkit-tap-highlight-color: transparent; }
+.acts i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 999px; background: rgba(138,28,43,.08);
   box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .25s, background .25s, transform .12s; }
 .acts img { width: 36px; height: 36px; object-fit: contain; transform-origin: 50% 0; }
 .fl { fill: #CBB89A; transition: fill .3s; }
@@ -109,3 +117,12 @@
 .gpick.on i { box-shadow: 0 0 0 2.5px #B8862F; }
 .gpick span { font-size: 13px; font-weight: 600; color: #1C1C1E; text-align: center; }
 .gpick.on span { color: #8A1C2B; }
+
+/* prasad sheet: the deity's bhog, one row each */
+.prasads { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding-bottom: 20px; }
+.ppick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 4px; text-align: left; }
+.ppick i { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: #F6EBDA; }
+.ppick > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ppick b { font-size: 16px; font-weight: 600; color: #1C1C1E; }
+.ppick small { font-size: 13px; line-height: 1.35; color: #1C1C1E; }
+.ppick em { flex: none; padding: 8px 14px; border-radius: 999px; font-style: normal; font-size: 13px; font-weight: 600; color: #fff; background: #8A1C2B; }

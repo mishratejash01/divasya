@@ -3,18 +3,24 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CaretDown, CaretLeft, Check } from "@phosphor-icons/react";
 import type { MuhurtaDay } from "@/lib/muhurta/index";
+import { authHeaders, usePremiumAccess } from "@/lib/premium-client";
+import { useUserCoords } from "@/lib/user-coords";
 import { useApp } from "../app-context";
 import { Iconify } from "../iconify";
+import { PremiumLock } from "../premium-gate";
 import "../muhurat/icons";
 import { BottomSheet } from "../muhurat/sheet";
 import s from "../muhurat/muhurat.module.css";
 
 /* ------------------------------------------------------------------ *
- * Good Day Finder (muhurat). One tappable sentence asks the question,
- * the muhurta engine (lib/muhurta, served by /api/muhurta) scores every
- * day in the range, and the page shows the best day, more good days and
- * the whole range at a glance. The best time on a day is that day's
- * Abhijit window from the panchang engine (/api/panchang).
+ * Good Day Finder (muhurat). One tappable sentence asks the question.
+ * The muhurta engine (POST /api/muhurta, premium "muhurta") scores every
+ * day in the range from its panchang where the person is, then weighs it
+ * against their own chart: the day's star counted from their birth star
+ * (Tara bala) and the day's Moon counted from their Moon sign (Chandra
+ * bala). It returns the best days; the page shows the best one, more good
+ * days and the whole range at a glance. The best time on a day is that
+ * day's Abhijit window from the panchang engine (/api/panchang).
  * ------------------------------------------------------------------ */
 
 type Rating = MuhurtaDay["rating"];
@@ -30,8 +36,8 @@ const ACTS: { id: string; en: string; enShort?: string; hi: string; hiShort?: st
 ];
 const SPANS: { days: number; en: string; hi: string }[] = [
   { days: 30, en: "1 month", hi: "1 महीने" },
+  { days: 60, en: "2 months", hi: "2 महीने" },
   { days: 90, en: "3 months", hi: "3 महीने" },
-  { days: 180, en: "6 months", hi: "6 महीने" },
 ];
 const CITIES = ["Varanasi", "Delhi", "Mumbai", "Kolkata", "Bengaluru", "Jaipur"];
 const CITY_HI: Record<string, string> = { Varanasi: "वाराणसी", Delhi: "दिल्ली", Mumbai: "मुंबई", Kolkata: "कोलकाता", Bengaluru: "बेंगलुरु", Jaipur: "जयपुर" };
@@ -52,7 +58,8 @@ const RATE: Record<Rating, { en: string; hi: string }> = {
 
 // The engine's reasons, in plain words. Good points the engine scores but does
 // not name (a fine lunar day, a kind day quality) are read from the absence of
-// the matching warning, exactly as the engine scores them.
+// the matching warning, exactly as the engine scores them. The two personal
+// checks come as their own fields.
 const BAD: Record<string, { en: string; hi: string }> = {
   "Rikta tithi (avoid)": { en: "an empty lunar day", hi: "रिक्त तिथि" },
   Amavasya: { en: "new moon", hi: "अमावस्या" },
@@ -60,14 +67,25 @@ const BAD: Record<string, { en: string; hi: string }> = {
   "Bhadra (Vishti karana)": { en: "an unsteady half-day", hi: "भद्रा" },
   "Tuesday less ideal": { en: "Tuesday is less ideal for weddings", hi: "विवाह के लिए मंगलवार कम उचित" },
 };
-function reasonsOf(d: MuhurtaDay, lang: Lang) {
+function reasonsOf(d: Day, lang: Lang) {
+  const hi = lang === "hi";
   const r = new Set(d.reasons);
+  // the two checks against the person's own chart, in one sentence
+  const mine = [
+    d.tara.good ? (hi ? "जन्म नक्षत्र" : "your birth star") : null,
+    d.chandra.good ? (hi ? "चंद्र राशि" : "your Moon sign") : null,
+  ].filter((x): x is string => !!x);
+  const personal = !mine.length ? "" : hi ? `आपके ${mine.join(" और ")} के लिए शुभ।` : `Good for ${mine.join(" and ")}.`;
   const good: string[] = [];
-  if (r.has("auspicious nakshatra")) good.push(lang === "hi" ? "शुभ नक्षत्र" : "a lucky star rules the day");
-  if (!r.has("Rikta tithi (avoid)") && !r.has("Amavasya")) good.push(lang === "hi" ? "शुभ तिथि" : "a good lunar day");
-  if (!r.has("inauspicious yoga")) good.push(lang === "hi" ? "शुभ योग" : "a kind day quality");
-  const bad = d.reasons.filter((x) => BAD[x]).map((x) => BAD[x][lang]);
-  return { good, bad };
+  if (r.has("auspicious nakshatra")) good.push(hi ? "शुभ नक्षत्र" : "a lucky star rules the day");
+  if (!r.has("Rikta tithi (avoid)") && !r.has("Amavasya")) good.push(hi ? "शुभ तिथि" : "a good lunar day");
+  if (!r.has("inauspicious yoga")) good.push(hi ? "शुभ योग" : "a kind day quality");
+  const bad: string[] = [];
+  if (!d.tara.good) bad.push(hi ? "आपके जन्म नक्षत्र के लिए कम शुभ" : "less kind to your birth star");
+  if (d.chandra.house === 8) bad.push(hi ? "चंद्रमा आपकी चंद्र राशि से आठवें घर में" : "the Moon sits in a hard place from your Moon sign");
+  else if (!d.chandra.good) bad.push(hi ? "आपकी चंद्र राशि के लिए कम शुभ" : "less kind to your Moon sign");
+  bad.push(...d.reasons.filter((x) => BAD[x]).map((x) => BAD[x][lang]));
+  return { personal, good, bad };
 }
 const joinList = (arr: string[], lang: Lang) =>
   arr.length < 2 ? arr.join("") : `${arr.slice(0, -1).join(", ")}${lang === "hi" ? " और " : " and "}${arr[arr.length - 1]}`;
@@ -76,8 +94,41 @@ const parseDay = (iso: string) => { const [y, m, d] = iso.split("-").map(Number)
 const localISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 type Place = { label: string; place?: string; lat?: number; lon?: number; tz?: string; here?: boolean };
-type Resp = { location: { lat: number; lon: number; tz: string; display: string }; days: MuhurtaDay[] };
+/** one good day, as /api/muhurta returns it (best first) */
+type Day = {
+  date: string;
+  weekday: number;
+  score: number;
+  rating: "excellent" | "good";
+  tithi: { number: number; name: string };
+  nakshatra: { index: number; name: string };
+  yoga: string;
+  reasons: string[];
+  tara: { count: number; tara: number; name: string; good: boolean };
+  chandra: { house: number; good: boolean };
+};
+type Resp = {
+  location: { lat: number; lon: number; tz: string };
+  janma: { nakshatra: string; rashi: string; approximate: boolean; birthPlaceFound: boolean };
+  results: Day[];
+  avoidCount: number;
+  daysChecked: number;
+};
 type PanchangTimes = { muhurtas?: { code: string; from: string; to: string }[]; choghadiya?: { good: boolean; night: boolean; from: string; to: string }[] };
+type Geo = { lat: number; lon: number; tz: string; display?: string };
+
+// Places typed or picked by name, turned into coordinates once per session.
+const geoCache = new Map<string, Geo | null>();
+async function geocode(place: string): Promise<Geo | null> {
+  const k = place.trim().toLowerCase();
+  if (geoCache.has(k)) return geoCache.get(k) ?? null;
+  const g = await fetch(`/api/geocode?place=${encodeURIComponent(place.trim())}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null) as Geo | null;
+  const ok = g && Number.isFinite(g.lat) && Number.isFinite(g.lon) ? { ...g, tz: g.tz || "Asia/Kolkata" } : null;
+  geoCache.set(k, ok);
+  return ok;
+}
 
 function Ring({ score, rating }: { score: number; rating: Rating }) {
   const C = 2 * Math.PI * 26;
@@ -100,54 +151,84 @@ function RateTag({ rating, label }: { rating: Rating; label: string }) {
 }
 
 export function MuhuratScreen() {
-  const { back, haptic, profile, lang: appLang } = useApp();
+  const { back, go, haptic, profile, user, lang: appLang } = useApp();
   const lang: Lang = appLang === "hi" ? "hi" : "en";
   const hi = lang === "hi";
+  const access = usePremiumAccess("muhurta");
+  const coords = useUserCoords();
 
-  const homeCity = (profile?.current_location || "").split(",")[0].trim();
+  const homeCity = coords.source === "profile" ? coords.label : "";
   const [act, setAct] = useState(0);
   const [span, setSpan] = useState(30);
-  const [loc, setLoc] = useState<Place>(() =>
-    homeCity ? { label: homeCity, place: profile?.current_location || homeCity } : { label: "Delhi", place: "Delhi" });
-  // The profile can arrive after the screen opens; follow it until a place is chosen here.
-  const [locTouched, setLocTouched] = useState(false);
-  useEffect(() => {
-    if (!locTouched && homeCity) setLoc((l) => (l.label === homeCity ? l : { label: homeCity, place: profile?.current_location || homeCity }));
-  }, [homeCity, locTouched, profile?.current_location]);
+  // Where it will happen: where the person lives (from the profile) until
+  // another place is picked here.
+  const [chosen, setChosen] = useState<Place | null>(null);
+  const loc: Place = chosen ?? { label: coords.label, lat: coords.lat, lon: coords.lon, tz: coords.tz };
   const [sheet, setSheet] = useState<null | "act" | "span" | "city">(null);
   const [query, setQuery] = useState("");
 
   const [data, setData] = useState<Resp | null>(null);
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const bestH = useRef<HTMLHeadingElement>(null);
 
-  // Ask the engine for every day in the range.
+  // The good days come from the person's own chart: no birth date, no search.
+  const dob = profile?.dob || "";
+  const tob = profile?.tob || "";
+  const birthplace = profile?.birthplace || "";
+  const { lat: locLat, lon: locLon, tz: locTz, place: locPlace } = loc;
   useEffect(() => {
+    if (!dob || access.locked) return;
     let on = true;
-    setData(null); setErr(false); setPicked(null);
-    const q = new URLSearchParams({ activity: ACTS[act].id, days: String(span), from: localISO(new Date()) });
-    if (loc.lat != null && loc.lon != null) {
-      q.set("lat", String(loc.lat)); q.set("lon", String(loc.lon));
-      if (loc.tz) q.set("tz", loc.tz);
-    } else if (loc.place) q.set("place", loc.place);
-    fetch(`/api/muhurta?${q}`)
-      .then((r) => r.json())
-      .then((d: Resp & { error?: string }) => { if (!on) return; if (d.error || !Array.isArray(d.days)) setErr(true); else setData(d); })
-      .catch(() => { if (on) setErr(true); });
+    setData(null); setErr(null); setPicked(null);
+    const failed = hi ? "अभी दिन नहीं मिल सके।" : "Could not find the days right now.";
+    (async () => {
+      let where: Geo | null = locLat != null && locLon != null ? { lat: locLat, lon: locLon, tz: locTz || "Asia/Kolkata" } : null;
+      if (!where && locPlace) where = await geocode(locPlace);
+      if (!on) return;
+      if (!where) {
+        setErr(hi ? "यह स्थान नहीं मिला। पास का शहर चुनें।" : "That place could not be found. Try the nearest city.");
+        return;
+      }
+      try {
+        const r = await fetch("/api/muhurta", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+          body: JSON.stringify({
+            activity: ACTS[act].id, days: span,
+            dob, tob: tob || null, place: birthplace,
+            lat: where.lat, lon: where.lon, tz: where.tz,
+          }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!on) return;
+        if (!r.ok || !Array.isArray(d?.results)) {
+          setErr(r.status === 401 ? (hi ? "शुभ दिन देखने के लिए साइन इन करें।" : "Please sign in to find your good days.")
+            : r.status === 402 ? (hi ? "शुभ दिन खोजना प्रीमियम सुविधा है।" : "Find a Good Day is a premium feature.")
+            : failed);
+          return;
+        }
+        setData(d as Resp);
+      } catch {
+        if (on) setErr(failed);
+      }
+    })();
     return () => { on = false; };
-  }, [act, span, loc, tries]);
+  }, [act, span, locLat, locLon, locTz, locPlace, tries, dob, tob, birthplace, access.locked, hi]);
 
-  const byDate = useMemo(() => (data ? [...data.days].sort((a, b) => a.date.localeCompare(b.date)) : []), [data]);
-  const ranked = useMemo(() => (data ? [...data.days].sort((a, b) => b.score - a.score) : []), [data]);
+  const ranked = useMemo(() => data?.results ?? [], [data]);
+  const byDate = useMemo(() => new Map(ranked.map((d) => [d.date, d])), [ranked]);
   const best = ranked[0];
-  const shown = (picked && byDate.find((d) => d.date === picked)) || best;
+  const shown = (picked && byDate.get(picked)) || best;
   const isBest = !picked || shown === best;
-  const more = useMemo(
-    () => ranked.slice(1).filter((x) => x.rating === "excellent" || x.rating === "good").slice(0, 5).sort((a, b) => a.date.localeCompare(b.date)),
-    [ranked]
-  );
+  const more = useMemo(() => ranked.slice(1).sort((a, b) => a.date.localeCompare(b.date)), [ranked]);
+  // every day the engine checked, from today
+  const allDays = useMemo(() => {
+    if (!data) return [];
+    const t = new Date();
+    return Array.from({ length: data.daysChecked }, (_, i) => localISO(new Date(t.getFullYear(), t.getMonth(), t.getDate() + i)));
+  }, [data]);
 
   // The best time on the shown day: its Abhijit window, or (on Wednesdays,
   // which have none) the first good daytime choghadiya.
@@ -183,7 +264,7 @@ export function MuhuratScreen() {
     requestAnimationFrame(() => bestH.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
-  const setPlace = (p: Place) => { setLocTouched(true); setLoc(p); };
+  const setPlace = (p: Place) => setChosen(p);
   const choose = (fn: () => void) => { haptic(12); fn(); setSheet(null); };
 
   const share = async () => {
@@ -234,25 +315,46 @@ export function MuhuratScreen() {
   );
 
   let heroBody: ReactNode;
-  if (err) {
+  if (!dob) {
     heroBody = (
       <section className={s.best}>
-        <p className={s.msg}>{hi ? "अभी दिन नहीं मिल सके।" : "Could not find the days right now."}</p>
+        <p className={s.msg}>
+          {user
+            ? (hi ? "आपके शुभ दिन आपकी अपनी कुंडली से चुने जाते हैं। प्रोफ़ाइल में अपनी जन्म तिथि, समय और स्थान जोड़ें।"
+                  : "Your good days are chosen from your own birth chart. Add your date, time and place of birth in your profile.")
+            : (hi ? "आपके शुभ दिन आपकी अपनी कुंडली से चुने जाते हैं। साइन इन करके अपना जन्म विवरण जोड़ें।"
+                  : "Your good days are chosen from your own birth chart. Sign in and add your birth details.")}
+        </p>
+        <div>
+          <button className={s.retry} onClick={() => { haptic(8); go(user ? "profile" : "signin"); }}>
+            {user ? (hi ? "प्रोफ़ाइल खोलें" : "Open profile") : (hi ? "साइन इन करें" : "Sign in")}
+          </button>
+        </div>
+      </section>
+    );
+  } else if (err) {
+    heroBody = (
+      <section className={s.best}>
+        <p className={s.msg}>{err}</p>
         <div><button className={s.retry} onClick={() => { haptic(8); setTries((n) => n + 1); }}>{hi ? "फिर से कोशिश करें" : "Try again"}</button></div>
       </section>
     );
   } else if (!data || !shown) {
     heroBody = (
       <section className={s.best}>
-        <p className={s.msg}>{data ? (hi ? "इस अवधि में कोई दिन नहीं मिला।" : "No days found in this range.") : (hi ? "शुभ दिन खोजे जा रहे हैं…" : "Finding the good days…")}</p>
+        <p className={s.msg}>
+          {data
+            ? (hi ? "इस अवधि में कोई शुभ दिन नहीं मिला। लंबी अवधि चुनकर देखें।" : "No good days in this range. Try a longer range.")
+            : (hi ? "आपकी कुंडली से शुभ दिन खोजे जा रहे हैं…" : "Finding the good days from your chart…")}
+        </p>
       </section>
     );
   } else {
     const d = parseDay(shown.date);
-    const { good, bad } = reasonsOf(shown, lang);
+    const { personal, good, bad } = reasonsOf(shown, lang);
     const why = hi
-      ? `${good.length ? `अच्छी बातें: ${joinList(good, lang)}।` : ""}${bad.length ? ` ध्यान दें: ${joinList(bad, lang)}।` : ""}`
-      : `${good.length ? `Chosen because ${joinList(good, lang)}.` : ""}${bad.length ? ` Watch out: ${joinList(bad, lang)}.` : ""}`;
+      ? `${personal}${good.length ? ` अच्छी बातें: ${joinList(good, lang)}।` : ""}${bad.length ? ` ध्यान दें: ${joinList(bad, lang)}।` : ""}`
+      : `${personal}${good.length ? ` Chosen because ${joinList(good, lang)}.` : ""}${bad.length ? ` Watch out: ${joinList(bad, lang)}.` : ""}`;
     const rateLabel = hi ? `${actName(act)} के लिए ${RATE[shown.rating].hi}` : `${RATE[shown.rating].en} for ${actName(act).toLowerCase()}`;
     heroBody = (
       <section className={s.best} key={`${shown.date}-${act}`}>
@@ -264,15 +366,21 @@ export function MuhuratScreen() {
           </div>
           <Ring score={shown.score} rating={shown.rating} />
         </div>
-        {shown.rating === "avoid" ? (
-          <div className={s.btime}><span>{hi ? "बेहतर है कोई और दिन चुनें" : "Better to choose another day"}</span></div>
-        ) : bestTime ? (
+        {bestTime ? (
           <div className={s.btime}><span>{hi ? "सबसे अच्छा समय" : "Best time"}</span><b>{bestTime}</b></div>
         ) : null}
         {why.trim() && <p className={s.bwhy}>{why.trim()}</p>}
+        {data.janma.approximate && (
+          <p className={s.bwhy}>
+            {hi ? "आपकी प्रोफ़ाइल में जन्म समय नहीं है, इसलिए आपका जन्म नक्षत्र दोपहर के समय से पढ़ा गया है।"
+                : "Your birth time is not in your profile, so your birth star is read for noon."}
+          </p>
+        )}
       </section>
     );
   }
+
+  const placeName = loc.here ? (hi ? "आपका स्थान" : "Your location") : hi ? CITY_HI[loc.label] ?? loc.label : loc.label;
 
   return (
     <div className={s.root}>
@@ -287,63 +395,85 @@ export function MuhuratScreen() {
       </div>
 
       <div className={`${s.scroll} no-scrollbar screen-bottom`}>
-        {/* the question, as one sentence you can tap */}
-        <section className={s.ask}>
-          {hi ? (
-            <p>अगले {spanTok} में {actTok} के लिए सबसे अच्छा दिन खोजें</p>
-          ) : (
-            <p>Find the best day for {actTok} in the next {spanTok}</p>
-          )}
-          <button className={s.loc} onClick={() => { haptic(8); setQuery(""); setSheet("city"); }}>
-            <Iconify icon="logos:google-maps" width={20} height={20} className={s.gmap} />
-            <b>{loc.here ? (hi ? "आपका स्थान" : "Your location") : hi ? CITY_HI[loc.label] ?? loc.label : loc.label}</b>
-            <span className={s.locch}>{hi ? "बदलें" : "Change"}</span>
-          </button>
-        </section>
-
-        {/* the best day */}
-        <h3 ref={bestH} className={`${s.h} ${s.hBest}`}>
-          {isBest ? (hi ? "आपके लिए सबसे अच्छा दिन" : "Best day for you") : (hi ? "आपका चुना हुआ दिन" : "The day you picked")}
-        </h3>
-        {heroBody}
-
-        {data && byDate.length > 0 && (
+        {access.locked ? (
+          <div className={s.lock}><PremiumLock product="muhurta" /></div>
+        ) : (
           <>
-            {/* more good days */}
-            <h3 className={s.h}>{hi ? "और शुभ दिन" : "More good days"}</h3>
-            {more.length ? (
-              <div className={`${s.list} no-scrollbar`}>
-                {more.map((x) => {
-                  const d = parseDay(x.date);
-                  return (
-                    <button key={x.date} className={s.day} onClick={() => pickDay(x.date)}>
-                      <span className={s.dayWk}>{WEEK[lang][d.getDay()]}</span>
-                      <b>{d.getDate()}</b>
-                      <em>{MON[lang][d.getMonth()]}</em>
-                      <RateTag rating={x.rating} label={RATE[x.rating][lang]} />
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className={s.none}>{hi ? "इस अवधि में और शुभ दिन नहीं हैं। लंबी अवधि चुनकर देखें।" : "No other good days in this range. Try a longer range."}</p>
-            )}
+            {/* the question, as one sentence you can tap */}
+            <section className={s.ask}>
+              {hi ? (
+                <p>अगले {spanTok} में {actTok} के लिए सबसे अच्छा दिन खोजें</p>
+              ) : (
+                <p>Find the best day for {actTok} in the next {spanTok}</p>
+              )}
+              <button className={s.loc} onClick={() => { haptic(8); setQuery(""); setSheet("city"); }}>
+                <Iconify icon="logos:google-maps" width={20} height={20} className={s.gmap} />
+                <b>{placeName}</b>
+                <span className={s.locch}>{hi ? "बदलें" : "Change"}</span>
+              </button>
+            </section>
 
-            {/* at a glance */}
-            <h3 className={s.h}>{hi ? "एक नज़र में" : "At a glance"}</h3>
-            <div className={s.glance}>
-              {byDate.map((x) => (
-                <button key={x.date} className={s[x.rating] ?? ""} onClick={() => pickDay(x.date)} aria-label={`${parseDay(x.date).getDate()} ${MON[lang][parseDay(x.date).getMonth()]}, ${RATE[x.rating][lang]}`}>
-                  <span>{parseDay(x.date).getDate()}</span>
-                </button>
-              ))}
-            </div>
-            <div className={s.legend}>
-              <span><i className={s.lgEx} />{RATE.excellent[lang]}</span>
-              <span><i className={s.lgGd} />{RATE.good[lang]}</span>
-              <span><i className={s.lgNt} />{RATE.neutral[lang]}</span>
-              <span><i className={s.lgAv} />{RATE.avoid[lang]}</span>
-            </div>
+            {/* the best day */}
+            <h3 ref={bestH} className={`${s.h} ${s.hBest}`}>
+              {isBest ? (hi ? "आपके लिए सबसे अच्छा दिन" : "Best day for you") : (hi ? "आपका चुना हुआ दिन" : "The day you picked")}
+            </h3>
+            {heroBody}
+
+            {data && ranked.length > 0 && (
+              <>
+                {/* more good days */}
+                <h3 className={s.h}>{hi ? "और शुभ दिन" : "More good days"}</h3>
+                {more.length ? (
+                  <div className={`${s.list} no-scrollbar`}>
+                    {more.map((x) => {
+                      const d = parseDay(x.date);
+                      return (
+                        <button key={x.date} className={s.day} onClick={() => pickDay(x.date)}>
+                          <span className={s.dayWk}>{WEEK[lang][d.getDay()]}</span>
+                          <b>{d.getDate()}</b>
+                          <em>{MON[lang][d.getMonth()]}</em>
+                          <RateTag rating={x.rating} label={RATE[x.rating][lang]} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className={s.none}>{hi ? "इस अवधि में और शुभ दिन नहीं हैं। लंबी अवधि चुनकर देखें।" : "No other good days in this range. Try a longer range."}</p>
+                )}
+
+                {/* at a glance: the good days among every day checked */}
+                <h3 className={s.h}>{hi ? "एक नज़र में" : "At a glance"}</h3>
+                <div className={s.glance}>
+                  {allDays.map((iso) => {
+                    const x = byDate.get(iso);
+                    const d = parseDay(iso);
+                    return (
+                      <button
+                        key={iso}
+                        className={x ? s[x.rating] ?? "" : ""}
+                        disabled={!x}
+                        onClick={() => x && pickDay(iso)}
+                        aria-label={`${d.getDate()} ${MON[lang][d.getMonth()]}${x ? `, ${RATE[x.rating][lang]}` : ""}`}
+                      >
+                        <span>{d.getDate()}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className={s.legend}>
+                  <span><i className={s.lgEx} />{RATE.excellent[lang]}</span>
+                  <span><i className={s.lgGd} />{RATE.good[lang]}</span>
+                  <span><i className={s.lgNt} />{hi ? "बाकी दिन" : "Other days"}</span>
+                </div>
+                {data.avoidCount > 0 && (
+                  <p className={s.avoidNote}>
+                    {hi
+                      ? `इस अवधि के ${data.daysChecked} में से ${data.avoidCount} दिन ${actName(act)} के लिए टालने योग्य हैं।`
+                      : `${data.avoidCount} of the ${data.daysChecked} days in this range are best avoided for ${actName(act).toLowerCase()}.`}
+                  </p>
+                )}
+              </>
+            )}
           </>
         )}
       </div>
@@ -410,8 +540,8 @@ export function MuhuratScreen() {
           {cities.map((c) => (
             <button
               key={c}
-              className={`${s.opt} ${loc.lat == null && c === loc.label ? s.on : ""}`}
-              onClick={() => choose(() => setPlace({ label: c, place: c === homeCity && profile?.current_location ? profile.current_location : c }))}
+              className={`${s.opt} ${!loc.here && c === loc.label ? s.on : ""}`}
+              onClick={() => choose(() => setPlace(c === homeCity ? { label: c, lat: coords.lat, lon: coords.lon, tz: coords.tz } : { label: c, place: c }))}
             >
               <span className={s.opti}><Iconify icon="logos:google-maps" width={18} height={18} /></span>
               <b>{hi ? CITY_HI[c] ?? c : c}</b>

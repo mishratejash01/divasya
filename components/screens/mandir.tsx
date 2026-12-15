@@ -8,6 +8,8 @@ import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { DEITIES } from "@/lib/demo";
 import { useCatalog, getDeities } from "@/lib/catalog";
 import { bell, conch, ting, preloadTempleSounds } from "@/lib/sound";
+import { Iconify } from "../iconify";
+import { prasadFor, type PrasadItem } from "@/lib/prasad";
 import s from "./mandir.module.css";
 
 type God = { id: string; name: string; deva: string; color: string; tagline: string; aarti: string };
@@ -75,6 +77,13 @@ export function MandirScreen() {
   const [falling, setFalling] = useState<Falling[]>([]);
   const [floor, setFloor] = useState<Landed[]>([]);
   const [audioMsg, setAudioMsg] = useState<"" | "missing" | "blocked">("");
+  // Prasad: one of the deity's bhog items, chosen from a sheet and set down on
+  // the platform before the deity on a brass thali.
+  const [prasadOpen, setPrasadOpen] = useState(false);
+  const [offered, setOffered] = useState<{ item: PrasadItem; key: number } | null>(null);
+  const [prasadNote, setPrasadNote] = useState<{ item: PrasadItem; punya: boolean; key: number } | null>(null);
+  // punya once per deity per visit: offering again is devotion, not a points farm
+  const prasadPunya = useRef<Set<string>>(new Set());
 
   const soundRef = useRef(true);
   const songRef = useRef<HTMLAudioElement | null>(null);
@@ -135,6 +144,22 @@ export function MandirScreen() {
   }
   function offerFlowers() { swing(flowerIc.current); shower(); haptic(10); }
   function blowConch() { swing(conchIc.current); if (soundRef.current) conch(); haptic([14, 40, 14]); }
+
+  function offerPrasad(item: PrasadItem) {
+    setPrasadOpen(false);
+    setOffered({ item, key: Date.now() });
+    if (soundRef.current) ting();
+    haptic([10, 30, 10]);
+    const first = !prasadPunya.current.has(deity.id);
+    if (first) { prasadPunya.current.add(deity.id); addPunya(11, "prasad"); }
+    setPrasadNote({ item, punya: first, key: Date.now() });
+  }
+  // the note in the line gives way again on its own
+  useEffect(() => {
+    if (!prasadNote) return;
+    const id = window.setTimeout(() => setPrasadNote(null), 3600);
+    return () => window.clearTimeout(id);
+  }, [prasadNote]);
 
   // ── the aarti song is started inside the tap handler: browsers only allow
   // audio that begins from a user gesture ──
@@ -205,6 +230,9 @@ export function MandirScreen() {
     setFalling([]);
     setFloor([]);
     setAudioMsg("");
+    // another deity's shrine starts with an empty plate
+    setOffered(null);
+    setPrasadNote(null);
     setPickedId(id);
     setDeity(id);
     haptic(10);
@@ -215,7 +243,20 @@ export function MandirScreen() {
   const aartiTitle = hi ? `${deity.deva} की आरती` : deity.aarti;
 
   let line: ReactNode;
-  if (aarti) {
+  if (prasadNote) {
+    const n = prasadNote;
+    line = (
+      <>
+        <i className={s.lineArt}><PrasadVisual item={n.item} size={36} /></i>
+        <span data-i18n-new>
+          <b>{t(`${n.item.name} offered`, `${n.item.name} अर्पित`)}</b>
+          <small className={hi ? "font-deva" : undefined}>
+            {n.punya ? t(`To ${deity.name}, +11 punya`, `${deity.deva} को, +11 पुण्य`) : t(`To ${deity.name}`, `${deity.deva} को`)}
+          </small>
+        </span>
+      </>
+    );
+  } else if (aarti) {
     const sub = blessed
       ? t("Darshan complete, +21 punya", "दर्शन सम्पूर्ण, +21 पुण्य")
       : audioMsg === "missing" ? t(`Aarti audio for ${deity.name} is coming soon`, `${deity.deva} की आरती का स्वर जल्द आएगा`)
@@ -326,6 +367,13 @@ export function MandirScreen() {
               </radialGradient>
             </defs>
           </svg>
+          {/* the offered prasad, set down on the platform before the deity */}
+          {offered && (
+            <span key={offered.key} className={s.prasad} aria-hidden>
+              <PrasadThali item={offered.item} />
+            </span>
+          )}
+
           <ShrineDiya side="l" onTap={() => light(true)} label={t("Light the diya", "दीया जलाइए")} />
           <ShrineDiya side="r" onTap={() => light(true)} label={t("Light the diya", "दीया जलाइए")} />
         </div>
@@ -355,6 +403,10 @@ export function MandirScreen() {
           <i><img ref={flowerIc} src={`/mandir/flowers/${flowerSet[0]}.webp`} alt="" /></i>
           <span>{t("Flowers", "फूल")}</span>
         </button>
+        <button onClick={() => { haptic(8); setPrasadOpen(true); }}>
+          <i><ThaliIcon /></i>
+          <span>{t("Prasad", "प्रसाद")}</span>
+        </button>
         <button onClick={blowConch}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <i><img ref={conchIc} src="/mandir/inst/shankh.webp" alt="" /></i>
@@ -366,6 +418,23 @@ export function MandirScreen() {
           <span>{t("Aarti", "आरती")}</span>
         </button>
       </div>
+
+      {/* Prasad: the deity's traditional bhog, one tap to offer */}
+      <BottomSheet open={prasadOpen} onClose={() => setPrasadOpen(false)} style={sheetStyle}
+        title={<span className={hi ? "font-deva" : undefined}>{t("Offer prasad", "प्रसाद अर्पित करें")}</span>}>
+        <div className={`${s.prasads} no-scrollbar`} data-i18n-new>
+          {prasadFor(deity.id).map((it) => (
+            <button key={it.id} className={s.ppick} onClick={() => offerPrasad(it)}>
+              <i><PrasadVisual item={it} size={34} /></i>
+              <span>
+                <b>{it.name}</b>
+                <small>{it.note}</small>
+              </span>
+              <em className={hi ? "font-deva" : undefined}>{t("Offer", "अर्पित करें")}</em>
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
 
       <BottomSheet open={sheet} onClose={() => setSheet(false)} style={sheetStyle}
         title={<span className={hi ? "font-deva" : undefined}>{t("Choose your deity", "अपने देवता चुनें")}</span>}>
@@ -380,6 +449,89 @@ export function MandirScreen() {
         </div>
       </BottomSheet>
     </div>
+  );
+}
+
+/** One prasad item's picture: its illustration, its icon, or drawn laddoos. */
+function PrasadVisual({ item, size }: { item: PrasadItem; size: number }) {
+  if (item.img) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={item.img} alt="" width={size} height={size} style={{ width: size, height: size, objectFit: "contain" }} />;
+  }
+  if (item.icon) return <Iconify icon={item.icon} width={size} height={size} />;
+  if (item.drawn) return <Laddoos tint={item.drawn.tint} size={size} />;
+  return null;
+}
+
+/** Three laddoos stacked as on a thali: no emoji or illustration of one exists. */
+function Laddoos({ tint, size }: { tint: string; size: number }) {
+  const id = `md-laddoo-${tint.slice(1)}`;
+  const ball = (cx: number, cy: number) => (
+    <g key={`${cx}-${cy}`}>
+      <circle cx={cx} cy={cy} r="9" fill={`url(#${id})`} />
+      {[[-3, -3], [2, -4], [4, 1], [-1, 2], [-4, 3], [1, 5]].map(([dx, dy], k) => (
+        <circle key={k} cx={cx + dx} cy={cy + dy} r="0.9" fill="rgba(255,255,255,0.35)" />
+      ))}
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 40 34" width={size} height={size * 0.85} aria-hidden>
+      <defs>
+        <radialGradient id={id} cx="38%" cy="32%" r="70%">
+          <stop offset="0" stopColor="#FFE3A8" />
+          <stop offset="0.45" stopColor={tint} />
+          <stop offset="1" stopColor="#7A3E10" />
+        </radialGradient>
+      </defs>
+      {ball(11, 24)}
+      {ball(29, 24)}
+      {ball(20, 11)}
+    </svg>
+  );
+}
+
+/** The brass thali set before the deity, on a banana leaf, carrying the prasad. */
+function PrasadThali({ item }: { item: PrasadItem }) {
+  return (
+    <>
+      <svg viewBox="0 0 100 60" className={s.plate} aria-hidden>
+        <defs>
+          <linearGradient id="md-prasad-rim" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#F3CF7A" />
+            <stop offset="1" stopColor="#9A6420" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="50" cy="44" rx="48" ry="13" fill="url(#md-prasad-rim)" />
+        <ellipse cx="50" cy="42" rx="41" ry="9.5" fill="#E3B866" />
+        <path d="M18 42 Q50 26 84 40 Q50 52 18 42 Z" fill="#4F8A3A" />
+        <path d="M20 42 Q50 38 82 40" stroke="#88B866" strokeWidth="0.8" fill="none" />
+      </svg>
+      <span className={s.food}><PrasadVisual item={item} size={44} /></span>
+    </>
+  );
+}
+
+/** A small brass thali with laddoos, for the Prasad ritual button. */
+function ThaliIcon() {
+  return (
+    <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden>
+      <defs>
+        <linearGradient id="md-thali-rim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#E9BD5E" />
+          <stop offset="1" stopColor="#8E5A1C" />
+        </linearGradient>
+        <radialGradient id="md-thali-laddoo" cx="38%" cy="32%" r="70%">
+          <stop offset="0" stopColor="#FFE3A8" />
+          <stop offset="0.45" stopColor="#F2A33A" />
+          <stop offset="1" stopColor="#7A3E10" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="24" cy="34" rx="20" ry="6.5" fill="url(#md-thali-rim)" />
+      <ellipse cx="24" cy="33" rx="16.5" ry="4.6" fill="#F2D08A" />
+      <circle cx="17.5" cy="28.5" r="5.2" fill="url(#md-thali-laddoo)" />
+      <circle cx="30.5" cy="28.5" r="5.2" fill="url(#md-thali-laddoo)" />
+      <circle cx="24" cy="21.5" r="5.2" fill="url(#md-thali-laddoo)" />
+    </svg>
   );
 }
 

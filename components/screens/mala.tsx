@@ -9,6 +9,8 @@ import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { MANTRAS } from "@/lib/demo";
 import { useCatalog, getMantras } from "@/lib/catalog";
 import { bell, startAmbient, stopAmbient, setAmbientMuted, ting } from "@/lib/sound";
+import { ShareButton } from "../share-button";
+import { japaText } from "@/lib/share-text";
 import s from "./mala.module.css";
 
 const TARGET = 108;
@@ -69,7 +71,7 @@ function tok() {
 const shortMantra = (name: string) => name.replace(/ ?(Maha Mantra|Mantra)$/i, "");
 
 export function MalaScreen() {
-  const { back, addJapa, addPunya, haptic, lang, screen } = useApp();
+  const { back, addJapa, addPunya, haptic, lang, screen, japaToday, japaLifetime, streak } = useApp();
   const hi = lang === "hi";
   const t = (en: string, h: string) => (hi ? h : en);
   const params = screen.params as { mantraId?: string } | undefined;
@@ -210,7 +212,7 @@ export function MalaScreen() {
       </button>
 
       <div
-        className={s.mala}
+        className={`${s.mala} ${japaToday > 0 ? s.roomy : ""}`}
         role="button"
         tabIndex={0}
         aria-label={t("Tap to count", "गिनने के लिए दबाएँ")}
@@ -261,6 +263,14 @@ export function MalaScreen() {
           <span>{t("Start again", "फिर से शुरू")}</span>
         </button>
       </div>
+
+      {/* once there is japa today, it can be shared; the mala gives up the room */}
+      {japaToday > 0 && (
+        <ShareButton
+          className={s.share}
+          text={() => japaText({ today: japaToday, streak, lifetime: japaLifetime, mantra: mantraText(mantra), lang: hi ? "hi" : "en" })}
+        />
+      )}
 
       <BottomSheet open={sheet} onClose={() => setSheet(false)} style={sheetStyle} className={s.sheetbox}
         title={<span className={hi ? "font-deva" : undefined}>{t("Your jaap", "आपका जाप")}</span>}>

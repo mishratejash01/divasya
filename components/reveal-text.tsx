@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useRef } from "react";
+import { useTranslated } from "@/lib/i18n/use-translated";
 import { motion } from "framer-motion";
 
 /** True while a screen is shown by going back: entrances render settled. */
@@ -29,10 +30,13 @@ export function RevealText({
   as?: "span" | "div" | "h1" | "h2" | "h3";
 }) {
   const instant = useContext(InstantEntry);
-  const words = text.split(" ");
+  // translated as a whole before it is split into words (see use-translated)
+  const ref = useRef<Element | null>(null);
+  const shown = useTranslated(text, ref);
+  const words = shown.split(" ");
   const M = motion[Tag];
   return (
-    <M className={className} aria-label={text} key={text} style={{ display: "block" }}>
+    <M ref={(el: Element | null) => { ref.current = el; }} className={className} aria-label={shown} key={shown} translate="no" style={{ display: "block" }}>
       {words.map((w, i) => (
         <span key={i} aria-hidden className="inline-block overflow-hidden align-bottom" style={{ paddingBottom: "0.12em", marginBottom: "-0.12em" }}>
           <motion.span

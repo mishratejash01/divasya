@@ -5,6 +5,8 @@ import { Bell, CaretLeft, CaretRight, CaretUp } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { cx } from "../ui";
 import { useCatalog, getFestivals, tr, type Festival } from "@/lib/catalog";
+import { ShareButton } from "../share-button";
+import { festivalText } from "@/lib/share-text";
 import s from "./festivals.module.css";
 
 /* ---------------- Festivals ----------------
@@ -223,6 +225,18 @@ export function FestivalsScreen() {
             </div>
 
             {about && <p className={cx(s.about, hc)}>{about}</p>}
+            <div className={s.share}>
+              <ShareButton
+                text={() => festivalText({
+                  name: tr(lang, hero.name, hero.name_hi),
+                  deva: hi ? hero.deva : null,
+                  date: hero.date,
+                  about,
+                  muhurat,
+                  lang: hi ? "hi" : "en",
+                })}
+              />
+            </div>
 
             <div className={s.seg}>
               <button className={cx(seg === "sam" && s.on, hc)} onClick={() => { haptic(5); setSeg("sam"); }}>

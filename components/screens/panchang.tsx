@@ -9,6 +9,8 @@ import {
   tithiShort, toMin, useDayPanchang, useNowMinutes, vratWord, type Lang,
 } from "../panchang/core";
 import { MoonPhase, ageFromTithi } from "../panchang/moon";
+import { canonicalJson, richParagraphs } from "@/lib/explain";
+import { langInfo } from "@/lib/i18n/langs";
 import s from "./panchang.module.css";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -33,6 +35,8 @@ const T = {
     lunar: "Lunar day", star: "Star", quality: "Day's quality", weekday: "Weekday", half: "Half-day", fast: "Fast today",
     sun: "Sun", moon: "Moon", month: "Hindu month", season: "Season", year: "Hindu year", shaka: "National calendar year", path: "Sun's path",
     waiting: "Working out today's panchang",
+    plainH: "In plain words", explain: "Explain today's panchang", writing: "Writing a simple explanation",
+    failed: "The explanation could not be prepared just now.", retry: "Try again", less: "Show less", more: "Show the explanation",
   },
   hi: {
     title: "आज का पंचांग", head: "आज का पंचांग", day: "दिन", night: "रात",
@@ -43,8 +47,78 @@ const T = {
     lunar: "तिथि", star: "नक्षत्र", quality: "योग", weekday: "वार", half: "करण", fast: "आज का व्रत",
     sun: "सूर्य", moon: "चंद्र", month: "हिन्दू मास", season: "ऋतु", year: "विक्रम संवत", shaka: "शक संवत", path: "अयन",
     waiting: "आज का पंचांग तैयार हो रहा है",
+    plainH: "सरल शब्दों में", explain: "आज का पंचांग समझाइए", writing: "सरल व्याख्या लिखी जा रही है",
+    failed: "व्याख्या अभी तैयार नहीं हो सकी।", retry: "फिर से कोशिश करें", less: "कम दिखाएँ", more: "व्याख्या दिखाएँ",
   },
 } as const;
+
+// Explanations already fetched this session, by day, place and language.
+const explained = new Map<string, string>();
+
+/**
+ * "In plain words": on a tap, /api/explain writes a short, simple reading of
+ * today's panchang in the person's own language, every term explained.
+ */
+function PlainWords({ payload, t }: { payload: Record<string, unknown>; t: (typeof T)["en" | "hi"] }) {
+  const { uiLang, haptic } = useApp();
+  // a new day, place or language is a new question
+  const sig = `panchang\n${uiLang}\n${canonicalJson(payload)}`;
+  const [st, setSt] = useState<{ sig: string; status: "loading" | "done" | "error"; text?: string } | null>(null);
+  const [open, setOpen] = useState(true);
+  const cached = explained.get(sig);
+  const cur = st?.sig === sig ? st : cached ? { sig, status: "done" as const, text: cached } : null;
+
+  async function ask() {
+    haptic(6);
+    setOpen(true);
+    setSt({ sig, status: "loading" });
+    try {
+      const r = await fetch("/api/explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "panchang", payload, lang: uiLang }),
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok || typeof d?.text !== "string") throw new Error("unavailable");
+      explained.set(sig, d.text);
+      setSt({ sig, status: "done", text: d.text });
+    } catch {
+      setSt({ sig, status: "error" });
+    }
+  }
+
+  return (
+    <section className={s.plain} aria-live="polite">
+      <h3 className={s.h}>{t.plainH}</h3>
+      {!cur && <button className={s.ask} onClick={ask}>{t.explain}</button>}
+      {cur?.status === "loading" && (
+        <div className={s.plainSkel} aria-label={t.writing}>
+          {[100, 92, 96, 64].map((w, i) => <i key={i} className="shimmer" style={{ width: `${w}%` }} />)}
+        </div>
+      )}
+      {cur?.status === "error" && (
+        <>
+          <p className={s.plainText}>{t.failed}</p>
+          <button className={s.ask} onClick={ask}>{t.retry}</button>
+        </>
+      )}
+      {cur?.status === "done" && cur.text && (
+        <>
+          {open && (
+            <div className={s.plainText} translate="no" lang={langInfo(uiLang).bcp47}>
+              {richParagraphs(cur.text).map((para, i) => (
+                <p key={i}>{para.map((part, j) => (part.bold ? <b key={j}>{part.text}</b> : <span key={j}>{part.text}</span>))}</p>
+              ))}
+            </div>
+          )}
+          <button className={s.toggle} onClick={() => { haptic(4); setOpen((o) => !o); }} aria-expanded={open}>
+            {open ? t.less : t.more}
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
 
 function todayKey() {
   const d = new Date();
@@ -104,10 +178,12 @@ export function PanchangScreen() {
     haptic(8);
     const shadow = p.kaals.find((k) => k.code === "rahu_kaal");
     const lines = L === "hi"
-      ? [`${t.title}, ${dayLabel(new Date(), "hi")}`, `${t.lunar}: ${tithiShort(p.tithi.num, "hi")}`, `${t.star}: ${STAR.hi[p.nakshatra.index] ?? ""}`,
+      ? [`${t.title}, ${dayLabel(new Date(), "hi")}`, place.nameHi, `${t.lunar}: ${tithiShort(p.tithi.num, "hi")}`, `${t.star}: ${STAR.hi[p.nakshatra.index] ?? ""}`,
+        `${t.quality}: ${YOGA.hi[p.yoga.index] ?? ""}`,
         `${t.sunrise}: ${fmtT(p.sun.rise, "hi")}, ${t.sunset}: ${fmtT(p.sun.set, "hi")}`,
         shadow ? `${AVOID[0].hi}: ${fmtT(shadow.from, "hi")} से ${fmtT(shadow.to, "hi")} तक` : ""]
-      : [`${t.title}, ${dayLabel(new Date(), "en")}`, `${t.lunar}: ${tithiShort(p.tithi.num, "en")}`, `${t.star}: ${STAR.en[p.nakshatra.index] ?? ""}`,
+      : [`${t.title}, ${dayLabel(new Date(), "en")}`, place.name, `${t.lunar}: ${tithiShort(p.tithi.num, "en")}`, `${t.star}: ${STAR.en[p.nakshatra.index] ?? ""}`,
+        `${t.quality}: ${YOGA.en[p.yoga.index] ?? ""}`,
         `${t.sunrise}: ${fmtT(p.sun.rise, "en")}, ${t.sunset}: ${fmtT(p.sun.set, "en")}`,
         shadow ? `${AVOID[0].en}: ${fmtT(shadow.from, "en")} to ${fmtT(shadow.to, "en")}` : ""];
     const text = lines.filter(Boolean).join("\n");
@@ -155,6 +231,22 @@ export function PanchangScreen() {
     [t.half, karanaWord(p.karana.name, !!p.karana.isVishti, L), fmtT(p.karana.endsAt, L), !!p.karana.isVishti],
   ] : [];
   if (vrat) five.push([t.fast, vrat, ""]);
+
+  // Only the day's fixed values, so the live refresh keeps the same explanation.
+  const rahu = p?.kaals.find((k) => k.code === "rahu_kaal");
+  const explainPayload: Record<string, unknown> | null = p ? {
+    date: p.home.dateLabel,
+    place: place.name,
+    vaara: p.vaara.name_en,
+    tithi: { name: p.tithi.name, paksha: p.tithi.paksha, endsAt: p.tithi.endsAt },
+    nakshatra: { name: p.nakshatra.name, endsAt: p.nakshatra.endsAt },
+    yoga: { name: p.yoga.name },
+    karana: { name: p.karana.name },
+    sunrise: p.sun.rise,
+    sunset: p.sun.set,
+    rahuKaal: rahu ? `${rahu.from} to ${rahu.to}` : null,
+    masa: `${p.masa.amanta}${p.masa.isAdhika ? " (Adhika)" : ""}`,
+  } : null;
 
   const blessed = p
     ? p.muhurtas.filter((m) => BLESSED[m.code])
@@ -240,6 +332,8 @@ export function PanchangScreen() {
                   ))}
                 </tbody>
               </table>
+
+              {explainPayload && <PlainWords payload={explainPayload} t={t} />}
 
               {blessed.length > 0 && (<><h3 className={s.h}>{t.blessH}</h3>{timeTable(blessed, s.dotBless)}</>)}
               {avoid.length > 0 && (<><h3 className={s.h}>{t.avoidH}</h3>{timeTable(avoid, s.dotAvoid)}</>)}

@@ -12,6 +12,7 @@ import { logEvent } from "@/lib/chat";
 import { supabaseBrowser } from "@/lib/supabase";
 import { money } from "@/lib/shop";
 import { bell, conch } from "@/lib/sound";
+import { ImageLightbox } from "../image-lightbox";
 import s from "./devotion.module.css";
 
 // ---------------------------------------------------------------- types
@@ -99,6 +100,13 @@ function loadRazorpay(): Promise<boolean> {
   });
 }
 
+/** Every picture of an event, the cover first, each once. */
+const eventImages = (p: Product): string[] =>
+  [...new Set([p.image, ...(p.images ?? [])].filter((x): x is string => !!x))];
+
+/** What a tap on a picture opens: the pictures, which one first, and their name. */
+type Zoom = { images: string[]; index: number; alt: string };
+
 async function authToken(): Promise<string | null> {
   const { data } = await supabaseBrowser().auth.getSession();
   return data.session?.access_token ?? null;
@@ -113,6 +121,15 @@ export function PujaScreen() {
   const [cat, setCat] = useState<Catalog | null>(null);
   const [loadErr, setLoadErr] = useState(false);
   const [sel, setSel] = useState<{ kind: "puja" | "chadhava"; product: Product } | null>(null);
+  // the enlarged pictures; owned here, above the cards and the booking page,
+  // so its taps can never reach either of them
+  const [zoom, setZoom] = useState<Zoom | null>(null);
+  const openZoom = (p: Product, index = 0) => {
+    const images = eventImages(p);
+    if (!images.length) return;
+    haptic(6);
+    setZoom({ images, index: Math.min(index, images.length - 1), alt: p.name });
+  };
 
   const loadCatalog = useCallback(async () => {
     setLoadErr(false);
@@ -264,21 +281,28 @@ export function PujaScreen() {
             defaultName={profile?.name || ""}
             onClose={() => setSel(null)}
             onDone={() => { setSel(null); go("orders"); }}
+            onZoom={openZoom}
           />
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {zoom && <ImageLightbox images={zoom.images} index={zoom.index} alt={zoom.alt} onClose={() => setZoom(null)} />}
       </AnimatePresence>
     </div>
   );
 }
 
 /* ---------------- booking page ---------------- */
-function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone }: {
+function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, onZoom }: {
   kind: "puja" | "chadhava";
   product: Product;
   savedPhone: string | null;
   defaultName: string;
   onClose: () => void;
   onDone: () => void;
+  /** enlarge the event's pictures, starting at one of them */
+  onZoom?: (p: Product, index: number) => void;
 }) {
   const { haptic } = useApp();
   // the API's kind spelling for the server routes
@@ -464,8 +488,10 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone }
           <div className={cx(s.bkScroll, "no-scrollbar")}>
             <div className={s.hero}>
               {img ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={img} alt="" />
+                <button type="button" className={s.heroZoom} onClick={() => onZoom?.(p, 0)} aria-label="Enlarge image">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={img} alt="" />
+                </button>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <span className={s.imgArt}><img src={kind === "puja" ? THALI : MARIGOLD} alt="" /></span>
@@ -482,6 +508,18 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone }
               )}
               <h1 className={s.bkTitle}>{p.name}</h1>
               {place && <div className={s.place}><MapPin size={14} />{place}</div>}
+
+              {/* the event's pictures in a row; each tap opens it full screen */}
+              {eventImages(p).length > 1 && (
+                <div className={cx(s.evPics, "no-scrollbar")}>
+                  {eventImages(p).map((src, k) => (
+                    <button key={src} type="button" onClick={() => onZoom?.(p, k)} aria-label="Enlarge image">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt="" loading="lazy" />
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {!detail && <div className={cx(s.skel, "shimmer")} style={{ height: 120 }} />}
 
@@ -765,6 +803,8 @@ export function TempleScreen() {
   const [tab, setTab] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [storyOpen, setStoryOpen] = useState(false);
+  // a temple photo, enlarged
+  const [zoom, setZoom] = useState<Zoom | null>(null);
 
   const load = useCallback(async (fresh = false) => {
     try {
@@ -906,7 +946,17 @@ export function TempleScreen() {
           <div className={cx(s.photos, "no-scrollbar")}>
             {images.length > 0
               ? images.map((im, i) => (
-                  <figure key={i}>
+                  <figure
+                    key={i}
+                    className={s.zoomable}
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Enlarge image"
+                    onClick={() => { haptic(6); setZoom({ images: images.map((x) => x.url), index: i, alt: open.name }); }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setZoom({ images: images.map((x) => x.url), index: i, alt: open.name }); }
+                    }}
+                  >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={im.url} alt="" loading="lazy" />
                     {im.credit && <figcaption>{im.credit}</figcaption>}
@@ -941,6 +991,10 @@ export function TempleScreen() {
             <button onClick={() => { conch(); haptic([14, 40, 14]); }} className={s.ldConch}>Blow the conch</button>
           </div>
         </div>
+
+        <AnimatePresence>
+          {zoom && <ImageLightbox images={zoom.images} index={zoom.index} alt={zoom.alt} onClose={() => setZoom(null)} />}
+        </AnimatePresence>
       </div>
     );
   }

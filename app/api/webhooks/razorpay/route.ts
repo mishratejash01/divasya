@@ -6,6 +6,7 @@ import { verifyWebhookSignature } from "@/lib/razorpay";
 import { markPaid } from "../../shop/verify/route";
 import { markBookingPaid } from "../../devotion/verify/route";
 import { creditTopup, refundSpend } from "@/lib/wallet";
+import { settlePurchase, PURCHASE_COLS, type PurchaseRow } from "@/lib/premium-server";
 
 const BOOKING_COLS =
   "id, kind, order_no, amount, payment_status, dp_paid_notified, dp_order_id, phone, devotee_name";
@@ -40,8 +41,9 @@ export async function POST(req: Request) {
     id: eventId, provider: "razorpay", event_type: evt.event ?? "unknown", payload: evt,
   });
 
-  // One Razorpay order id belongs to exactly one of three ledgers: a store
-  // order, a devotion (DevPunya) booking, or a wallet top-up. Settle whichever.
+  // One Razorpay order id belongs to exactly one of four ledgers: a store
+  // order, a devotion (DevPunya) booking, a wallet top-up, or a premium
+  // purchase. Settle whichever.
   const rzpOrderId = (payment?.order_id as string) || "";
   const order = rzpOrderId
     ? (await sb.from("orders").select("id, total, order_no, wallet_applied").eq("rzp_order_id", rzpOrderId).maybeSingle()).data
@@ -52,6 +54,9 @@ export async function POST(req: Request) {
   const topup = !order && !booking && rzpOrderId
     ? (await sb.from("wallet_topups").select("id, user_id, order_no, amount, status").eq("rzp_order_id", rzpOrderId).maybeSingle()).data
     : null;
+  const purchase = !order && !booking && !topup && rzpOrderId
+    ? ((await sb.from("premium_purchases").select(PURCHASE_COLS).eq("rzp_order_id", rzpOrderId).maybeSingle()).data as PurchaseRow | null)
+    : null;
 
   switch (evt.event) {
     case "payment.captured":
@@ -59,6 +64,7 @@ export async function POST(req: Request) {
       if (order && payment) await markPaid(order.id, payment.id as string, order.total - (order.wallet_applied ?? 0), payment);
       else if (booking && payment) await markBookingPaid(booking, payment.id as string);
       else if (topup && payment) await creditTopup(sb, topup, payment.id as string);
+      else if (purchase && payment) await settlePurchase(sb, purchase, payment.id as string);
       break;
     }
     case "payment.failed": {
@@ -79,6 +85,8 @@ export async function POST(req: Request) {
         await refundSpend(sb, booking.order_no, "Returned — payment failed");
       } else if (topup && topup.status !== "paid") {
         await sb.from("wallet_topups").update({ status: "failed" }).eq("id", topup.id);
+      } else if (purchase && purchase.status !== "paid") {
+        await sb.from("premium_purchases").update({ status: "failed" }).eq("id", purchase.id).neq("status", "paid");
       }
       break;
     }

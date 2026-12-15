@@ -55,6 +55,10 @@
 .small span, .auto span { font-size: 12px; font-weight: 600; color: #3F1E7A; white-space: nowrap; }
 .small:active i, .auto:active i { transform: scale(.93); }
 
+/* share today's japa: one pill under the controls; the mala shrinks to make room */
+.mala.roomy { width: min(280px, calc(100vw - 80px), calc(var(--app-h, 100dvh) - 466px - env(safe-area-inset-top, 0px))); }
+.screen .share { position: relative; z-index: 1; flex: none; margin-top: 18px; color: #3F1E7A; }
+
 /* the sheet: three mala pictures, then the mantra list */
 .sheetbox { padding-left: 22px; padding-right: 22px; }
 .malas { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 14px; padding-bottom: 18px; border-bottom: 1px solid #EFE7FD; }

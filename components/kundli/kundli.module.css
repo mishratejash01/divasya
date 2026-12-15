@@ -207,3 +207,12 @@
   .pl, .bar i { transition: none !important; }
   .nudge, .rpArrow, .roll { animation: none !important; }
 }
+
+/* "Would you like help understanding this?" under the planet console */
+.explain { margin-top: 36px; }
+
+/* the PDF report: a blocked tab's link, or why it could not be made */
+.rpBtn:disabled { cursor: default; }
+.rpLink { display: block; margin-top: 14px; font-size: 14px; font-weight: 600; color: #1C1C1E; text-decoration: underline; text-underline-offset: 3px; }
+.rpErr { margin: 14px 0 0; font-size: 13.5px; font-weight: 500; line-height: 1.5; color: #1C1C1E; }
+.rp > div:not(.minis) { margin-top: 16px; text-align: left; }

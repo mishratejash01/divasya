@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, CaretDown, CaretLeft, ImageSquare, MagnifyingGlass, MapPin, NavigationArrow, X } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { cx } from "../ui";
@@ -9,6 +9,9 @@ import {
   SACRED_STATES, loadSacredIndex, loadSacredState, sacredWash,
   type SacredState, type SacredStateRef, type SacredTempleRef,
 } from "@/lib/hidden-sacred";
+import { directionsUrl } from "@/lib/maps";
+import { hiddenTempleMaps, matchesQuery } from "@/lib/sacred-sites";
+import { ImageLightbox } from "../image-lightbox";
 import s from "./hidden-sacred.module.css";
 
 /**
@@ -28,7 +31,7 @@ const H = "/hidden-sacred";
 type Lang = "en" | "hi";
 const T = {
   title: { en: "Sacred Sites", hi: "पवित्र स्थल" },
-  search: { en: "Search a temple, town or state", hi: "मंदिर, नगर या राज्य खोजें" },
+  search: { en: "Search a temple, town, deity or state", hi: "मंदिर, नगर, देवता या राज्य खोजें" },
   clear: { en: "Clear", hi: "मिटाएँ" },
   none: { en: "Nothing matches. Try another name or place.", hi: "कुछ नहीं मिला। कोई और नाम या स्थान आज़माएँ।" },
   story: { en: "Read the story", hi: "कहानी पढ़ें" },
@@ -105,11 +108,22 @@ function FitName({ text }: { text: string }) {
   return <b ref={el}>{text}</b>;
 }
 
-function TempleCard({ t, i, place, style, onOpen, lang }: {
+function TempleCard({ t, i, place, style, onOpen, lang, maps }: {
   t: SacredTempleRef; i: number; place: string; style?: CSSProperties; onOpen: () => void; lang: Lang;
+  /** a directions link, shown beside "Read the story" (search results) */
+  maps?: string;
 }) {
+  const { haptic } = useApp();
+  // a div, not a button: the directions link sits inside it
   return (
-    <button className={cx(s.tcard, i % 2 ? s.l : s.r)} style={style} onClick={onOpen}>
+    <div
+      role="button"
+      tabIndex={0}
+      className={cx(s.tcard, i % 2 ? s.l : s.r)}
+      style={style}
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`${H}/t/${t.id}.webp`} alt="" loading="lazy" decoding="async" />
       <span className={s.tt}>
@@ -117,8 +131,16 @@ function TempleCard({ t, i, place, style, onOpen, lang }: {
         {place && <em><MapPin size={14} weight="bold" />{place}</em>}
       </span>
       <p>{t.essence}</p>
-      <span className={s.go}>{T.story[lang]}<ArrowRight size={15} weight="bold" /></span>
-    </button>
+      <span className={s.cardActs}>
+        <span className={s.go}>{T.story[lang]}<ArrowRight size={15} weight="bold" /></span>
+        {maps && (
+          <a className={s.go} href={maps} target="_blank" rel="noopener noreferrer"
+            onClick={(e) => { e.stopPropagation(); haptic(6); }}>
+            <NavigationArrow size={15} weight="bold" />{T.directions[lang]}
+          </a>
+        )}
+      </span>
+    </div>
   );
 }
 
@@ -134,13 +156,15 @@ function AllStates({ states }: { states: SacredStateRef[] }) {
     () => states.flatMap((st) => st.temples.map((t) => ({ t, st }))),
     [states],
   );
-  const query = q.trim().toLowerCase();
+  const query = q.trim();
   const filter = hasTags ? f : "all";
+  // every word of the search, found in the name, town, state or essence (the
+  // essence names the deity, which the index has no field for)
   const hits = !query && filter === "all"
     ? null
     : all.filter(({ t, st }) =>
         (filter === "all" || (t.tags ?? []).includes(filter)) &&
-        (!query || `${t.name} ${t.place} ${st.name}`.toLowerCase().includes(query)));
+        (!query || matchesQuery([t.name, t.place, st.name, t.essence], query)));
 
   return (
     <div className={s.page}>
@@ -178,6 +202,7 @@ function AllStates({ states }: { states: SacredStateRef[] }) {
             {hits.map(({ t, st }, i) => (
               <TempleCard key={t.id} t={t} i={i} lang={lang} style={wash(st)}
                 place={`${t.place ? `${t.place}, ` : ""}${st.name}`}
+                maps={directionsUrl(hiddenTempleMaps(st, t))}
                 onOpen={() => { haptic(8); go("sacred", { state: st.id, temple: t.id }); }} />
             ))}
           </div>
@@ -270,12 +295,14 @@ function TempleStory({ stateRef, templeId }: { stateRef: SacredStateRef; templeI
   const ref = stateRef.temples[idx];
   const temple = data?.temples.find((t) => t.id === templeId);
   const next = stateRef.temples[idx + 1];
+  // a photo, enlarged
+  const [zoom, setZoom] = useState<number | null>(null);
   if (!ref) return null;
   const name = temple?.name || ref.name;
   const place = temple?.place ?? ref.place;
   const essence = temple?.essence || ref.essence;
   const where = `${place ? `${place}, ` : ""}${stateRef.name}`;
-  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${where}, India`)}`;
+  const maps = directionsUrl(hiddenTempleMaps(stateRef, { ...ref, name, place }));
   const images = temple?.images ?? [];
 
   return (
@@ -287,7 +314,7 @@ function TempleStory({ stateRef, templeId }: { stateRef: SacredStateRef; templeI
           <img src={`${H}/t/${ref.id}.webp`} alt="" />
           <h1>{name}</h1>
           <p className={s.place}><MapPin size={15} weight="bold" />{where}</p>
-          <a className={s.dir} href={maps} target="_blank" rel="noopener noreferrer">
+          <a className={s.dir} href={maps} target="_blank" rel="noopener noreferrer" onClick={() => haptic(6)}>
             <NavigationArrow size={16} weight="bold" />{T.directions[lang]}
           </a>
           {essence && <p className={s.tag}>{essence}</p>}
@@ -314,7 +341,15 @@ function TempleStory({ stateRef, templeId }: { stateRef: SacredStateRef; templeI
         <div className={s.photos}>
           {images.length
             ? images.map((im, i) => (
-                <figure key={i}>
+                <figure
+                  key={i}
+                  className={s.zoomable}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={lang === "hi" ? "तस्वीर बड़ी करें" : "Enlarge image"}
+                  onClick={() => { haptic(6); setZoom(i); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setZoom(i); } }}
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={im.url} alt="" loading="lazy" />
                   {im.credit && <figcaption>{im.credit}</figcaption>}
@@ -326,6 +361,12 @@ function TempleStory({ stateRef, templeId }: { stateRef: SacredStateRef; templeI
         </div>
         {next && <div className={s.tail} />}
       </div>
+
+      <AnimatePresence>
+        {zoom !== null && images.length > 0 && (
+          <ImageLightbox images={images.map((im) => im.url)} index={zoom} alt={name} onClose={() => setZoom(null)} />
+        )}
+      </AnimatePresence>
 
       {next && (
         <div className={cx(s.foot, "above-tabbar")}>

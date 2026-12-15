@@ -679,7 +679,7 @@ type Guru = {
 };
 
 function useGuru(context: string): Guru {
-  const { profile, lang } = useApp();
+  const { profile, uiLang } = useApp();
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -696,7 +696,7 @@ function useGuru(context: string): Guru {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: next, lang, context,
+          messages: next, lang: uiLang, context,
           profile: { name: profile?.name, rashi: profile?.rashi },
         }),
       });

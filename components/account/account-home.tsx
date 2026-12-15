@@ -8,6 +8,7 @@ import { Iconify } from "../iconify";
 import { NAV, NAV_ORDER, navEntries } from "../nav-map";
 import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { useIsIosApp } from "@/lib/platform";
+import { LANGS, langInfo } from "@/lib/i18n/langs";
 import { AcHead, authToken, signLine, signOf, useToast } from "./shared";
 import s from "./account.module.css";
 
@@ -30,7 +31,7 @@ function GoogleG() {
  */
 export function AccountHome({ title }: { title: string }) {
   const iosApp = useIsIosApp();
-  const { back, go, haptic, profile, user, logout, lang, setLang } = useApp();
+  const { back, go, haptic, profile, user, logout, uiLang, setLang } = useApp();
   const toast = useToast();
   const [langOpen, setLangOpen] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
@@ -153,7 +154,7 @@ export function AccountHome({ title }: { title: string }) {
           <h3 className={s.h}>Settings</h3>
           <div className={s.rows}>
             {row("details", <span className={s.rowIc}><UserCircle size={26} /></span>, "Your details", "Name, birth details and your deity", () => { haptic(6); go("profile"); })}
-            {row("lang", <span className={s.rowIc}><Translate size={26} /></span>, "Language", lang === "hi" ? "हिन्दी" : "English", () => { haptic(6); setLangOpen(true); })}
+            {row("lang", <span className={s.rowIc}><Translate size={26} /></span>, "Language", langInfo(uiLang).native, () => { haptic(6); setLangOpen(true); })}
             {row("share", <span className={s.rowIc}><ShareNetwork size={26} /></span>, "Share Divasya", "Send the app to someone you love", share)}
           </div>
         </section>
@@ -172,14 +173,17 @@ export function AccountHome({ title }: { title: string }) {
         className={s.sheetBox}
         style={{ "--sheet-bg": "#fff", "--sheet-grab": "#EDE7DE", "--sheet-scrim": "rgba(20,14,30,.42)" } as CSSProperties}
       >
-        <div className={s.langs}>
-          {([["en", "English"], ["hi", "हिन्दी"]] as const).map(([code, label]) => (
+        {/* each language named in its own script, never translated */}
+        <div className={s.langs} translate="no">
+          {LANGS.map((l) => (
             <button
-              key={code}
-              className={cx(lang === code && s.on)}
-              onClick={() => { haptic(10); setLang(code); setLangOpen(false); }}
+              key={l.code}
+              className={cx(uiLang === l.code && s.on)}
+              aria-label={l.english}
+              aria-pressed={uiLang === l.code}
+              onClick={() => { haptic(10); setLang(l.code); setLangOpen(false); }}
             >
-              <b>{label}</b>
+              <b>{l.native}</b>
               <Check size={18} weight="bold" />
             </button>
           ))}

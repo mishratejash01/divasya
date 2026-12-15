@@ -80,7 +80,7 @@ const HUBS: Record<string, Hub> = {
       "Panchang": "/home/tools/panchang.webp",
       "Good Day Finder": "/home/tools/muhurat.webp",
       "Hindu Calendar": "/cosmic/moon-full.webp",
-      "Daily Horoscope": "/cosmic/zodiac.webp",
+      "Horoscope": "/cosmic/zodiac.webp",
       "Transits": "/home/ticker/nakshatra.webp",
     },
   },

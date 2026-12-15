@@ -27,6 +27,9 @@
 .verse.listening span.lit { color: #2A1206; }
 .listen { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; height: 46px; padding: 0 20px 0 16px; border-radius: 999px; font-size: 15px; font-weight: 600; color: #fff; background: #3A1C0C; }
 .listen:active { transform: scale(.96); }
+.acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 20px; }
+.acts .listen { margin-top: 0; }
+.acts .share { height: 46px; padding: 0 18px 0 14px; font-size: 15px; font-weight: 600; color: #2A1206; }
 
 /* sanskrit */
 .sk { display: flex; align-items: center; gap: 6px; margin: 26px auto 0; padding: 0 0 4px; font-size: 14.5px; font-weight: 600; color: #1C1C1E; border-bottom: 2px solid #1C1C1E; }

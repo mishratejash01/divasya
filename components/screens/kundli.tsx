@@ -5,7 +5,9 @@
 // black-ink North Indian chart that flips between the Birth and Marriage
 // charts, a planet dial driving a four-block console, the planet periods, the
 // key planets, strength by sign, special combinations and the full report.
-// Every value comes from the real engine at /api/kundli.
+// Every value comes from the real engine at /api/kundli. "Would you like help
+// understanding this?" reads the chart in plain words (/api/explain), and the
+// full report is the PDF from /api/report/kundli (premium "kundli_report").
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, CaretLeft, CaretUp, ShareNetwork, Sparkle } from "@phosphor-icons/react";
@@ -16,7 +18,9 @@ import { NorthChart, type ChartItem } from "../kundli/north-chart";
 import { H, centroid, houseOf } from "../kundli/chart-geometry";
 import { GRAHA_IDS, PLANET, PLANET_COLOR, RASHIS_SA, SIGN, signArt } from "../kundli/astro-text";
 import { T, nakName, strengthName, yogaName, type KT } from "../kundli/kundli-text";
-import { buildReport, deliverReport } from "../kundli/report";
+import { usePdfReport } from "../kundli/pdf-report";
+import { ExplainThis } from "../explain-this";
+import { PremiumGate } from "../premium-gate";
 
 interface KundliData {
   precision: string; timingGrade: boolean; approximate: boolean; ayanamsa: number;
@@ -34,6 +38,22 @@ interface KundliData {
   ashtakavarga: { savTotal: number; sav: number[]; bavTotals: Record<string, number> };
   currentDasha: string;
   mahadashas: { lord: string; from: string; to: string }[];
+}
+
+/** What the plain-words reading is given: chart facts only, no name and no birth date. */
+function explainPayload(k: KundliData): Record<string, unknown> {
+  return {
+    lagna: k.lagna.sign,
+    moon: k.moon.sign,
+    nakshatra: `${k.moon.nakshatra} (pada ${k.moon.pada})`,
+    currentDasha: k.currentDasha,
+    yogas: k.yogas,
+    grahas: Object.fromEntries(GRAHA_IDS.filter((id) => k.grahas[id]).map((id) => {
+      const g = k.grahas[id];
+      return [id, { sign: g.sign, house: g.house, dignity: g.dignity, retrograde: g.retrograde }];
+    })),
+    approximate: k.approximate,
+  };
 }
 
 type Mode = "d1" | "d9";
@@ -259,23 +279,23 @@ function KundliBody({ k }: { k: KundliData }) {
     { sign: arudha },
   ];
 
-  // ---------- full report ----------
+  // ---------- full report: the PDF from the report engine ----------
+  const pdf = usePdfReport(lang);
   const [report, setReport] = useState<"idle" | "busy" | "done">("idle");
+  const birthplace = profile?.birthplace || "";
   const download = async () => {
-    if (report === "busy") return;
+    if (report === "busy" || !profile?.dob || !birthplace) return;
     haptic(10);
     setReport("busy");
     const started = Date.now();
-    const html = buildReport({
-      lang, name: profile?.name || L.title, dob: profile?.dob ?? null, tob: profile?.tob ?? null, place: k.place || profile?.birthplace || null,
-      lagna: LAGNA.d1, navLagna: LAGNA.d9, moonSign, moonNak: k.moon.nakshatra, ayanamsa: k.ayanamsa, precision: k.precision, approximate: k.approximate,
-      planets: P.map((p) => ({ id: p.id, d1: p.d1, d9: p.d9, house: p.house, nak: p.nak, dignity: p.dig, retro: p.retro, combust: p.combust, vargottama: p.vargottama })),
-      periods: DASHA.map((d) => ({ lord: d.id, from: d.from, to: d.to })),
-      karakas: KAR.map((x, i) => ({ label: L.kar[i][0], value: "planet" in x ? PN[x.planet] : x.sign >= 0 ? S[x.sign] : "" })),
-      sav: SAV, yogas: k.yogas,
-    });
-    const ok = await deliverReport(html, lang === "hi" ? "kundli-report.html" : "horoscope-report.html", L.report.title);
-    const wait = Math.max(0, 2000 - (Date.now() - started));
+    const ok = await pdf.download(
+      "/api/report/kundli",
+      { name: profile.name ?? "", dob: profile.dob, tob: profile.tob || null, place: birthplace },
+      lang === "hi" ? "kundli-report.pdf" : "horoscope-report.pdf",
+      L.report.title,
+    );
+    // the fill runs its two seconds even when the server is quicker
+    const wait = ok ? Math.max(0, 2000 - (Date.now() - started)) : 0;
     window.setTimeout(() => {
       if (!ok) { setReport("idle"); return; }
       setReport("done");
@@ -283,6 +303,7 @@ function KundliBody({ k }: { k: KundliData }) {
       window.setTimeout(() => setReport("idle"), 2600);
     }, wait);
   };
+  const explain = useMemo(() => explainPayload(k), [k]);
 
   const mini = (m: Mode) => {
     const groups: Record<number, typeof P> = {};
@@ -364,6 +385,11 @@ function KundliBody({ k }: { k: KundliData }) {
         </div>
       )}
       <div className={s.flags}>{flags.map((f) => <span key={f}>{f}</span>)}</div>
+
+      {/* "Would you like help understanding this?": the chart in plain words */}
+      <div className={s.explain}>
+        <ExplainThis kind="kundli" payload={explain} />
+      </div>
 
       {/* planet periods */}
       {D && (
@@ -461,11 +487,29 @@ function KundliBody({ k }: { k: KundliData }) {
           </div>
         </div>
         <b className={s.rpH}>{L.pdfT}</b>
-        <button className={s.rpBtn} onClick={download}>
-          <i className={s.rpFill} />
-          <span>{report === "busy" ? L.pdfBusy : report === "done" ? L.pdfDone : L.pdfB}</span>
-          <em className={s.rpArrow}><ArrowDown size={16} weight="bold" /></em>
-        </button>
+        <PremiumGate product="kundli_report" compact>
+          {birthplace ? (
+            <>
+              <button className={s.rpBtn} onClick={download} disabled={report === "busy"}>
+                <i className={s.rpFill} />
+                <span>{report === "busy" ? L.pdfBusy : report === "done" ? L.pdfDone : L.pdfB}</span>
+                <em className={s.rpArrow}><ArrowDown size={16} weight="bold" /></em>
+              </button>
+              {pdf.link && (
+                <a className={s.rpLink} href={pdf.link} target="_blank" rel="noopener noreferrer">
+                  {lang === "hi" ? "आपकी रिपोर्ट तैयार है। खोलें" : "Your report is ready. Open it"}
+                </a>
+              )}
+              {pdf.err && <p className={s.rpErr}>{pdf.err}</p>}
+            </>
+          ) : (
+            <p className={s.rpErr}>
+              {lang === "hi"
+                ? "रिपोर्ट के लिए अपनी प्रोफ़ाइल में जन्म स्थान जोड़ें।"
+                : "Add your place of birth in your profile to download the report."}
+            </p>
+          )}
+        </PremiumGate>
       </section>
     </div>
   );

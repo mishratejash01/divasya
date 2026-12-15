@@ -28,7 +28,15 @@
 .name { margin-top: 2px; font-size: 32px; font-weight: 600; letter-spacing: -0.03em; }
 .you { margin-top: 6px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #FBF8F4; }
 
-.read { margin: 28px 2px 0; font-size: 16.5px; line-height: 1.75; animation: raIn 0.4s ease; }
+/* the period: words with a black underline under the chosen one */
+.periods { display: flex; gap: 22px; overflow-x: auto; margin: 26px -20px 0; padding: 0 20px; }
+.period { flex: none; padding: 6px 0 7px; font-size: 15px; font-weight: 500; white-space: nowrap; border-bottom: 2px solid transparent; transition: border-color 0.2s; }
+.periodOn { font-weight: 700; border-bottom-color: #1C1C1E; }
+
+.read { margin: 22px 2px 0; font-size: 16.5px; line-height: 1.75; animation: raIn 0.4s ease; }
+.read p { margin: 0; }
+.read p + p { margin-top: 14px; }
+.read b { font-weight: 700; }
 .note { margin: 28px 2px 0; font-size: 15px; line-height: 1.6; font-weight: 500; }
 .retry { margin-top: 10px; font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 

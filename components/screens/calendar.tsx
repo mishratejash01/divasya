@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarBlank, CaretLeft, CaretRight } from "@phosphor-icons/react";
+import { CalendarBlank, CaretDown, CaretLeft, CaretRight, Check, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
+import { useUserCoords } from "@/lib/user-coords";
+import { SYSTEMS, isSystem, type CalDay, type CalMonth, type ObservanceId, type RegionalSystem, type SearchHit } from "@/lib/calendar/types";
+import { BottomSheet } from "../muhurat/sheet";
 import { computePanchang as quickPanchang } from "@/lib/panchang";
 import { sunriseSunset } from "@/lib/astro-core";
 import { useCatalog, getFestivals, tr, type Festival } from "@/lib/catalog";
 import {
   AVOID, MONTH, STAR, WEEKDAY, YOGA,
   chogWord, fmtMin, lunarSpecial, masaIndex, masaWord, masaWordAt, resolvePlace, tithiLong, tithiNext,
-  toMin, useDayPanchang, useNowMinutes, type Lang,
+  toMin, useDayPanchang, useNowMinutes, type Lang, type Place,
 } from "../panchang/core";
 import { MoonPhase, ageFromTithi } from "../panchang/moon";
 import s from "./calendar.module.css";
@@ -25,6 +28,12 @@ const T = {
     rightNow: "Right now", best: "Best time of the day", good: "A good time", wait: "Better to wait", none: "No good time today",
     through: "Through the day", avoid: "Better to avoid", now: "Now", avoidPre: "Avoid", to: "to", until: "until",
     waiting: "Working out the hours of this day",
+    calendar: (name: string) => `${name} calendar`, which: "Which calendar do you follow?",
+    find: "Search festivals and fasts", clear: "Clear search", searching: "Searching the next 12 months",
+    found: (n: number) => (n === 1 ? "1 date in the next 12 months" : `${n} dates in the next 12 months`),
+    nothing: "Nothing by that name in the next 12 months. Try Ekadashi, Full moon, New moon, Pradosh or a festival name.",
+    searchFailed: "Could not search right now. Please try again.",
+    keptOn: (name: string, date: string) => `${name} is kept on ${date}`,
   },
   hi: {
     title: "हिन्दू कैलेंडर", today: "आज", prev: "पिछला महीना", next: "अगला महीना", back: "वापस",
@@ -34,10 +43,55 @@ const T = {
     rightNow: "अभी", best: "दिन का सबसे शुभ समय", good: "शुभ समय", wait: "रुकना अच्छा", none: "आज कोई शुभ समय नहीं",
     through: "दिन भर", avoid: "इनसे बचें", now: "अभी", avoidPre: "न करें", to: "से", until: "तक",
     waiting: "इस दिन के समय तैयार हो रहे हैं",
+    calendar: (name: string) => `${name} पंचांग`, which: "आप कौन-सा पंचांग मानते हैं?",
+    find: "त्योहार और व्रत खोजें", clear: "खोज साफ़ करें", searching: "अगले 12 महीनों में खोज रहे हैं",
+    found: (n: number) => `अगले 12 महीनों में ${n} तिथियाँ`,
+    nothing: "अगले 12 महीनों में इस नाम से कुछ नहीं मिला। एकादशी, पूर्णिमा, अमावस्या, प्रदोष या किसी त्योहार का नाम लिखें।",
+    searchFailed: "अभी खोज नहीं हो सकी। फिर से कोशिश करें।",
+    keptOn: (name: string, date: string) => `${name} ${date} को रखा जाएगा`,
   },
 } as const;
 
+// The regional calendars of the calendar engine, named in each language.
+const SYSTEM_NAME: Record<RegionalSystem, { en: string; hi: string }> = {
+  north: { en: "North Indian", hi: "उत्तर भारतीय" },
+  gujarati: { en: "Gujarati", hi: "गुजराती" },
+  marathi: { en: "Marathi", hi: "मराठी" },
+  telugu: { en: "Telugu", hi: "तेलुगु" },
+  kannada: { en: "Kannada", hi: "कन्नड़" },
+  tamil: { en: "Tamil", hi: "तमिल" },
+  malayalam: { en: "Malayalam", hi: "मलयालम" },
+};
+const SYSTEM_KEY = "divasya:calendar:system";
+// The interface language is the best first guess at a tradition.
+const SYSTEM_FOR_LANG: Record<string, RegionalSystem> = { ta: "tamil", te: "telugu", kn: "kannada", mr: "marathi" };
+function initialSystem(uiLang: string): RegionalSystem {
+  try {
+    const v = localStorage.getItem(SYSTEM_KEY);
+    if (isSystem(v)) return v;
+  } catch { /* storage blocked */ }
+  return SYSTEM_FOR_LANG[uiLang] ?? "north";
+}
+
+// The engine's monthly observances, in the screen's plain words; full and new
+// moon read as festival days, the rest as fasts.
+const OBS: Record<ObservanceId, { en: string; hi: string; k: "fast" | "fest" }> = {
+  ekadashi: { en: "Ekadashi fast", hi: "एकादशी व्रत", k: "fast" },
+  pradosh: { en: "Pradosh fast", hi: "प्रदोष व्रत", k: "fast" },
+  purnima: { en: "Full moon", hi: "पूर्णिमा", k: "fest" },
+  amavasya: { en: "New moon", hi: "अमावस्या", k: "fest" },
+  sankashti: { en: "Sankashti Chaturthi", hi: "संकष्टी चतुर्थी", k: "fast" },
+  vinayaka: { en: "Vinayaka Chaturthi", hi: "विनायक चतुर्थी", k: "fast" },
+  shivaratri: { en: "Monthly Shivaratri", hi: "मासिक शिवरात्रि", k: "fast" },
+  kalashtami: { en: "Kalashtami", hi: "कालाष्टमी", k: "fast" },
+};
+const obsWord = (id: string, fallback: string, L: Lang) => {
+  const o = OBS[id as ObservanceId];
+  return o ? o[L] : fallback;
+};
+
 type YMD = { y: number; m: number; d: number };
+const ymdOf = (iso: string): YMD => { const [y, m, d] = iso.split("-").map(Number); return { y, m: m - 1, d }; };
 const sameDay = (a: YMD, b: YMD) => a.y === b.y && a.m === b.m && a.d === b.d;
 const isoDate = ({ y, m, d }: YMD) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const minsOf = (d: Date | null) => (d ? d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 : NaN);
@@ -63,19 +117,95 @@ function quickDay({ y, m, d }: YMD, lat: number, lon: number) {
 const vikramOf = (y: number, m: number, masaIdx: number) => (m >= 3 ? y + 57 : m <= 1 ? y + 56 : masaIdx === 0 ? y + 57 : y + 56);
 
 export function CalendarScreen() {
-  const { back, haptic, profile, lang } = useApp();
+  const { back, haptic, profile, lang, uiLang, screen } = useApp();
   const L: Lang = lang === "hi" ? "hi" : "en";
   const t = T[L];
-  const place = useMemo(() => resolvePlace(profile?.current_location), [profile?.current_location]);
+  // where the person lives: the geocoded profile place, else the nearest known city
+  const coords = useUserCoords();
+  const fallback = useMemo(() => resolvePlace(profile?.current_location), [profile?.current_location]);
+  const place: Place = useMemo(
+    () => (coords.source === "profile" ? { lat: coords.lat, lon: coords.lon, tz: coords.tz, name: coords.label, nameHi: coords.label } : fallback),
+    [coords.source, coords.lat, coords.lon, coords.tz, coords.label, fallback],
+  );
   const festivals = useCatalog<Festival[]>(getFestivals, []);
+  const festById = useMemo(() => new Map(festivals.map((f) => [String(f.id), f])), [festivals]);
+  const festName = (id: string, name: string) => {
+    const f = festById.get(id);
+    return f ? tr(L, f.name, f.name_hi) : name;
+  };
   const nowMin = useNowMinutes(place.tz);
 
   const now = new Date();
   const today: YMD = { y: now.getFullYear(), m: now.getMonth(), d: now.getDate() };
-  const [view, setView] = useState({ y: today.y, m: today.m });
-  const [sel, setSel] = useState<YMD>(today);
+  // another screen may open a date or a search
+  const dateParam = screen.params?.date;
+  const askedDate = typeof dateParam === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? ymdOf(dateParam) : null;
+  const [view, setView] = useState(() => (askedDate ? { y: askedDate.y, m: askedDate.m } : { y: today.y, m: today.m }));
+  const [sel, setSel] = useState<YMD>(() => askedDate ?? today);
+
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const [slideKey, setSlideKey] = useState(0);
+
+  // the regional calendar the person follows
+  const [system, setSystem] = useState<RegionalSystem>(() => initialSystem(uiLang));
+  const [sysSheet, setSysSheet] = useState(false);
+  const chooseSystem = (x: RegionalSystem) => {
+    haptic(12);
+    setSystem(x);
+    setSysSheet(false);
+    try { localStorage.setItem(SYSTEM_KEY, x); } catch { /* storage blocked */ }
+  };
+
+  // the month from the calendar engine: observances kept by their rules,
+  // festivals, and the regional month and year of each day
+  const [cal, setCal] = useState<CalMonth | null>(null);
+  useEffect(() => {
+    let on = true;
+    const q = new URLSearchParams({
+      year: String(view.y), month: String(view.m + 1), system,
+      lat: String(place.lat), lon: String(place.lon), tz: place.tz,
+    });
+    fetch(`/api/calendar?${q}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: CalMonth | null) => { if (on && d?.days) setCal(d); })
+      .catch(() => { /* the phone's own numbers stand in */ });
+    return () => { on = false; };
+  }, [view.y, view.m, system, place.lat, place.lon, place.tz]);
+  const calMonth = cal && cal.year === view.y && cal.month === view.m + 1 && cal.system === system ? cal : null;
+  const calByDate = useMemo(() => new Map((calMonth?.days ?? []).map((d) => [d.date, d])), [calMonth]);
+
+  // search over the next twelve months
+  const searchParam = screen.params?.search;
+  const [query, setQuery] = useState(() => (typeof searchParam === "string" ? searchParam : ""));
+  const [hits, setHits] = useState<{ q: string; list: SearchHit[] | null; failed: boolean } | null>(null);
+  const q3 = query.trim();
+  const searching = q3.replace(/[^\p{L}]/gu, "").length >= 3;
+  useEffect(() => {
+    if (!searching) return;
+    let on = true;
+    const sp = new URLSearchParams({
+      q: q3, from: isoDate(today), months: "12", system,
+      lat: String(place.lat), lon: String(place.lon), tz: place.tz,
+    });
+    const timer = setTimeout(() => {
+      fetch(`/api/calendar/search?${sp}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d: { hits: SearchHit[] }) => { if (on) setHits({ q: q3, list: d.hits, failed: false }); })
+        .catch(() => { if (on) setHits({ q: q3, list: null, failed: true }); });
+    }, 300);
+    return () => { on = false; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q3, searching, system, place.lat, place.lon, place.tz]);
+  const shownHits = searching && hits?.q === q3 ? hits : null;
+  const openHit = (iso: string) => {
+    haptic(8);
+    const d = ymdOf(iso);
+    setView({ y: d.y, m: d.m });
+    setSel(d);
+    setQuery("");
+    setSlide(0);
+    setSlideKey((k) => k + 1);
+  };
 
   const festByDate = useMemo(() => {
     const map = new Map<string, Festival[]>();
@@ -87,18 +217,28 @@ export function CalendarScreen() {
     return map;
   }, [festivals]);
 
-  // the month grid: each date's lunar day decides fast and festival tiles
+  // the month grid: the engine's festivals and observances (kept by their
+  // rules) decide festival and fast tiles; until it answers, each date's
+  // lunar day at sunrise on the phone does
   const monthDays = useMemo(() => {
     const days = new Date(view.y, view.m + 1, 0).getDate();
     return Array.from({ length: days }, (_, i) => {
       const ymd = { y: view.y, m: view.m, d: i + 1 };
+      const cd = calByDate.get(isoDate(ymd));
+      if (cd) {
+        const kept = cd.observances.filter((o) => o.on === "observed");
+        const kind: "fast" | "fest" | null = cd.festivals.length ? "fest"
+          : kept.some((o) => OBS[o.id]?.k === "fest") ? "fest"
+          : kept.length ? "fast" : null;
+        return { d: i + 1, kind };
+      }
       const q = quickDay(ymd, place.lat, place.lon);
       const fest = festByDate.get(isoDate(ymd));
       const lunar = lunarSpecial(q.tithiIdx, L);
       const kind: "fast" | "fest" | null = fest?.length ? "fest" : lunar?.k ?? null;
       return { d: i + 1, kind };
     });
-  }, [view.y, view.m, place.lat, place.lon, festByDate, L]);
+  }, [view.y, view.m, place.lat, place.lon, festByDate, calByDate, L]);
   const firstWd = new Date(view.y, view.m, 1).getDay();
 
   // the chosen day: device numbers first, then the full engine from the API
@@ -109,16 +249,34 @@ export function CalendarScreen() {
   const tithiNum = api?.tithi.num ?? q.tithiIdx + 1;
   const starIdx = api?.nakshatra.index ?? q.star;
   const yogaIdx = api?.yoga.index ?? q.yoga;
-  const masaText = api ? masaWord(api.masa.amanta, !!api.masa.isAdhika, L) : masaWordAt(q.masaIdx, false, L);
-  const year = api?.samvat.vikram ?? vikramOf(sel.y, sel.m, q.masaIdx);
+  const cd: CalDay | undefined = calByDate.get(isoDate(sel));
+  const solar = system === "tamil" || system === "malayalam";
+  // North Indian reads the month as before; the other traditions take the engine's regional month
+  const masaText = system !== "north" && cd
+    ? (solar && cd.regional.day ? `${cd.regional.month} ${cd.regional.day}` : cd.regional.month)
+    : api ? masaWord(api.masa.amanta, !!api.masa.isAdhika, L) : masaWordAt(q.masaIdx, false, L);
+  const year = cd?.regional.year ?? api?.samvat.vikram ?? vikramOf(sel.y, sel.m, q.masaIdx);
   const rise = api ? toMin(api.sun.rise) : q.rise;
   const set = api ? toMin(api.sun.set) : q.set;
   const wd = new Date(sel.y, sel.m, sel.d).getDay();
 
   const specials: string[] = [];
-  for (const f of festByDate.get(isoDate(sel)) ?? []) specials.push(tr(L, f.name, f.name_hi));
-  const lunar = lunarSpecial(tithiNum - 1, L);
-  if (lunar && !specials.includes(lunar.t)) specials.push(lunar.t);
+  const keptElsewhere: { name: string; date: string }[] = [];
+  if (cd) {
+    for (const f of cd.festivals) specials.push(festName(f.id, f.name));
+    for (const o of cd.observances) {
+      const w = obsWord(o.id, o.name, L);
+      if (o.on === "observed") { if (!specials.includes(w)) specials.push(w); }
+      else {
+        const k = ymdOf(o.observedOn);
+        keptElsewhere.push({ name: w, date: `${WEEKDAY[L][new Date(k.y, k.m, k.d).getDay()]}, ${k.d} ${MONTH[L][k.m]}` });
+      }
+    }
+  } else {
+    for (const f of festByDate.get(isoDate(sel)) ?? []) specials.push(tr(L, f.name, f.name_hi));
+    const lunar = lunarSpecial(tithiNum - 1, L);
+    if (lunar && !specials.includes(lunar.t)) specials.push(lunar.t);
+  }
 
   // the day in eight parts, with the three periods to avoid laid over them
   const parts = useMemo(() => {
@@ -193,6 +351,12 @@ export function CalendarScreen() {
       </div>
 
       <div className={cx(s.scroll, "no-scrollbar screen-bottom")}>
+        {/* which regional calendar */}
+        <button className={s.sys} onClick={() => { haptic(8); setSysSheet(true); }}>
+          <span>{t.calendar(SYSTEM_NAME[system][L])}</span>
+          <CaretDown size={14} weight="bold" />
+        </button>
+
         {/* month */}
         <div className={s.month}>
           <button className={s.arw} onClick={() => shift(-1)} aria-label={t.prev}><CaretLeft size={16} weight="bold" /></button>
@@ -231,6 +395,49 @@ export function CalendarScreen() {
           <span><i className={cx(s.sw, s.swNow)} />{t.today}</span>
         </div>
 
+        {/* find a festival or fast in the year ahead */}
+        <label className={s.find}>
+          <MagnifyingGlass size={18} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.find}
+            enterKeyHint="search"
+            aria-label={t.find}
+          />
+          {query && (
+            <button onClick={() => setQuery("")} aria-label={t.clear}><X size={16} weight="bold" /></button>
+          )}
+        </label>
+        {searching && (
+          <div className={s.hits}>
+            {!shownHits ? (
+              <p className={s.hitNote}>{t.searching}</p>
+            ) : shownHits.failed ? (
+              <p className={s.hitNote}>{t.searchFailed}</p>
+            ) : !shownHits.list?.length ? (
+              <p className={s.hitNote}>{t.nothing}</p>
+            ) : (
+              <>
+                <p className={s.hitNote}>{t.found(shownHits.list.length)}</p>
+                {shownHits.list.map((h) => {
+                  const k = ymdOf(h.date);
+                  const name = h.kind === "festival" ? festName(h.id, h.name) : obsWord(h.id, h.name, L);
+                  return (
+                    <button key={`${h.kind}${h.id}${h.date}`} className={s.hit} onClick={() => openHit(h.date)}>
+                      <span className={s.hitDate}><b>{k.d}</b><span>{MONTH[L][k.m]}</span></span>
+                      <span className={s.hitText}>
+                        <b>{name}</b>
+                        <span>{WEEKDAY[L][h.weekday]}, {k.y}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </>
+            )}
+          </div>
+        )}
+
         {/* the chosen day */}
         <section className={s.day} key={isoDate(sel)}>
           <div className={s.moon}><MoonPhase age={ageFromTithi(tithiNum)} /></div>
@@ -250,13 +457,14 @@ export function CalendarScreen() {
           {specials.length > 0 && (
             <div className={s.chips}>{specials.map((x) => <span key={x} className={s.chip}>{x}</span>)}</div>
           )}
+          {keptElsewhere.map((k) => <span key={k.name} className={s.kept}>{t.keptOn(k.name, k.date)}</span>)}
         </section>
 
         <div className={s.tiles}>
           <div className={s.tile}><span className={s.tag}>{t.star}</span><b>{STAR[L][starIdx] ?? ""}</b></div>
           <div className={s.tile}><span className={s.tag}>{t.quality}</span><b>{YOGA[L][yogaIdx] ?? ""}</b></div>
           <div className={s.tile}><span className={s.tag}>{t.month}</span><b>{masaText}</b></div>
-          <div className={s.tile}><span className={s.tag}>{t.year}</span><b>{year}</b></div>
+          <div className={s.tile}><span className={s.tag}>{L === "hi" && system !== "north" && system !== "gujarati" ? "हिन्दू वर्ष" : t.year}</span><b>{year}</b></div>
         </div>
 
         {/* sun and moon */}
@@ -342,6 +550,17 @@ export function CalendarScreen() {
           </>
         )}
       </div>
+
+      <BottomSheet open={sysSheet} onClose={() => setSysSheet(false)} title={t.which}>
+        <div className={s.opts}>
+          {SYSTEMS.map((x) => (
+            <button key={x.id} className={cx(s.opt, x.id === system && s.optOn)} onClick={() => chooseSystem(x.id)}>
+              <b>{SYSTEM_NAME[x.id][L]}</b>
+              <Check size={18} weight="bold" className={s.tick} />
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
     </div>
   );
 }

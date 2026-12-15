@@ -82,3 +82,15 @@
 .ti svg { width: 100%; height: 100%; }
 
 .foot { height: 24px; }
+
+/* in plain words: an explanation of the day, written on request */
+.plain { margin: 0; }
+.ask { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 999px; font-size: 13.5px; font-weight: 600; background: transparent; box-shadow: inset 0 0 0 1.5px #7A4E1F; }
+.ask:active { background: rgba(122, 78, 31, 0.1); }
+.plainText { font-size: 13.5px; line-height: 1.6; }
+.plainText p { margin: 0 0 10px; }
+.plainText b { font-weight: 700; }
+.plainText + .ask { margin-top: 4px; }
+.plainSkel { display: flex; flex-direction: column; gap: 8px; }
+.plainSkel i { display: block; height: 12px; border-radius: 4px; background: rgba(122, 78, 31, 0.14); }
+.toggle { padding: 0 0 3px; font-size: 13px; font-weight: 600; border-bottom: 1.5px solid #1C1C1E; }

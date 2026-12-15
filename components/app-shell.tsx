@@ -12,6 +12,9 @@ import { SideNav } from "./side-nav";
 import { CategoryScreen } from "./screens/category";
 import { IOS_HIDDEN } from "./nav-map";
 import { isIosApp } from "@/lib/platform";
+import { screenHiddenByPremium, usePremiumSnapshot } from "@/lib/premium-client";
+import { KIDS_ALLOWED, useKidsMode } from "@/lib/kids";
+import { I18nDom } from "./i18n-dom";
 import { PushToast } from "./push-toast";
 import { OfflineGate } from "./offline-screen";
 import { Logomark, BrandWordmark, ScreenHeader } from "./ui";
@@ -49,14 +52,17 @@ const SCREEN_LOADERS = {
   vastu: () => import("./screens/vastu"),
   naamkaran: () => import("./screens/naamkaran"),
   devotion: () => import("./screens/devotion"),
+  search: () => import("./screens/search"),
   panchang: () => import("./screens/panchang"),
   festivals: () => import("./screens/festivals"),
   library: () => import("./screens/library"),
-  match: () => import("./screens/match"),
-  muhurat: () => import("./screens/muhurat"),
-  transits: () => import("./screens/transits"),
-  calendar: () => import("./screens/calendar"),
   rashifal: () => import("./screens/rashifal"),
+  transits: () => import("./screens/transits"),
+  matching: () => import("./screens/match"),
+  muhurta: () => import("./screens/muhurat"),
+  calendar: () => import("./screens/calendar"),
+  kids: () => import("./screens/kids"),
+  sites: () => import("./screens/sacred-sites"),
 };
 
 // while a chunk is still on its way: the plain page ground, no spinner
@@ -89,17 +95,20 @@ const MoreScreen = lazyScreen(SCREEN_LOADERS.more, (m) => m.MoreScreen);
 const PanchangScreen = lazyScreen(SCREEN_LOADERS.panchang, (m) => m.PanchangScreen);
 const FestivalsScreen = lazyScreen(SCREEN_LOADERS.festivals, (m) => m.FestivalsScreen);
 const LibraryScreen = lazyScreen(SCREEN_LOADERS.library, (m) => m.LibraryScreen);
-const MatchScreen = lazyScreen(SCREEN_LOADERS.match, (m) => m.MatchScreen);
-const MuhuratScreen = lazyScreen(SCREEN_LOADERS.muhurat, (m) => m.MuhuratScreen);
-const TransitsScreen = lazyScreen(SCREEN_LOADERS.transits, (m) => m.TransitsScreen);
-const CalendarScreen = lazyScreen(SCREEN_LOADERS.calendar, (m) => m.CalendarScreen);
-const RashifalScreen = lazyScreen(SCREEN_LOADERS.rashifal, (m) => m.RashifalScreen);
 const SandeshScreen = lazyScreen(SCREEN_LOADERS.content, (m) => m.SandeshScreen);
 const HiddenSacredScreen = lazyScreen(SCREEN_LOADERS.sacred, (m) => m.HiddenSacredScreen);
 const VastuScreen = lazyScreen(SCREEN_LOADERS.vastu, (m) => m.VastuScreen);
 const NaamkaranScreen = lazyScreen(SCREEN_LOADERS.naamkaran, (m) => m.NaamkaranScreen);
 const PujaScreen = lazyScreen(SCREEN_LOADERS.devotion, (m) => m.PujaScreen);
 const TempleScreen = lazyScreen(SCREEN_LOADERS.devotion, (m) => m.TempleScreen);
+const SearchScreen = lazyScreen(SCREEN_LOADERS.search, (m) => m.SearchScreen);
+const RashifalScreen = lazyScreen(SCREEN_LOADERS.rashifal, (m) => m.RashifalScreen);
+const TransitsScreen = lazyScreen(SCREEN_LOADERS.transits, (m) => m.TransitsScreen);
+const MatchingScreen = lazyScreen(SCREEN_LOADERS.matching, (m) => m.MatchScreen);
+const MuhurtaScreen = lazyScreen(SCREEN_LOADERS.muhurta, (m) => m.MuhuratScreen);
+const CalendarScreen = lazyScreen(SCREEN_LOADERS.calendar, (m) => m.CalendarScreen);
+const KidsScreen = lazyScreen(SCREEN_LOADERS.kids, (m) => m.KidsScreen);
+const SacredSitesScreen = lazyScreen(SCREEN_LOADERS.sites, (m) => m.SacredSitesScreen);
 
 import { LoginScreen } from "./screens/login";
 import { OnboardingScreen } from "./screens/onboarding";
@@ -123,6 +132,9 @@ function localDateKey() {
 
 function Screen() {
   const { screen, user } = useApp();
+  const kids = useKidsMode();
+  // subscribe to premium state so a price change re-checks the backstop below
+  usePremiumSnapshot();
   // isIosApp() is read straight through rather than via useIsIosApp(), whose
   // first paint reports false to stay hydration-safe. That one render was
   // enough to mount TempleScreen and let it call /api/darshan before the hook
@@ -138,6 +150,13 @@ function Screen() {
   // later without remembering this rule, would still land here. Refusing to
   // mount the screen means no entry point can reintroduce the feature.
   if (ios && IOS_HIDDEN.has(screen.name)) return <HomeScreen />;
+  // The same backstop for a premium screen once it is priced: iOS may not
+  // sell it (rule 3.1.1), so it is not offered there at all. Unpriced (how
+  // every product ships) this is always false.
+  if (screenHiddenByPremium(screen.name)) return <HomeScreen />;
+  // Kids mode: only the kids corner and the two gentle rituals can open. Any
+  // other route — a restored session, a stray link — lands in the kids corner.
+  if (kids && !(KIDS_ALLOWED as readonly string[]).includes(screen.name)) return <KidsScreen />;
   switch (screen.name) {
     case "home": return <HomeScreen />;
     case "mala": return <MalaScreen />;
@@ -170,12 +189,15 @@ function Screen() {
     case "puja": return <PujaScreen />;
     case "temple": return <TempleScreen />;
     case "sandesh": return <SandeshScreen />;
-    case "match": return <MatchScreen />;
-    case "muhurat": return <MuhuratScreen />;
-    case "transits": return <TransitsScreen />;
-    case "calendar": return <CalendarScreen />;
-    case "rashifal": return <RashifalScreen />;
     case "signin": return <LoginScreen />;
+    case "search": return <SearchScreen />;
+    case "rashifal": return <RashifalScreen />;
+    case "transits": return <TransitsScreen />;
+    case "matching": return <MatchingScreen />;
+    case "muhurta": return <MuhurtaScreen />;
+    case "calendar": return <CalendarScreen />;
+    case "kids": return <KidsScreen />;
+    case "sites": return <SacredSitesScreen />;
     default: return <HomeScreen />;
   }
 }
@@ -197,6 +219,15 @@ function DeskTopBar() {
       <button onClick={() => go("home")} className="text-left" aria-label="Divasya — Home">
         <BrandWordmark height={26} tone="ink" priority />
       </button>
+      <div className="flex items-center gap-2">
+      <button
+        onClick={() => go("search")}
+        title="Search"
+        aria-label="Search features"
+        className="grid h-9 w-9 place-items-center rounded-full transition-opacity hover:opacity-80"
+      >
+        <Iconify icon="solar:magnifer-linear" width={23} height={23} className="text-[var(--icon-ink)]" />
+      </button>
       {/* Account lives here now — the user-circle mark, not an avatar. */}
       <button
         onClick={() => go("account")}
@@ -206,6 +237,7 @@ function DeskTopBar() {
       >
         <Iconify icon="solar:user-circle-bold-duotone" width={27} height={27} className="text-[var(--icon-ink)]" />
       </button>
+      </div>
     </header>
   );
 }
@@ -368,6 +400,9 @@ const activeScreen = () => document.querySelector<HTMLElement>("[data-active-scr
 
 function RoutedApp() {
   const { screen } = useApp();
+  // kids mode drops the tab bar and the desktop rail: the kids corner is the
+  // whole app until a parent's PIN turns it off
+  const kidsOn = useKidsMode();
   // The cosmic curtain. On every screen change the curtain sweeps up over the
   // OLD screen (it stays rendered until covered, so nothing flashes), the new
   // screen is swapped in underneath, and as the curtain lifts the new screen
@@ -454,7 +489,7 @@ function RoutedApp() {
   }, [screen.name, key, reduce]);
   return (
     <div className="flex h-full w-full">
-      <SideNav />
+      {!kidsOn && <SideNav />}
       <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         {/* The yellow bar is home's header only. Every other screen carries its
             own ScreenHeader, so stacking this above them made two headers and
@@ -503,8 +538,9 @@ function RoutedApp() {
               </InstantEntry.Provider>
             </motion.div>
           )}
-          {!HIDE_NAV.includes(screen.name) && <BottomNav />}
+          {!HIDE_NAV.includes(screen.name) && !kidsOn && <BottomNav />}
           <OfflineBanner />
+          <I18nDom />
           {/* The daily Namaste greeting is switched off — render <DailyNamastePopup /> here to bring it back. */}
           {/* over everything — tab bar included — so it lives on the body */}
           {mounted && createPortal(<AnimatePresence>{loading && (intro ? <MoonLoader key="intro" intro /> : <ConstellationLoader key="page" figure={figure} />)}</AnimatePresence>, portalRoot())}

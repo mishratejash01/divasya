@@ -123,3 +123,35 @@
 .avtm span { font-size: 12.5px; white-space: nowrap; }
 
 .waiting { padding: 8px 0; font-size: 14px; font-weight: 500; }
+
+/* which regional calendar: a quiet line you can tap */
+.sys { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 6px auto 0; padding: 0 0 4px; font-size: 14px; font-weight: 600; border-bottom: 2px solid #1C1C1E; }
+.page .sys svg { color: #1C1C1E; }
+
+/* a day whose observance is kept on another date */
+.kept { display: block; margin-top: 10px; font-size: 13px; font-weight: 500; line-height: 1.5; }
+
+/* find a festival or fast */
+.find { display: flex; align-items: center; gap: 10px; height: 48px; margin-top: 22px; padding: 0 14px; border-radius: 12px; background: #FBF8F4; }
+.find input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 15px; font-weight: 500; color: #1C1C1E; }
+.find input::placeholder { color: #1C1C1E; opacity: 1; }
+.find button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; }
+.hits { display: flex; flex-direction: column; margin-top: 8px; }
+.hitNote { margin: 8px 2px 6px; font-size: 13.5px; font-weight: 500; line-height: 1.5; }
+.hit { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 2px; text-align: left; }
+.hit:active { transform: scale(0.98); }
+.hitDate { flex: none; display: flex; flex-direction: column; align-items: center; width: 52px; padding: 7px 0; border-radius: 12px; background: #FBF8F4; }
+.hitDate b { font-size: 19px; font-weight: 600; line-height: 1.1; }
+.hitDate span { font-size: 11px; font-weight: 500; }
+.hitText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hitText b { font-size: 15.5px; font-weight: 600; }
+.hitText span { font-size: 13px; }
+
+/* the calendar choices sheet (rendered outside the page, so colours are set here) */
+.opts { display: flex; flex-direction: column; }
+.opt { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 4px; text-align: left; border-radius: 12px; color: #1C1C1E; }
+.opt:active { background: #FBF8F4; }
+.opt b { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; color: #1C1C1E; }
+.optOn b { font-weight: 700; }
+.tick { flex: none; opacity: 0; color: #1C1C1E; }
+.optOn .tick { opacity: 1; }

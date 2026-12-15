@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } fr
 import { ArrowRight, CaretLeft, ShareNetwork, WhatsappLogo } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { rashiLabel } from "@/lib/astro";
-import { getDailyHoroscope } from "@/lib/catalog";
+import { langInfo, type AppLang } from "@/lib/i18n/langs";
+import { isPeriod, parseRashi, periodWindow, rangeLabel, type Period } from "@/lib/rashifal";
+import { richParagraphs } from "@/lib/explain";
 import s from "./rashifal.module.css";
 
 type Lang = "en" | "hi";
@@ -27,27 +29,26 @@ const SIGNS: { en: string; hi: string; sa: string; art: string }[] = [
 
 const T = {
   en: {
-    title: "Daily Horoscope", back: "Back", share: "Share", you: "You", yourMoon: "Your Moon sign", yourSign: "Your sign",
-    loading: "Reading the sky for today", failed: "Today's reading is not ready yet.", retry: "Try again",
-    colour: "Lucky colour", number: "Lucky number", ask: "Ask Jyotishi about your day", family: "Share with family",
+    title: "Horoscope", back: "Back", share: "Share", you: "You", yourMoon: "Your Moon sign", yourSign: "Your sign",
+    loading: "Reading the sky for this period", failed: "This reading is not ready yet.", retry: "Try again",
+    colour: "Lucky colour", number: "Lucky number", family: "Share with family",
+    ask: { daily: "Ask Jyotishi about your day", weekly: "Ask Jyotishi about your week", monthly: "Ask Jyotishi about your month", yearly: "Ask Jyotishi about your year" } as Record<Period, string>,
+    periods: { daily: "Today", weekly: "This week", monthly: "This month", yearly: "This year" } as Record<Period, string>,
+    periodsLabel: "Period",
     shareHead: (sign: string, date: string) => `${sign} horoscope for ${date}`,
   },
   hi: {
-    title: "आज का राशिफल", back: "वापस", share: "साझा करें", you: "आप", yourMoon: "आपकी चंद्र राशि", yourSign: "आपकी राशि",
-    loading: "आज का राशिफल तैयार हो रहा है", failed: "आज का राशिफल अभी तैयार नहीं है।", retry: "फिर से कोशिश करें",
-    colour: "शुभ रंग", number: "शुभ अंक", ask: "ज्योतिषी से अपने दिन के बारे में पूछें", family: "परिवार के साथ साझा करें",
+    title: "राशिफल", back: "वापस", share: "साझा करें", you: "आप", yourMoon: "आपकी चंद्र राशि", yourSign: "आपकी राशि",
+    loading: "राशिफल तैयार हो रहा है", failed: "यह राशिफल अभी तैयार नहीं है।", retry: "फिर से कोशिश करें",
+    colour: "शुभ रंग", number: "शुभ अंक", family: "परिवार के साथ साझा करें",
+    ask: { daily: "ज्योतिषी से अपने दिन के बारे में पूछें", weekly: "ज्योतिषी से अपने सप्ताह के बारे में पूछें", monthly: "ज्योतिषी से अपने महीने के बारे में पूछें", yearly: "ज्योतिषी से अपने वर्ष के बारे में पूछें" } as Record<Period, string>,
+    periods: { daily: "आज", weekly: "इस सप्ताह", monthly: "इस महीने", yearly: "इस वर्ष" } as Record<Period, string>,
+    periodsLabel: "अवधि",
     shareHead: (sign: string, date: string) => `${sign} राशिफल, ${date}`,
   },
 };
 
-const WEEKDAY: Record<Lang, string[]> = {
-  en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-  hi: ["रविवार", "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार"],
-};
-const MONTH: Record<Lang, string[]> = {
-  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
-  hi: ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"],
-};
+const PERIOD_ORDER: Period[] = ["daily", "weekly", "monthly", "yearly"];
 
 /* ---------------------------------------------------------------- lucky colour + number */
 
@@ -106,29 +107,41 @@ function splitReading(text: string): Reading {
 
 /* ---------------------------------------------------------------- data */
 
-const readings = new Map<string, string | null>();
-const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+interface Fetched {
+  rashi: string; period: Period; key: string; lang: AppLang; content: string;
+  range: { from: string; to: string };
+}
 
-function useReading(sign: string) {
-  const key = `${todayKey()}|${sign}`;
-  const [state, setState] = useState<{ key: string; text: string | null; done: boolean }>(() => ({
-    key, text: readings.get(key) ?? null, done: readings.has(key) && readings.get(key) !== null,
+// Readings already fetched this session: flipping back to a period or a sign
+// shows it at once instead of asking the server again.
+const readings = new Map<string, Fetched>();
+
+/** The written reading for a sign and period, in the reader's language, from /api/rashifal. */
+function useReading(signIndex: number, period: Period, lang: AppLang) {
+  const key = `${signIndex}|${period}|${lang}`;
+  const [state, setState] = useState<{ key: string; reading: Fetched | null; done: boolean }>(() => ({
+    key, reading: readings.get(key) ?? null, done: readings.has(key),
   }));
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let on = true;
     const cached = readings.get(key);
-    if (cached) { setState({ key, text: cached, done: true }); return; }
-    setState({ key, text: null, done: false });
-    getDailyHoroscope(sign).then((text) => {
-      if (text) readings.set(key, text);
-      if (on) setState({ key, text: text ?? null, done: true });
-    });
-    return () => { on = false; };
-  }, [key, sign, attempt]);
+    if (cached) { setState({ key, reading: cached, done: true }); return; }
+    setState({ key, reading: null, done: false });
+    const ac = new AbortController();
+    const q = new URLSearchParams({ rashi: String(signIndex), period, lang });
+    fetch(`/api/rashifal?${q}`, { signal: ac.signal })
+      .then(async (r) => {
+        const d = (await r.json().catch(() => null)) as Fetched | null;
+        if (!r.ok || !d?.content) throw new Error("unavailable");
+        readings.set(key, d);
+        setState({ key, reading: d, done: true });
+      })
+      .catch(() => { if (!ac.signal.aborted) setState({ key, reading: null, done: true }); });
+    return () => ac.abort();
+  }, [key, signIndex, period, lang, attempt]);
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
-  const current = state.key === key ? state : { key, text: null, done: false };
-  return { text: current.text, done: current.done, retry };
+  const current = state.key === key ? state : { key, reading: null, done: false };
+  return { reading: current.reading, done: current.done, retry };
 }
 
 // romanized spellings seen in profiles and charts, per sign
@@ -152,26 +165,40 @@ function signIndexOf(label: string): number {
 /* ---------------------------------------------------------------- screen */
 
 export function RashifalScreen() {
-  const { back, haptic, profile, lang, go } = useApp();
+  const { back, haptic, profile, lang, uiLang, go, screen } = useApp();
   const L: Lang = lang === "hi" ? "hi" : "en";
   const t = T[L];
+  const locale = langInfo(uiLang).bcp47;
 
   const you = useMemo(() => {
     if (!profile || (!profile.rashi && !profile.dob)) return -1;
-    return signIndexOf(rashiLabel(profile));
+    const stored = parseRashi(profile.rashi);
+    return stored ?? signIndexOf(rashiLabel(profile));
   }, [profile]);
   const moonSign = !!profile?.rashi;
   const order = useMemo(() => (you >= 0 ? [you, ...SIGNS.map((_, i) => i).filter((i) => i !== you)] : SIGNS.map((_, i) => i)), [you]);
-  const [cur, setCur] = useState(() => (you >= 0 ? you : 0));
-  useEffect(() => { if (you >= 0) setCur(you); }, [you]);
+  // another screen may open a given sign and period
+  const asked = screen.params?.rashi == null ? null : parseRashi(String(screen.params.rashi));
+  const [cur, setCur] = useState(() => asked ?? (you >= 0 ? you : 0));
+  useEffect(() => { if (asked == null && you >= 0) setCur(you); }, [you, asked]);
+  const askedPeriod = screen.params?.period;
+  const [period, setPeriod] = useState<Period>(() => (isPeriod(askedPeriod) ? askedPeriod : "daily"));
 
   const sign = SIGNS[cur];
-  const { text, done, retry } = useReading(sign.en);
-  const reading = useMemo(() => (text ? splitReading(text) : null), [text]);
+  const { reading: fetched, done, retry } = useReading(cur, period, uiLang);
+  const text = fetched?.content ?? null;
+  // lucky colour and number tiles: only the English daily reading names them
+  const reading = useMemo(() => {
+    if (!text) return null;
+    if (period === "daily" && uiLang === "en") return splitReading(text);
+    return { body: text, colour: null, colourLabel: "", number: null } as Reading;
+  }, [text, period, uiLang]);
 
-  const now = new Date();
-  const date = `${WEEKDAY[L][now.getDay()]}, ${now.getDate()} ${MONTH[L][now.getMonth()]}`;
+  // the range shows at once from this phone's clock; the server's wins once it answers
+  const w = periodWindow(period, new Date());
+  const date = rangeLabel(period, fetched?.range.from ?? w.from, fetched?.range.to ?? w.to, locale);
   const signName = L === "hi" ? sign.hi : sign.en;
+  const pickPeriod = (p: Period) => { if (p === period) return; haptic(6); setPeriod(p); };
 
   const stripRef = useRef<HTMLDivElement>(null);
   const show = (i: number) => {
@@ -194,7 +221,8 @@ export function RashifalScreen() {
 
   const shareText = () => {
     const head = t.shareHead(signName, date);
-    return text ? `${head}\n\n${text}` : head;
+    // WhatsApp marks bold with single stars
+    return text ? `${head}\n\n${text.replace(/\*\*(.+?)\*\*/g, "*$1*")}` : head;
   };
   const shareWhatsApp = () => {
     haptic(8);
@@ -209,7 +237,7 @@ export function RashifalScreen() {
   };
 
   return (
-    <div className={s.page}>
+    <div className={s.page} data-i18n-new>
       <div className={s.head}>
         <button className={s.ic} onClick={back} aria-label={t.back}><CaretLeft size={20} weight="bold" /></button>
         <div className={s.title}>{t.title}</div>
@@ -235,13 +263,27 @@ export function RashifalScreen() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`/rashi/${sign.art}.webp`} alt="" />
-          <span className={s.date}>{date}</span>
+          <span className={s.date} translate="no">{date}</span>
           <b className={s.name}>{signName}</b>
           {cur === you && <span className={s.you}>{moonSign ? t.yourMoon : t.yourSign}</span>}
         </section>
 
+        <div className={cx(s.periods, "no-scrollbar")} role="tablist" aria-label={t.periodsLabel}>
+          {PERIOD_ORDER.map((p) => (
+            <button key={p} role="tab" aria-selected={p === period} className={cx(s.period, p === period && s.periodOn)} onClick={() => pickPeriod(p)}>
+              {t.periods[p]}
+            </button>
+          ))}
+        </div>
+
         {reading ? (
-          <p className={s.read} key={`read-${cur}`}>{reading.body}</p>
+          <div className={s.read} key={`read-${cur}-${period}`} translate="no" lang={langInfo(fetched?.lang ?? uiLang).bcp47}>
+            {richParagraphs(reading.body).map((para, i) => (
+              <p key={i}>
+                {para.map((part, j) => (part.bold ? <b key={j}>{part.text}</b> : <span key={j}>{part.text}</span>))}
+              </p>
+            ))}
+          </div>
         ) : done ? (
           <div className={s.note}>
             <p>{t.failed}</p>
@@ -272,7 +314,7 @@ export function RashifalScreen() {
         )}
 
         <button className={s.ask} onClick={() => { haptic(8); go("ai", { mode: "jyotishi" }); }}>
-          <span>{t.ask}</span>
+          <span>{t.ask[period]}</span>
           <em><ArrowRight size={15} weight="bold" /></em>
         </button>
         <button className={s.share} onClick={shareWhatsApp}>

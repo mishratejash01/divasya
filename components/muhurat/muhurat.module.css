@@ -104,3 +104,11 @@
 .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 15px; font-weight: 500; color: #1C1C1E; }
 .search input::placeholder { color: #1C1C1E; opacity: 1; }
 .sub { display: block; margin: 12px 4px 2px; font-size: 13px; font-weight: 600; color: #1C1C1E; }
+
+/* days the engine did not pick: shown, not tappable */
+.glance button:disabled { cursor: default; }
+.glance button:disabled:active { transform: none; }
+.avoidNote { margin: 16px 2px 0; text-align: center; font-size: 13.5px; line-height: 1.5; color: #1C1C1E; }
+
+/* premium lock, when the feature is priced and not yet bought */
+.lock { margin-top: 28px; }
