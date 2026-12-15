@@ -62,6 +62,7 @@ export type ScreenName =
   | "shop" | "product" | "cart" | "checkout" | "sacred"
   | "account" | "profile" | "orders" | "wallet"
   | "journeys" | "reminders" | "journal" | "gita" | "paths"
+  | "match" | "muhurat" | "transits" | "calendar" | "rashifal"
   // Reached only when a guest taps "Sign in" on a walled screen. Popping back
   // from here returns them to exactly what they were trying to open.
   | "signin";

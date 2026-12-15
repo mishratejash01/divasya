@@ -1,0 +1,209 @@
+/* Your Horoscope (Janma Kundli). Built from design-preview/kundli.html + kundli.css
+   (signed off at ?v=143). Black text only, colour only on planets. */
+
+.root { height: 100%; display: flex; flex-direction: column; overflow: hidden; background: #fff; color: #1C1C1E; }
+.hi, .hi button { font-family: var(--font-deva), var(--font-body), sans-serif; letter-spacing: 0; }
+
+/* header */
+.head { display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 14px) 12px 6px; background: #fff; flex-shrink: 0; }
+.title { flex: 1; text-align: center; font-size: 17px; font-weight: 500; color: #1C1C1E; }
+.ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; color: #1C1C1E; }
+.ic:active { transform: scale(.94); }
+
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 22px calc(env(safe-area-inset-bottom, 0px) + 120px); scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.msg { margin-top: 96px; padding: 0 12px; text-align: center; font-size: 14px; line-height: 1.6; color: #1C1C1E; }
+
+/* corner tag shared by every block: dark saffron, long smooth fade */
+.tag {
+  position: absolute; top: 0; left: 0; margin: 0; padding: 3px 48px 4px 10px;
+  font-size: 11px; font-weight: 500; line-height: 1.2; letter-spacing: .02em; color: #fff;
+  background: linear-gradient(90deg,
+    rgba(194,65,12,.88) 0%, rgba(212,80,20,.82) 35%, rgba(230,100,34,.66) 52%,
+    rgba(240,124,52,.46) 66%, rgba(246,150,80,.28) 78%, rgba(250,176,112,.13) 89%, rgba(250,176,112,0) 100%);
+}
+.hi .tag { letter-spacing: 0; }
+
+/* identity */
+.id { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.idCell { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 34px 14px 16px; border-radius: 14px; text-align: left; background: #FBF8F4; }
+.idCell .tag { border-radius: 14px 0 0 0; padding-right: 26px; white-space: nowrap; max-width: 100%; }
+.art { width: 46px; height: 46px; object-fit: contain; margin: 2px 0 6px -2px; }
+.nak { display: grid; place-items: center; color: #C2410C; }
+.idCell b { display: block; max-width: 100%; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; color: #1C1C1E; overflow-wrap: anywhere; }
+.hi .idCell b { letter-spacing: 0; }
+
+/* the chart, a card that flips; the other chart peeks from beneath */
+.chartwrap { position: relative; margin-top: 40px; padding-bottom: 38px; perspective: 1000px; }
+.chart {
+  position: relative; z-index: 2; aspect-ratio: 1; margin: 8px; padding: 0; background: #fff;
+  touch-action: pan-y; transform-origin: 50% 50%; transition: transform .23s cubic-bezier(.4,0,.6,1);
+}
+.flipOut { transform: rotateY(90deg) scale(.96); }
+.flipIn { transform: rotateY(-90deg) scale(.96); transition: none; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.line { fill: none; stroke: #1C1C1E; stroke-width: 1; stroke-linejoin: round; }
+.draw .line { animation: kdDraw 1.1s cubic-bezier(.6,0,.2,1) forwards; }
+@keyframes kdDraw { to { stroke-dashoffset: 0; } }
+.house { fill: transparent; cursor: pointer; transition: fill .3s; }
+.houseOn { fill: #FBF6EF; }
+.num { font-family: var(--font-body), sans-serif; font-size: 10.5px; font-weight: 600; fill: #1C1C1E; text-anchor: middle; pointer-events: none; }
+.asc { text-anchor: middle; font-family: var(--font-body), sans-serif; font-size: 9.5px; font-weight: 600; letter-spacing: .08em; fill: #1C1C1E; pointer-events: none; }
+.hi .asc { font-family: var(--font-deva), sans-serif; font-size: 10.5px; letter-spacing: 0; }
+
+.planets { position: absolute; inset: 0; pointer-events: none; }
+.pl {
+  position: absolute; pointer-events: auto; display: inline-flex; align-items: center; gap: 0; padding: 0 1px; white-space: nowrap;
+  background: transparent; border-radius: 0; opacity: 0; transform: translate(-50%, -50%) scale(0);
+  transition: left .7s cubic-bezier(.34,1.4,.5,1), top .7s cubic-bezier(.34,1.4,.5,1), transform .35s cubic-bezier(.34,1.6,.5,1), opacity .3s;
+}
+.plIn { opacity: 1; transform: translate(-50%, -50%); }
+.pl b {
+  position: relative; font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; line-height: 15px;
+  color: color-mix(in srgb, var(--c) 82%, black);
+}
+.hi .pl b { font-size: 13.5px; line-height: 1.5; letter-spacing: 0; }
+.pl[data-fit="tight"] b { font-size: 11.5px; }
+.pl[data-fit="tighter"] b { font-size: 10.5px; }
+.hi .pl[data-fit="tight"] b { font-size: 12.5px; }
+.hi .pl[data-fit="tighter"] b { font-size: 11.5px; }
+.pl sup { margin-left: 1px; font-size: 10px; font-weight: 700; color: #1C1C1E; }
+.plSel b { color: color-mix(in srgb, var(--c) 85%, black); }
+.plSel b::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; border-radius: 2px; background: var(--c); }
+
+.peek {
+  position: absolute; z-index: 1; left: 22px; right: 22px; bottom: 0; height: 60px; padding-top: 20px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: 0 0 18px 18px; color: #1C1C1E; transition: transform .2s, background .3s;
+}
+.peek:active { transform: translateY(3px); }
+.peek b { font-size: 13.5px; font-weight: 600; color: #1C1C1E; }
+.nudge { display: inline-flex; animation: kdNudge 2.4s ease-in-out infinite; }
+@keyframes kdNudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+/* first visit: a one-time coach mark for the chart switch */
+.coach .chart { animation: kdSwipeHint 1.6s cubic-bezier(.4,0,.2,1) .2s 2; }
+.coach .peek { animation: kdLiftHint 1.6s cubic-bezier(.4,0,.2,1) .2s 2; }
+@keyframes kdSwipeHint { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-22px) rotate(-1.2deg); } 55% { transform: translateX(0); } }
+@keyframes kdLiftHint { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(8px); } 65% { transform: translateY(0); } }
+.hint {
+  position: absolute; z-index: 5; left: 50%; bottom: 66px; transform: translateX(-50%);
+  padding: 9px 14px; border-radius: 12px; white-space: nowrap;
+  font-size: 13px; font-weight: 500; color: #fff; background: #1C1C1E;
+  animation: kdHintIn .35s cubic-bezier(.34,1.5,.5,1);
+}
+.hint::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #1C1C1E; }
+.hintOut { opacity: 0; transform: translateX(-50%) translateY(6px); transition: opacity .3s, transform .3s; }
+@keyframes kdHintIn { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.95); } to { opacity: 1; transform: translateX(-50%); } }
+
+/* the chart in plain words */
+.desc { margin: 24px 2px 0; font-size: 14px; line-height: 1.65; color: #1C1C1E; }
+.hi .desc { font-size: 15px; line-height: 1.7; }
+.roll { display: block; animation: kdRoll .38s cubic-bezier(.2,.9,.3,1.2); }
+@keyframes kdRoll { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* planet dial */
+.dial { position: relative; display: flex; gap: 6px; overflow-x: auto; margin: 44px -22px 0; padding: 12px 0 14px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.dial::-webkit-scrollbar { display: none; }
+.pad { flex: 0 0 calc(50% - 34px); }
+.dp { flex: 0 0 68px; display: flex; flex-direction: column; align-items: center; gap: 6px; scroll-snap-align: center; }
+.dpOrb { position: relative; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 999px; transform: scale(.82); transition: transform .3s cubic-bezier(.34,1.6,.5,1); }
+.dpOn .dpOrb { transform: scale(1.08); }
+.pn { position: relative; font-size: 12px; font-weight: 500; color: #1C1C1E; white-space: nowrap; }
+.dpOn .pn { font-weight: 600; }
+.dpOn .pn::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 999px; background: #C2410C; }
+
+/* console */
+.console { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+.cell { position: relative; overflow: hidden; min-width: 0; padding: 36px 18px 18px; border-radius: 18px; background: #FBF8F4; }
+.cell .tag { border-radius: 18px 0 0 0; }
+.cell b { display: block; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; color: #1C1C1E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hi .cell b { letter-spacing: 0; line-height: 1.35; }
+.cell small { display: block; margin-top: 3px; font-size: 12.5px; color: #1C1C1E; }
+.cellSign { padding-right: 62px; }
+.cart { position: absolute; right: 10px; bottom: 10px; width: 48px; height: 48px; object-fit: contain; }
+.flags { display: flex; flex-wrap: wrap; gap: 6px; min-height: 6px; margin-top: 12px; }
+.flags span { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; color: #9A2A0A; background: #FDE8E4; }
+
+.h2 { margin: 52px 0 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; color: #1C1C1E; }
+.hi .h2 { letter-spacing: 0; }
+
+/* planet period */
+.dsNow { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 20px; border-radius: 20px; background: #FBF8F4; }
+.dsName { display: flex; align-items: baseline; gap: 8px; }
+.dsName b { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; color: #1C1C1E; }
+.hi .dsName b { letter-spacing: 0; }
+.dsKw { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dsKw span { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: #1C1C1E; background: #fff; }
+.dsProg { height: 8px; margin-top: 20px; border-radius: 999px; background: #F1E9DF; overflow: hidden; }
+.dsProg i { display: block; height: 100%; width: 0; border-radius: 999px; transition: width .7s cubic-bezier(.34,1.2,.5,1); }
+.dsYears { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; font-size: 13px; color: #1C1C1E; }
+.dsYears b { font-size: 14px; font-weight: 500; color: #1C1C1E; }
+.dsRow { position: relative; display: flex; gap: 12px; overflow-x: auto; margin: 24px -22px 0; padding: 14px 22px 4px; scrollbar-width: none; }
+.dsRow::-webkit-scrollbar { display: none; }
+.dsCard {
+  position: relative; flex: 0 0 104px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 14px 6px 12px; border-radius: 16px; background: #FBF8F4; border: 1.5px solid transparent;
+  transition: border-color .2s, transform .2s;
+}
+.dsCard:active { transform: scale(.96); }
+.dsCard b { font-size: 14px; font-weight: 500; color: #1C1C1E; }
+.dsCard small { font-size: 12px; color: #1C1C1E; }
+.dsSel { border-color: #1C1C1E; background: #fff; }
+.dsBadge { position: absolute; top: -9px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #fff; background: #16A34A; }
+.dsBadgeNext { background: #C2410C; }
+
+/* key planets (Jaimini karakas) */
+.kar { margin-top: 20px; }
+.kcell { min-height: 150px; padding: 40px 18px 18px; }
+.kart { position: absolute; right: 14px; top: 40px; width: 44px; height: 44px; margin: 0; display: block; object-fit: contain; }
+.kcell b { margin-top: 48px; }
+.kcell small { margin-top: 4px; font-size: 12.5px; line-height: 1.45; color: #1C1C1E; white-space: normal; }
+
+/* strength by sign */
+.eq { display: grid; grid-template-columns: repeat(12, 1fr); align-items: end; gap: 5px; height: 200px; margin-top: 22px; }
+.bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; min-width: 0; }
+.bar i { display: block; width: 100%; height: 0; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg, #F6B26B, #E2561C); transition: height .8s cubic-bezier(.34,1.3,.5,1); }
+.eqUp .bar i { height: var(--h); }
+.barLow i { background: linear-gradient(180deg, #FFE1C2, #FBC48E); }
+.barBest i { background: linear-gradient(180deg, #4ADE80, #16A34A); }
+.barSel i { outline: 2px solid #1C1C1E; outline-offset: 2px; }
+.bar span { flex: none; height: 72px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; font-size: 11px; color: #1C1C1E; white-space: nowrap; }
+.hi .bar span { height: 52px; font-size: 11px; letter-spacing: 0; }
+.eqRead { display: flex; align-items: baseline; gap: 8px; min-height: 22px; margin-top: 14px; font-size: 13px; color: #1C1C1E; }
+.eqRead b { font-size: 15px; font-weight: 500; color: #1C1C1E; }
+.eqRead span { margin-left: auto; font-weight: 500; color: #1C1C1E; }
+
+/* special combinations */
+.yogas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.yogas span { padding: 9px 14px; border-radius: 999px; font-size: 13.5px; color: #1C1C1E; background: #FFF1E3; }
+
+/* full report: two flat chart tiles and a violet capsule */
+.rp { position: relative; margin-top: 60px; padding: 30px 22px 22px; border-radius: 26px; text-align: center; background: #FBF8F4; }
+.minis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 22px; }
+.mini { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 14px 12px; border-radius: 16px; background: #fff; }
+.mini svg { width: 100%; aspect-ratio: 1; display: block; }
+.miniLn { fill: none; stroke: #1C1C1E; stroke-width: 3; }
+.mini span { font-size: 13px; font-weight: 500; color: #1C1C1E; }
+.rpH { display: block; margin-top: 2px; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: #1C1C1E; text-wrap: balance; }
+.hi .rpH { letter-spacing: 0; }
+.rpBtn {
+  position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 12px;
+  width: 100%; height: 56px; margin-top: 22px; border-radius: 999px;
+  font-size: 16px; font-weight: 600; color: #fff; background: #5B2EA6; transition: transform .15s;
+}
+.rpBtn:active { transform: scale(.98); }
+.rpBtn > span, .rpBtn > em { position: relative; z-index: 1; }
+.rpFill { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: 0; background: #16A34A; }
+.rpBusy .rpFill { width: 100%; transition: width 2s cubic-bezier(.3,.6,.4,1); }
+.rpDone .rpFill { width: 100%; }
+.rpArrow { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; font-style: normal; color: #5B2EA6; background: #fff; animation: kdArrow 2.4s ease-in-out infinite; }
+@keyframes kdArrow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+.rpBusy .rpArrow, .rpDone .rpArrow { display: none; }
+.rpDone .rpBtn > span::after { content: " ✓"; }
+
+@media (prefers-reduced-motion: reduce) {
+  .line { stroke-dashoffset: 0 !important; animation: none !important; }
+  .pl, .bar i { transition: none !important; }
+  .nudge, .rpArrow, .roll { animation: none !important; }
+}

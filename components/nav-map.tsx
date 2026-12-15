@@ -59,11 +59,16 @@ export const NAV: Record<string, NavGroup> = {
     entries: [
       { label: "My Kundli", hint: "Your birth chart, cast and read", icon: "solar:star-bold-duotone", art: "star", to: "kundli" },
       { label: "AI Jyotishi", hint: "Ask anything about your chart", icon: "solar:eye-scan-bold-duotone", art: "eye", to: "ai", params: { mode: "jyotishi" } },
-      { label: "Talk to Devta", hint: "Sit with your ishta devta", icon: "mdi:temple-hindu", art: "om", to: "ai", params: { mode: "deity" } },
-      { label: "Panchang", hint: "Tithi, nakshatra and the day's muhurat", icon: "solar:calendar-bold-duotone", art: "panchang", to: "panchang" },
+      { label: "Talk to Devta", hint: "Sit with your chosen deity", icon: "mdi:temple-hindu", art: "om", to: "ai", params: { mode: "deity" } },
+      { label: "Panchang", hint: "The lunar day, birth star and good times today", icon: "solar:calendar-bold-duotone", art: "panchang", to: "panchang" },
+      { label: "Hindu Calendar", hint: "Fasts, festivals and every lunar day", icon: "solar:calendar-bold-duotone", art: "sun", to: "calendar" },
+      { label: "Daily Horoscope", hint: "Your day, sign by sign", icon: "solar:star-bold-duotone", art: "sitara", to: "rashifal" },
+      { label: "Transits", hint: "Where the planets are today, and what it means for you", icon: "solar:star-bold-duotone", art: "chakra", to: "transits" },
+      { label: "Horoscope Match", hint: "Match two horoscopes for marriage", icon: "solar:star-bold-duotone", art: "lotus", to: "match" },
+      { label: "Good Day Finder", hint: "The best day for a big step", icon: "solar:calendar-bold-duotone", art: "diya", to: "muhurat" },
       // Consult (talk to a real astrologer) is hidden for now — the screen and
       // route stay; re-add this entry to bring it back.
-      { label: "Naamkaran", hint: "Name a child by its birth nakshatra", icon: "solar:smile-circle-bold-duotone", art: "time", to: "naamkaran" },
+      { label: "Naamkaran", hint: "Name a child by its birth star", icon: "solar:smile-circle-bold-duotone", art: "time", to: "naamkaran" },
     ],
   },
   devotion: {

@@ -13,6 +13,8 @@ type TempleRow = {
   id: string; name: string; deity: string | null; deity_group: string | null;
   location: string | null; timing: string | null; about: string | null;
   tint: string | null; sort: number | null;
+  story: string[] | null; facts: [string, string][] | null;
+  images: { url: string; credit?: string; license?: string; source?: string }[] | null;
 };
 
 // thin burst cache so a busy minute costs one refresh, not hundreds
@@ -25,7 +27,7 @@ export async function GET(req: Request) {
 
   const sb = supabaseAdmin();
   const [{ data: temples }, { data: streams }] = await Promise.all([
-    sb.from("temples").select("id,name,deity,deity_group,location,timing,about,tint,sort").order("sort"),
+    sb.from("temples").select("id,name,deity,deity_group,location,timing,about,tint,sort,story,facts,images").order("sort"),
     sb.from("temple_streams").select("*").order("priority"),
   ]);
 
@@ -44,6 +46,7 @@ export async function GET(req: Request) {
     return {
       id: t.id, name: t.name, deity: t.deity, deityGroup: t.deity_group ?? "other",
       location: t.location, timing: t.timing, about: t.about, tint: t.tint ?? "#4A2472",
+      story: t.story ?? [], facts: t.facts ?? [], images: t.images ?? [],
       live: best
         ? {
             videoId: best.live_video_id!,

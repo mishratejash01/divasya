@@ -1,0 +1,171 @@
+/* Festivals: deity on a dawn sky, samagri as artwork tiles, vidhi as steps,
+   coming-up festivals as a swipe row. Text is black or white, never grey. */
+
+.screen { display: flex; flex-direction: column; height: 100%; background: #fff; }
+
+.head {
+  display: flex; align-items: center; gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 10px;
+  color: #1C1C1E; background: #fff;
+}
+.back { display: grid; place-items: center; margin-left: -4px; color: #1C1C1E; }
+.title { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 500; font-size: 22px; letter-spacing: -0.02em; color: #1C1C1E; }
+
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 18px 0; }
+
+.hi { font-family: var(--font-deva), var(--font-body), sans-serif; letter-spacing: 0 !important; }
+
+/* ---------- hero ---------- */
+.hero { position: relative; height: 470px; border-radius: 26px; overflow: hidden; isolation: isolate; }
+.sky {
+  position: absolute; inset: 0; z-index: -2;
+  background:
+    radial-gradient(90% 55% at 50% 30%, #FFE3A3 0%, rgba(255, 227, 163, 0) 70%),
+    linear-gradient(180deg, #F9A23A 0%, #E2561C 48%, #7A1E10 100%);
+}
+.sun {
+  position: absolute; left: 50%; top: 70px; width: 230px; height: 230px; margin-left: -115px; z-index: -1; border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 246, 214, 0.95) 0%, rgba(255, 214, 120, 0.55) 40%, rgba(255, 190, 90, 0) 70%);
+}
+.deity {
+  position: absolute; left: 50%; top: 26px; width: 250px; margin-left: -125px; z-index: -1;
+  filter: drop-shadow(0 14px 24px rgba(90, 20, 0, 0.35));
+}
+.deityPhoto {
+  position: absolute; left: 50%; top: 34px; width: 200px; height: 200px; margin-left: -100px; z-index: -1;
+  border-radius: 24px; object-fit: cover;
+}
+.chip {
+  position: absolute; left: 14px; top: 14px; display: flex; align-items: center; gap: 6px;
+  padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 500; color: #fff;
+  background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+.chipDot { width: 6px; height: 6px; border-radius: 999px; background: #FFE08A; }
+.glass {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 16px 16px 14px; border-radius: 20px; color: #fff;
+  background: linear-gradient(180deg, rgba(60, 14, 6, 0.35), rgba(40, 8, 4, 0.6));
+  backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.glass h2 { margin: 2px 0 0; font-family: var(--font-display); font-weight: 500; font-size: 26px; line-height: 1.2; letter-spacing: -0.025em; color: #fff; }
+.meta { margin-top: 4px; font-size: 13px; font-weight: 400; line-height: 1.45; color: #fff; }
+.count { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.count > div {
+  padding: 8px 0 7px; border-radius: 13px; text-align: center;
+  background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.count b { display: block; font-size: 22px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #fff; }
+.count small { font-size: 11px; color: #fff; }
+.today { margin-top: 14px; font-size: 15px; font-weight: 500; color: #fff; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.actions button {
+  height: 44px; border-radius: 13px; font-size: 14px; font-weight: 500;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.actions button:active { transform: scale(0.98); }
+.ghost { color: #fff; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28); }
+.solid { color: #7A1E10; background: #FFF6E6; }
+
+.about { margin: 18px 2px 0; font-size: 14px; line-height: 1.6; color: #1C1C1E; }
+
+/* ---------- Samagri / Puja vidhi switch ---------- */
+.seg { display: grid; grid-template-columns: 1fr 1fr; margin-top: 22px; padding: 4px; border-radius: 14px; background: #F2F2F4; }
+.seg button { height: 38px; border-radius: 11px; font-size: 14px; font-weight: 500; color: #1C1C1E; text-align: center; }
+.seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+
+.pane { margin-top: 18px; }
+
+.ringRow { display: flex; align-items: center; gap: 14px; }
+.ringRow b { display: block; font-size: 15px; font-weight: 500; color: #1C1C1E; }
+.ringRow span { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: #1C1C1E; }
+.ring { position: relative; flex-shrink: 0; width: 48px; height: 48px; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke: #F2E3CF; stroke-width: 3.5; }
+.ring circle + circle { stroke: #2F9E5B; stroke-linecap: round; transition: stroke-dashoffset 0.3s; }
+.ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 600; color: #1C1C1E; }
+
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+.tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 12px 6px; border-radius: 16px; background: #FAF7F2; text-align: center;
+  border: 1.5px solid transparent; transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.tile:active { transform: scale(0.96); }
+.tileArt { display: grid; place-items: center; width: 100%; height: 64px; }
+.tileArt img { max-width: 72px; max-height: 64px; object-fit: contain; }
+.tileName { font-size: 12.5px; line-height: 1.3; color: #1C1C1E; }
+.tick {
+  position: absolute; right: 7px; top: 7px; width: 20px; height: 20px; border-radius: 999px;
+  border: 1.5px solid #E2D6C5; background: #fff; display: grid; place-items: center;
+}
+.tile.on { border-color: #9ED7B2; background: #F3FBF6; }
+.tile.on .tick { background: #2F9E5B; border-color: #2F9E5B; }
+.tile.on .tick::after {
+  content: ""; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps li { position: relative; display: flex; gap: 14px; padding-bottom: 18px; }
+.steps li:last-child { padding-bottom: 0; }
+.steps li:not(:last-child)::before {
+  content: ""; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; border-radius: 2px; background: #F2DFC6;
+}
+.stepDot {
+  display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; color: #fff; background: #E2561C;
+}
+.steps b { display: block; padding-top: 5px; font-size: 15px; font-weight: 500; color: #1C1C1E; }
+.steps p { margin: 3px 0 0; font-size: 13.5px; font-weight: 400; line-height: 1.6; color: #1C1C1E; }
+.steps p.solo { padding-top: 5px; margin-top: 0; }
+.emptyPane { font-size: 14px; line-height: 1.6; color: #1C1C1E; }
+
+/* ---------- Coming up ---------- */
+.upHead { display: flex; align-items: baseline; justify-content: space-between; margin-top: 30px; }
+.upHead h3 { margin: 0; font-size: 18px; font-weight: 500; letter-spacing: -0.015em; color: #1C1C1E; }
+.seeAll { display: flex; align-items: center; gap: 3px; font-size: 14px; font-weight: 500; color: #007AFF; }
+
+.row {
+  display: flex; gap: 12px; overflow-x: auto; margin: 14px -18px 0; padding: 0 18px 4px;
+  scroll-snap-type: x mandatory;
+}
+.card {
+  position: relative; flex: 0 0 150px; height: 210px; border-radius: 20px; overflow: hidden; scroll-snap-align: start;
+  background:
+    radial-gradient(80% 55% at 50% 38%, rgba(255, 226, 162, 0.45) 0%, rgba(255, 226, 162, 0) 70%),
+    linear-gradient(170deg, var(--g1) 0%, var(--g2) 100%);
+}
+.card img { position: absolute; left: 50%; top: 26px; width: 140px; margin-left: -70px; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35)); }
+.card::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.55)); }
+.cardDate {
+  position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 500; color: #1C1C1E; background: rgba(255, 255, 255, 0.92);
+}
+.cardName {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2;
+  font-size: 15px; font-weight: 500; line-height: 1.25; color: #fff; letter-spacing: -0.01em;
+}
+
+/* "See all": every upcoming festival as plain rows */
+.list { margin-top: 14px; }
+.listRow { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.listArt {
+  display: grid; place-items: center; flex-shrink: 0; width: 48px; height: 48px; border-radius: 12px; overflow: hidden;
+  background: linear-gradient(170deg, var(--g1) 0%, var(--g2) 100%);
+}
+.listArt img { width: 44px; height: 44px; object-fit: contain; }
+.listName { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; color: #1C1C1E; }
+.listDate { flex-shrink: 0; font-size: 13px; color: #1C1C1E; }
+
+.bottom { height: 8px; }
+
+/* ---------- empty ---------- */
+.empty { display: flex; flex-direction: column; align-items: center; margin-top: 32px; text-align: center; }
+.empty img { width: 144px; height: 144px; object-fit: contain; }
+.empty b { margin-top: 16px; font-size: 16px; font-weight: 500; color: #1C1C1E; }
+.empty p { max-width: 32ch; margin: 6px auto 0; font-size: 14px; line-height: 1.6; color: #1C1C1E; }
+.empty button {
+  margin-top: 18px; height: 46px; padding: 0 22px; border-radius: 14px;
+  font-size: 15px; font-weight: 500; color: #fff; background: #8A1C2B;
+}

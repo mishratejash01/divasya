@@ -1,33 +1,39 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { ArrowRight, CaretLeft, Check, Lock } from "@phosphor-icons/react";
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowRight, BookOpenText, CaretLeft, ChatCircleDots, Check, CheckCircle, Circle, FlowerLotus, HandHeart,
+  Headphones, PencilSimpleLine, Scroll, SunHorizon, Target, type IconProps,
+} from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { DeityGlyph, ScreenHeader } from "../ui";
+import s from "./journeys.module.css";
 
 /* ------------------------------------------------------------------ *
  * Divine Transformation Journeys — structured multi-day sadhana.
  *
  * A journey is a fixed run of days; each day carries a few titled parts
  * whose labels differ by journey (a Hanuman day has a Story, a Gita day
- * a Verse, a Shiva day a Practice). Content is seeded here to show the
- * shape of the feature; progress is kept in component state so marking a
- * day complete moves the ring in real time.
+ * a Verse, a Shiva day a Practice). Each part is a step the devotee marks
+ * as done; completing the day moves the journey on. Progress and ticked
+ * steps are kept on this device.
+ *
+ * Colour carries meaning only: green = completed, red = today (not done
+ * yet), everything else black. Each journey's soft tint is its ground.
  * ------------------------------------------------------------------ */
 
 type Part = { label: string; text: string };
 type Journey = {
   id: string;
   title: string;
-  deva: string; // devanagari subtitle
-  deityId: string; // for the portrait medallion
-  accent: string; // warm, deity-appropriate accent
-  soft: string; // faint wash of the accent
+  name: string; // short name shown on cards and the hero
+  mantra: string; // a short sacred line, in English letters
+  tint: string; // the journey's soft ground
+  line: string; // the progress track on that ground
+  deityId: string; // artwork: /spot/deity-<id>.webp
   days: number;
   promise: string; // one-line invitation
-  mantra: string; // a short sacred line
-  seedDone: number; // days already completed on open
+  seedDone: number; // days already completed on first open
   dayTitles: string[]; // one real title per day
   details: Record<number, Part[]>; // authored parts, 1-indexed
 };
@@ -36,13 +42,13 @@ const JOURNEYS: Journey[] = [
   {
     id: "hanuman",
     title: "21-Day Hanuman Courage",
-    deva: "॥ हनुमान साधना ॥",
+    name: "Hanuman Courage",
+    mantra: "Om Ham Hanumate Namah",
+    tint: "#FDEEE6",
+    line: "#F3CDBE",
     deityId: "hanuman",
-    accent: "#C0561F",
-    soft: "rgba(192,86,31,0.09)",
     days: 21,
     promise: "Three weeks to trade fear for the fearless heart of Bajrangbali.",
-    mantra: "ॐ हं हनुमते नमः",
     seedDone: 4,
     dayTitles: [
       "The First Step of Faith",
@@ -103,13 +109,13 @@ const JOURNEYS: Journey[] = [
   {
     id: "gita",
     title: "28-Day Bhagavad Gita",
-    deva: "॥ श्रीमद्भगवद्गीता ॥",
+    name: "Bhagavad Gita",
+    mantra: "Om Namo Bhagavate Vasudevaya",
+    tint: "#EAF2F8",
+    line: "#C7DCEA",
     deityId: "krishna",
-    accent: "#3E6B8A",
-    soft: "rgba(62,107,138,0.09)",
     days: 28,
     promise: "One verse a day — Krishna's counsel on Kurukshetra, walked into your own life.",
-    mantra: "ॐ नमो भगवते वासुदेवाय",
     seedDone: 0,
     dayTitles: [
       "Arjuna's Doubt, Your Doubt",
@@ -144,31 +150,31 @@ const JOURNEYS: Journey[] = [
     details: {
       1: [
         { label: "Verse", text: "\"Whence has this weakness come upon you at this critical hour?\" (2.2) — Krishna meets Arjuna's collapse not with pity but with a question." },
-        { label: "Podcast", text: "Listen · 'When the Bow Slips from Our Hands' (9 min)" },
+        { label: "Podcast", text: "'When the Bow Slips from Our Hands' (9 min)" },
         { label: "Challenge", text: "Notice the one moment today you want to put your 'bow' down. Stay in it a breath longer." },
         { label: "Journal", text: "What battle am I asking to be excused from? What is it really costing me?" },
       ],
       2: [
         { label: "Verse", text: "\"The wise grieve neither for the living nor the dead. Never was there a time I was not.\" (2.11–12)" },
-        { label: "Podcast", text: "Listen · 'The Part of You Nothing Can Touch' (11 min)" },
+        { label: "Podcast", text: "'The Part of You Nothing Can Touch' (11 min)" },
         { label: "Challenge", text: "When something rattles you today, ask: does this reach the self, or only the surface?" },
         { label: "Journal", text: "Name one thing I feared losing that, looked at closely, was never truly me." },
       ],
       3: [
         { label: "Verse", text: "\"You have a right to your action, never to its fruits.\" (2.47) — the whole Gita folded into a single line." },
-        { label: "Podcast", text: "Listen · 'Nishkaam Karma, in a Traffic Jam' (10 min)" },
+        { label: "Podcast", text: "'Nishkaam Karma, in a Traffic Jam' (10 min)" },
         { label: "Challenge", text: "Do one task today fully, then release the outcome the moment it leaves your hands." },
         { label: "Journal", text: "Where does my peace depend on a result I cannot control?" },
       ],
       4: [
         { label: "Verse", text: "\"As a kindled fire reduces wood to ashes, the fire of knowledge burns all karma to ash.\" (4.37)" },
-        { label: "Podcast", text: "Listen · 'What Understanding Dissolves' (12 min)" },
+        { label: "Podcast", text: "'What Understanding Dissolves' (12 min)" },
         { label: "Challenge", text: "Catch one old story you tell about yourself and question whether it is still true." },
         { label: "Journal", text: "Which belief have I outgrown but still obey out of habit?" },
       ],
       5: [
         { label: "Verse", text: "\"He who works without attachment, offering his deeds to the Divine, is untouched by sin as a lotus leaf by water.\" (5.10)" },
-        { label: "Podcast", text: "Listen · 'The Lotus Leaf Mind' (10 min)" },
+        { label: "Podcast", text: "'The Lotus Leaf Mind' (10 min)" },
         { label: "Challenge", text: "Offer your busiest hour today silently to Krishna before you begin it." },
         { label: "Journal", text: "What would my work feel like if each task were a small offering, not a demand?" },
       ],
@@ -177,13 +183,13 @@ const JOURNEYS: Journey[] = [
   {
     id: "shiva",
     title: "40-Day Shiva Sadhana",
-    deva: "॥ महादेव साधना ॥",
+    name: "Shiva Sadhana",
+    mantra: "Om Namah Shivaya",
+    tint: "#EFEEF7",
+    line: "#D6D3E8",
     deityId: "shiva",
-    accent: "#6E5E8A",
-    soft: "rgba(110,94,138,0.10)",
     days: 40,
     promise: "Forty days of stillness — dissolving, one layer at a time, into the calm of Kailash.",
-    mantra: "ॐ नमः शिवाय",
     seedDone: 0,
     dayTitles: [
       "Stillness", "The Breath", "Letting Go", "The Witness", "Silence",
@@ -198,7 +204,7 @@ const JOURNEYS: Journey[] = [
     details: {
       1: [
         { label: "Theme", text: "Stillness — before the universe stirred, there was Shiva, unmoving. Everything you seek grows in quiet, not in noise." },
-        { label: "Practice", text: "Sit ten minutes without adjusting, without reaching for anything. Let 'ॐ नमः शिवाय' rise and fall on its own." },
+        { label: "Practice", text: "Sit ten minutes without adjusting, without reaching for anything. Let 'Om Namah Shivaya' rise and fall on its own." },
       ],
       2: [
         { label: "Theme", text: "The Breath — Shiva's first gift to a seeker is the breath itself, the bridge between the body and the boundless." },
@@ -220,272 +226,272 @@ const JOURNEYS: Journey[] = [
   },
 ];
 
-/* A small progress ring drawn in the journey's accent. */
-function Ring({ done, total, accent, size = 46 }: { done: number; total: number; accent: string; size?: number }) {
-  const stroke = 3.5;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const pct = total ? done / total : 0;
+/* Each part of a day becomes a step with a plain line icon. */
+const ICON: Record<string, ComponentType<IconProps>> = {
+  Story: BookOpenText, Reflection: ChatCircleDots, Meditation: FlowerLotus, Action: HandHeart,
+  Verse: Scroll, Podcast: Headphones, Challenge: Target, Journal: PencilSimpleLine,
+  Theme: SunHorizon, Practice: FlowerLotus,
+};
+const PART_NAME: Record<string, string> = { Podcast: "Listen" };
+
+/** Reads as plain English: no dot or dash separators. */
+const clean = (t: string) => t.replace(/ · /g, ": ").replace(/ — /g, ", ");
+
+const art = (j: Journey) => `/spot/deity-${j.deityId}.webp`;
+
+/* ---------------- saved progress ---------------- */
+type Saved = { done: Record<string, number>; ticked: Record<string, number[]> };
+const STORE = "divasya.journeys.v1";
+
+function loadSaved(): Saved {
+  const seed: Saved = { done: Object.fromEntries(JOURNEYS.map((j) => [j.id, j.seedDone])), ticked: {} };
+  try {
+    const raw = typeof window !== "undefined" ? window.localStorage.getItem(STORE) : null;
+    if (!raw) return seed;
+    const v = JSON.parse(raw) as Partial<Saved>;
+    return { done: { ...seed.done, ...(v.done ?? {}) }, ticked: v.ticked ?? {} };
+  } catch {
+    return seed;
+  }
+}
+
+/* ---------------- the steps of one day ---------------- */
+function Steps({ parts, ticked, onTick }: {
+  parts: Part[];
+  ticked?: Set<number>;
+  onTick?: (i: number) => void;
+}) {
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line)" strokeWidth={stroke} />
-        <circle
-          cx={size / 2} cy={size / 2} r={r} fill="none"
-          stroke={accent} strokeWidth={stroke} strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - pct)}
-          style={{ transition: "stroke-dashoffset 0.5s ease" }}
-        />
-      </svg>
-      <div className="absolute inset-0 grid place-items-center">
-        <span className="text-[12px] font-medium tnum" style={{ color: accent }}>{done}</span>
-      </div>
-    </div>
+    <ol className={s.steps}>
+      {parts.map((p, i) => {
+        const Ic = ICON[p.label] ?? Circle;
+        const ok = !!ticked?.has(i);
+        return (
+          <li key={p.label + i} className={ok ? s.ok : undefined}>
+            <span className={s.sic}><Ic size={24} /></span>
+            <div>
+              <b>{PART_NAME[p.label] ?? p.label}</b>
+              <p>{clean(p.text)}</p>
+              {onTick && (
+                <button className={s.tick} onClick={() => onTick(i)}>
+                  {ok ? <CheckCircle size={22} weight="fill" className={s.tickOn} /> : <Circle size={22} weight="bold" />}
+                  {ok ? "Done" : "Mark as done"}
+                </button>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
 export function JourneysScreen() {
   const { back, haptic } = useApp();
   const [openId, setOpenId] = useState<string | null>(null);
-  // Progress lives here so "mark complete" moves the ring immediately.
-  const [progress, setProgress] = useState<Record<string, number>>(
-    () => Object.fromEntries(JOURNEYS.map((j) => [j.id, j.seedDone])),
-  );
-  const [expandedDay, setExpandedDay] = useState<number | null>(null);
+  const [saved, setSaved] = useState<Saved>(loadSaved);
+  const [sheetDay, setSheetDay] = useState<number | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const todayRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(STORE, JSON.stringify(saved)); } catch { /* private mode: progress lives for the session */ }
+  }, [saved]);
 
   const journey = openId ? JOURNEYS.find((j) => j.id === openId) ?? null : null;
 
   /* ---------------- LIST ---------------- */
   if (!journey) {
     return (
-      <div className="flex h-full flex-col">
-        <ScreenHeader title="Transformation Journeys" onBack={back} />
-        <div className="flex-1 overflow-y-auto no-scrollbar screen-bottom">
-          <div className="gutter pt-3 lg:mx-auto lg:max-w-2xl">
-            <h2 className="font-display text-[17px] font-medium leading-tight text-ink lg:text-[19px]">Guided sadhana, one day at a time</h2>
-
-            <div className="mt-3.5 space-y-3">
-              {JOURNEYS.map((j) => {
-                const done = progress[j.id];
-                const started = done > 0;
-                return (
-                  <button
-                    key={j.id}
-                    onClick={() => { haptic(8); setOpenId(j.id); setExpandedDay(Math.min(done + 1, j.days)); }}
-                    className="block w-full rounded-xl p-4 text-left card-temple"
-                  >
-                    <div className="flex items-start gap-3.5">
-                      <DeityGlyph deity={{ id: j.deityId, color: j.accent }} size={52} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline gap-2">
-                          <span className="rounded-[5px] px-2 py-0.5 text-[9.5px] font-medium tnum" style={{ background: j.soft, color: j.accent }}>
-                            {j.days} days
-                          </span>
-                          {started && <span className="text-[10px] text-muted tnum">Day {done + 1} of {j.days}</span>}
-                        </div>
-                        <div className="mt-1 font-display text-[19px] font-medium leading-tight text-ink lg:text-[21px]">{j.title}</div>
-                        <div className="mt-0.5 font-deva text-[12px]" style={{ color: j.accent }}>{j.mantra}</div>
-                      </div>
-                      <Ring done={done} total={j.days} accent={j.accent} />
-                    </div>
-
-                    <p className="mt-3 text-[11.5px] leading-relaxed text-muted">{j.promise}</p>
-
-                    <div className="mt-3 flex items-center justify-between">
-                      <span className="text-[10.5px] text-muted">{started ? `${Math.round((done / j.days) * 100)}% complete` : "Not started"}</span>
-                      <span className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[11.5px] btn-saffron">
-                        {started ? "Continue" : "Begin"}
-                        <ArrowRight size={13} weight="bold" />
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+      <div className={s.screen}>
+        <div className={s.head}>
+          <button className={s.ic} onClick={back} aria-label="Back"><CaretLeft size={20} weight="bold" /></button>
+          <b>Journeys</b>
+          <span className={s.ic} />
+        </div>
+        <div className={`${s.scroll} no-scrollbar screen-bottom`}>
+          <div className={s.cards}>
+            {JOURNEYS.map((j) => {
+              const d = saved.done[j.id] ?? 0;
+              const pct = Math.round((d / j.days) * 100);
+              return (
+                <button
+                  key={j.id}
+                  className={s.card}
+                  style={{ "--tint": j.tint, "--line": j.line } as CSSProperties}
+                  onClick={() => { haptic(8); setOpenId(j.id); }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={art(j)} alt="" />
+                  <span className={s.days}>{j.days} days</span>
+                  <b>{j.name}</b>
+                  <p>{clean(j.promise)}</p>
+                  <span className={s.prog}><i style={{ width: `${pct}%` }} /></span>
+                  <span className={s.state}>
+                    {d ? <span className={s.g}>{d} of {j.days} days completed</span> : <span>Not started yet</span>}
+                    <em>{d ? "Continue" : "Begin"}<ArrowRight size={15} weight="bold" /></em>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
     );
   }
 
-  /* ---------------- DETAIL ---------------- */
-  const done = progress[journey.id];
-  const current = Math.min(done + 1, journey.days);
-  const finished = done >= journey.days;
-  const pct = Math.round((done / journey.days) * 100);
+  /* ---------------- ONE JOURNEY ---------------- */
+  const j = journey;
+  const done = saved.done[j.id] ?? 0;
+  const finished = done >= j.days;
+  const today = Math.min(done + 1, j.days);
+  const pct = Math.round((done / j.days) * 100);
+  const key = `${j.id}-${today}`;
+  const parts = j.details[today];
+  const ticked = new Set(saved.ticked[key] ?? []);
+  const ready = finished || !parts || ticked.size >= parts.length;
 
-  const beginToday = () => {
+  const tick = (i: number) => {
     haptic(10);
-    setExpandedDay(current);
+    setSaved((v) => {
+      const t = new Set(v.ticked[key] ?? []);
+      if (t.has(i)) t.delete(i); else t.add(i);
+      return { ...v, ticked: { ...v.ticked, [key]: [...t] } };
+    });
   };
-  const markComplete = () => {
+
+  const complete = () => {
+    if (!ready) {
+      haptic(20);
+      const first = bodyRef.current?.querySelector(`.${s.steps} li:not(.${s.ok})`);
+      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     haptic([12, 40, 12]);
-    setProgress((p) => ({ ...p, [journey.id]: Math.min(p[journey.id] + 1, journey.days) }));
-    setExpandedDay(null);
+    setSaved((v) => ({ ...v, done: { ...v.done, [j.id]: Math.min((v.done[j.id] ?? 0) + 1, j.days) } }));
+    bodyRef.current?.scrollTo({ top: 0 });
   };
+
+  const tapDay = (n: number) => {
+    haptic(6);
+    if (n === today && !finished) {
+      const el = todayRef.current, box = bodyRef.current;
+      if (el && box) box.scrollTo({ top: el.offsetTop - 20, behavior: "smooth" });
+      return;
+    }
+    setSheetDay(n);
+  };
+
+  const weeks: number[][] = [];
+  for (let w = 0; w * 7 < j.days; w++) {
+    const row: number[] = [];
+    for (let n = w * 7 + 1; n <= Math.min(j.days, w * 7 + 7); n++) row.push(n);
+    weeks.push(row);
+  }
+
+  const sheetParts = sheetDay ? j.details[sheetDay] : undefined;
+  const sheetDone = sheetDay != null && sheetDay <= done;
 
   return (
-    <div className="flex h-full flex-col">
-      <ScreenHeader
-        title={journey.title}
-        sub={`${journey.deva} · Day ${current} of ${journey.days}`}
-        onBack={() => { setOpenId(null); setExpandedDay(null); }}
-      />
-
-      <div className="flex-1 overflow-y-auto no-scrollbar screen-bottom">
-        <div className="gutter pt-3 lg:mx-auto lg:max-w-2xl">
-          {/* back-to-list + deity header */}
-          <button onClick={() => { setOpenId(null); setExpandedDay(null); }} className="mb-3 inline-flex items-center gap-1 text-[11px] text-muted">
-            <CaretLeft size={12} weight="bold" /> All journeys
+    <div className={s.screen}>
+      <div ref={bodyRef} className={`${s.scroll} ${s.one} no-scrollbar`} style={{ "--tint": j.tint } as CSSProperties}>
+        <div className={s.hero}>
+          <button className={`${s.ic} ${s.back}`} onClick={() => { setOpenId(null); setSheetDay(null); }} aria-label="All journeys">
+            <CaretLeft size={20} weight="bold" />
           </button>
-
-          <div className="flex items-center gap-3.5 rounded-xl p-4 card-temple">
-            <DeityGlyph deity={{ id: journey.deityId, color: journey.accent }} size={56} />
-            <div className="min-w-0 flex-1">
-              <div className="font-deva text-[13px]" style={{ color: journey.accent }}>{journey.mantra}</div>
-              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full" style={{ background: "var(--line)" }}>
-                <div className="h-full rounded-full" style={{ width: `${pct}%`, background: journey.accent, transition: "width 0.5s ease" }} />
-              </div>
-              <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-muted tnum">
-                <span>{done} of {journey.days} days</span>
-                <span>{pct}%</span>
-              </div>
-            </div>
-          </div>
-
-          {/* day-by-day list */}
-          <h3 className="section-title mb-1 mt-5">Your path</h3>
-          <div>
-            {journey.dayTitles.map((title, i) => {
-              const day = i + 1;
-              const isDone = day <= done;
-              const isCurrent = day === current && !finished;
-              const locked = day > current;
-              const parts = journey.details[day];
-              const expanded = expandedDay === day && !!parts;
-              const openable = !locked && !!parts;
-
-              return (
-                <div key={day} className="flex gap-3">
-                  {/* timeline rail — the node and the line to the next day */}
-                  <div className="flex flex-col items-center">
-                    {isDone ? (
-                      /* a completed day — a polished gilded bead, gold-rimmed and glowing */
-                      <span
-                        className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white"
-                        style={{
-                          background: `radial-gradient(circle at 34% 28%, rgba(255,255,255,0.55), ${journey.accent})`,
-                          border: "1.5px solid rgba(185,138,46,0.8)",
-                          boxShadow: `0 0 0 2px ${journey.soft}, 0 2px 7px ${journey.accent}59`,
-                        }}
-                      >
-                        <Check size={12} weight="bold" />
-                      </span>
-                    ) : isCurrent ? (
-                      /* today — a lit node with a soft breathing halo */
-                      <span className="relative grid h-8 w-8 shrink-0 place-items-center">
-                        <motion.span
-                          className="absolute inset-0 rounded-full"
-                          style={{ border: `1.5px solid ${journey.accent}` }}
-                          animate={{ scale: [1, 1.4, 1], opacity: [0.65, 0, 0.65] }}
-                          transition={{ duration: 1.9, repeat: Infinity, ease: "easeInOut" }}
-                        />
-                        <span
-                          className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-medium tnum"
-                          style={{
-                            background: `radial-gradient(circle at 34% 28%, #fff, ${journey.soft})`,
-                            color: journey.accent,
-                            border: `2px solid ${journey.accent}`,
-                            boxShadow: `0 0 9px ${journey.accent}66`,
-                          }}
-                        >
-                          {day}
-                        </span>
-                      </span>
-                    ) : (
-                      /* a day yet to come */
-                      <span
-                        className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] tnum"
-                        style={{ background: "var(--surface-2)", color: "var(--muted-2)", border: "1px solid var(--line)" }}
-                      >
-                        {locked ? <Lock size={11} weight="fill" /> : day}
-                      </span>
-                    )}
-                    {day < journey.dayTitles.length && (
-                      <span
-                        className="w-[2px] flex-1 rounded-full"
-                        style={{ minHeight: 16, background: isDone ? journey.accent : "var(--line)", opacity: isDone ? 0.4 : 1 }}
-                      />
-                    )}
-                  </div>
-
-                  {/* the day itself */}
-                  <div className="min-w-0 flex-1 pb-2">
-                    <button
-                      onClick={() => { if (openable) { haptic(6); setExpandedDay(expanded ? null : day); } }}
-                      disabled={!openable}
-                      className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors disabled:cursor-default"
-                      style={isCurrent ? { background: journey.soft } : undefined}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[9.5px] uppercase tracking-[0.12em] text-[var(--muted-2)] tnum">Day {day}</span>
-                          {isCurrent && <span className="rounded-[3px] px-1.5 py-px text-[8.5px] btn-saffron">Today</span>}
-                        </div>
-                        <div className={`mt-0.5 text-[13.5px] leading-tight ${locked ? "text-[var(--muted-2)]" : "text-ink"} ${isDone ? "font-normal" : "font-medium"}`}>
-                          {title}
-                        </div>
-                      </div>
-                      {parts && !expanded && (
-                        <span className="mt-0.5 hidden shrink-0 text-[9.5px] text-[var(--muted-2)] sm:block">
-                          {parts.map((p) => p.label).join(" · ")}
-                        </span>
-                      )}
-                    </button>
-
-                    {/* expanded parts */}
-                    {expanded && parts && (
-                      <div className="mt-1.5 pr-1">
-                        <div className="space-y-3 rounded-xl p-3.5" style={{ background: "var(--surface)", border: "1px solid var(--line-gold)" }}>
-                          {parts.map((p) => (
-                            <div key={p.label}>
-                              <div className="eyebrow" style={{ color: journey.accent }}>{p.label}</div>
-                              <p className="mt-1 text-[12px] leading-relaxed text-ink">{p.text}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={art(j)} alt="" />
+          <h1>{j.name}</h1>
+          <p className={s.mantra}>{j.mantra}</p>
+          <div className={s.meter}>
+            <span className={`${s.prog} ${s.big}`}><i style={{ width: `${pct}%` }} /></span>
+            <p><b>{done} of {j.days}</b> days completed</p>
           </div>
         </div>
-      </div>
 
-      {/* sticky practice CTA */}
-      <div
-        className="shrink-0 gutter above-tabbar pt-2.5"
-        style={{ background: "var(--surface)", borderTop: "1px solid var(--line)" }}
-      >
-        <div className="lg:mx-auto lg:max-w-2xl">
+        <div ref={todayRef} className={s.todayhead}>
           {finished ? (
-            <div className="w-full rounded-2xl py-3.5 text-center text-[12.5px] font-medium" style={{ background: journey.soft, color: journey.accent }}>
-              Journey complete · {journey.days} days of sadhana 🙏
-            </div>
-          ) : expandedDay === current ? (
-            <button onClick={markComplete} className="w-full rounded-2xl py-3.5 text-[12.5px] btn-saffron">
-              Mark Day {current} complete
-            </button>
+            <>
+              <h2>Journey complete</h2>
+              <p className={s.ttl}>All {j.days} days completed</p>
+            </>
           ) : (
-            <button onClick={beginToday} className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[12.5px] btn-saffron">
-              Begin today's practice
-              <ArrowRight size={15} weight="bold" />
-            </button>
+            <>
+              <h2>Day {today}</h2>
+              <p className={s.ttl}>{j.dayTitles[today - 1]}</p>
+            </>
           )}
         </div>
+        {!finished && (parts
+          ? <Steps parts={parts} ticked={ticked} onTick={tick} />
+          : <p className={s.soon}>The reading for this day is being written. Sit quietly with today&apos;s title, and come back tomorrow.</p>)}
+
+        {/* the path, week by week: green = completed, red ring = today, plain number = coming up */}
+        <h3 className={s.h}>Your path</h3>
+        <div className={s.weeks}>
+          {weeks.map((row, w) => (
+            <div key={w} className={s.week}>
+              <span>Week {w + 1}</span>
+              <div>
+                {row.map((n) => {
+                  const st = n <= done ? s.done : n === today && !finished ? s.today : "";
+                  return (
+                    <button key={n} className={`${s.dot} ${st}`} onClick={() => tapDay(n)} aria-label={`Day ${n}`}>
+                      {n <= done ? <Check size={14} weight="bold" /> : n}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className={s.key}>
+          <span><i className={s.done} />Done</span>
+          <span><i className={s.today} />Today</span>
+        </div>
       </div>
+
+      <div className={`${s.foot} above-tabbar`}>
+        {finished ? (
+          <p className={s.fin}>{j.days} days of practice completed</p>
+        ) : (
+          <button className={`${s.cta} ${ready ? "" : s.wait}`} onClick={complete}>
+            {ready ? `Complete day ${today}` : `Finish the steps to complete day ${today}`}
+          </button>
+        )}
+      </div>
+
+      {/* a past or coming day, read in a sheet */}
+      <AnimatePresence>
+        {sheetDay != null && (
+          <motion.div
+            className={s.sheet}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
+            onClick={() => setSheetDay(null)}
+          >
+            <motion.div
+              className={s.sheetbox}
+              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 32, stiffness: 320 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <i className={s.grab} />
+              <div className={`${s.sbody} no-scrollbar`}>
+                <span className={s.sday}>Day {sheetDay}</span>
+                <h2>{j.dayTitles[sheetDay - 1]}</h2>
+                {sheetDone ? (
+                  <>
+                    <p className={`${s.sst} ${s.g}`}>Completed</p>
+                    {sheetParts && <Steps parts={sheetParts} />}
+                  </>
+                ) : (
+                  <p className={s.sst}>Opens after day {sheetDay - 1} is completed</p>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

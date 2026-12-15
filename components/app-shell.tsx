@@ -49,6 +49,14 @@ const SCREEN_LOADERS = {
   vastu: () => import("./screens/vastu"),
   naamkaran: () => import("./screens/naamkaran"),
   devotion: () => import("./screens/devotion"),
+  panchang: () => import("./screens/panchang"),
+  festivals: () => import("./screens/festivals"),
+  library: () => import("./screens/library"),
+  match: () => import("./screens/match"),
+  muhurat: () => import("./screens/muhurat"),
+  transits: () => import("./screens/transits"),
+  calendar: () => import("./screens/calendar"),
+  rashifal: () => import("./screens/rashifal"),
 };
 
 // while a chunk is still on its way: the plain page ground, no spinner
@@ -78,9 +86,14 @@ const JyotishiScreen = lazyScreen(SCREEN_LOADERS.jyotishi, (m) => m.JyotishiScre
 const ConsultScreen = lazyScreen(SCREEN_LOADERS.consult, (m) => m.ConsultScreen);
 const ConsultChatScreen = lazyScreen(SCREEN_LOADERS.consult, (m) => m.ConsultChatScreen);
 const MoreScreen = lazyScreen(SCREEN_LOADERS.more, (m) => m.MoreScreen);
-const PanchangScreen = lazyScreen(SCREEN_LOADERS.content, (m) => m.PanchangScreen);
-const FestivalsScreen = lazyScreen(SCREEN_LOADERS.content, (m) => m.FestivalsScreen);
-const LibraryScreen = lazyScreen(SCREEN_LOADERS.content, (m) => m.LibraryScreen);
+const PanchangScreen = lazyScreen(SCREEN_LOADERS.panchang, (m) => m.PanchangScreen);
+const FestivalsScreen = lazyScreen(SCREEN_LOADERS.festivals, (m) => m.FestivalsScreen);
+const LibraryScreen = lazyScreen(SCREEN_LOADERS.library, (m) => m.LibraryScreen);
+const MatchScreen = lazyScreen(SCREEN_LOADERS.match, (m) => m.MatchScreen);
+const MuhuratScreen = lazyScreen(SCREEN_LOADERS.muhurat, (m) => m.MuhuratScreen);
+const TransitsScreen = lazyScreen(SCREEN_LOADERS.transits, (m) => m.TransitsScreen);
+const CalendarScreen = lazyScreen(SCREEN_LOADERS.calendar, (m) => m.CalendarScreen);
+const RashifalScreen = lazyScreen(SCREEN_LOADERS.rashifal, (m) => m.RashifalScreen);
 const SandeshScreen = lazyScreen(SCREEN_LOADERS.content, (m) => m.SandeshScreen);
 const HiddenSacredScreen = lazyScreen(SCREEN_LOADERS.sacred, (m) => m.HiddenSacredScreen);
 const VastuScreen = lazyScreen(SCREEN_LOADERS.vastu, (m) => m.VastuScreen);
@@ -157,6 +170,11 @@ function Screen() {
     case "puja": return <PujaScreen />;
     case "temple": return <TempleScreen />;
     case "sandesh": return <SandeshScreen />;
+    case "match": return <MatchScreen />;
+    case "muhurat": return <MuhuratScreen />;
+    case "transits": return <TransitsScreen />;
+    case "calendar": return <CalendarScreen />;
+    case "rashifal": return <RashifalScreen />;
     case "signin": return <LoginScreen />;
     default: return <HomeScreen />;
   }

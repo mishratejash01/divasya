@@ -1,17 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { portalRoot } from "../portal-root";
 import { motion, AnimatePresence } from "framer-motion";
-import { Bank, Check, FunnelSimple, MagnifyingGlass, MapPin, Play, Plus, ShieldCheck, VideoCamera, X } from "@phosphor-icons/react";
+import {
+  ArrowRight, Bank, CalendarBlank, CalendarCheck, CaretDown, CaretLeft, Check, CheckCircle, ClipboardText,
+  HandsPraying, ImageSquare, MagnifyingGlass, MapPin, Star, Trash, UserPlus, VideoCamera, WhatsappLogo, X, YoutubeLogo,
+} from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { ScreenHeader, FilterChips, cx } from "../ui";
-import { PageHeader } from "../page-header";
+import { cx } from "../ui";
 import { logEvent } from "@/lib/chat";
 import { supabaseBrowser } from "@/lib/supabase";
 import { money } from "@/lib/shop";
 import { bell, conch } from "@/lib/sound";
+import s from "./devotion.module.css";
 
 // ---------------------------------------------------------------- types
 // The wire shapes served by /api/devotion/catalog — real DevPunya products.
@@ -25,16 +26,63 @@ type Addon = { id: number; name: string; price: number; description: string | nu
 type Catalog = { pujas: Product[]; chadawa: Product[]; savedPhone: string | null };
 type Member = { name: string; gotra: string };
 
-const fmtEventDate = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : null;
+const THALI = "/mandir/aarti-thali.webp";
+const MARIGOLD = "/mandir/flowers/marigold.webp";
 
-function OmTile({ size = 48 }: { size?: number }) {
-  return (
-    <div className="grid shrink-0 place-items-center rounded-xl font-display"
-      style={{ width: size, height: size, background: "var(--surface-2)", border: "1px solid var(--line-gold)", color: "var(--bhagwa-deep)", fontSize: Math.round(size * 0.44) }}>
-      ॐ
-    </div>
-  );
+/** The event date split for the calendar leaf and the date line. */
+function eventDate(iso: string | null) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return {
+    day: d.getDate(),
+    month: d.toLocaleDateString("en-IN", { month: "short" }),
+    weekday: d.toLocaleDateString("en-IN", { weekday: "short" }),
+    date: d,
+  };
+}
+
+/** "Sun, 20 Dec" */
+const shortDate = (e: NonNullable<ReturnType<typeof eventDate>>) => `${e.weekday}, ${e.day} ${e.month}`;
+
+/** Whole days from today to the event, or null once it has passed. */
+function daysLeft(iso: string | null): number | null {
+  const e = eventDate(iso);
+  if (!e) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const day = new Date(e.date); day.setHours(0, 0, 0, 0);
+  const n = Math.round((day.getTime() - today.getTime()) / 86400000);
+  return n >= 0 ? n : null;
+}
+const leftLabel = (n: number) => (n === 0 ? "Last day today" : n === 1 ? "1 day left" : `${n} days left`);
+
+const placeOf = (p: Product) => [p.mandir, p.location].filter(Boolean).join(", ");
+
+/**
+ * How many sankalp names a package takes, read from its name or description
+ * ("Couple", "Family (4 members)"…). Unknown packages keep the old limit of 6.
+ */
+function pkgSize(x: Pkg): { max: number; known: boolean } {
+  const t = `${x.name} ${x.description ?? ""}`.toLowerCase();
+  const n = t.match(/(\d+)\s*(person|persons|people|member|members|name|names|devotee|devotees)/);
+  if (n) return { max: Math.min(Math.max(Number(n[1]), 1), 6), known: true };
+  if (/individual|single|solo|\bself\b/.test(t)) return { max: 1, known: true };
+  if (/couple|\bjodi\b|husband|wife/.test(t)) return { max: 2, known: true };
+  if (/joint/.test(t)) return { max: 6, known: true };
+  if (/family|parivar/.test(t)) return { max: 4, known: true };
+  return { max: 6, known: false };
+}
+
+/** Offering artwork when the temple partner sends no picture of its own. */
+function addonArt(name: string): string {
+  const t = name.toLowerCase();
+  if (/bel|bilva/.test(t)) return "/mandir/flowers/belpatra.webp";
+  if (/deep|diya|dia\b|lamp|jyot/.test(t)) return "/illustrations/diya.png";
+  if (/lotus|kamal/.test(t)) return "/mandir/flowers/lotus.webp";
+  if (/tulsi/.test(t)) return "/mandir/flowers/tulsi.webp";
+  if (/rose|gulab/.test(t)) return "/mandir/flowers/rose.webp";
+  if (/phool|flower|mala|garland|pushp/.test(t)) return MARIGOLD;
+  return THALI;
 }
 
 /** Razorpay's checkout script, fetched once and only when it is needed. */
@@ -43,11 +91,11 @@ function loadRazorpay(): Promise<boolean> {
     if (typeof window === "undefined") return resolve(false);
     const w = window as unknown as { Razorpay?: unknown };
     if (w.Razorpay) return resolve(true);
-    const s = document.createElement("script");
-    s.src = "https://checkout.razorpay.com/v1/checkout.js";
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.body.appendChild(s);
+    const sc = document.createElement("script");
+    sc.src = "https://checkout.razorpay.com/v1/checkout.js";
+    sc.onload = () => resolve(true);
+    sc.onerror = () => resolve(false);
+    document.body.appendChild(sc);
   });
 }
 
@@ -55,7 +103,6 @@ async function authToken(): Promise<string | null> {
   const { data } = await supabaseBrowser().auth.getSession();
   return data.session?.access_token ?? null;
 }
-
 
 /* ---------------- Puja + Chadhava (real DevPunya bookings) ---------------- */
 export function PujaScreen() {
@@ -84,101 +131,133 @@ export function PujaScreen() {
 
   const list = tab === "puja" ? cat?.pujas : cat?.chadawa;
 
+  const openBooking = (p: Product) => {
+    haptic(10);
+    // A booking is a paid order tied to an account: the checkout route needs a
+    // bearer token, so a guest who filled the whole page would only discover
+    // that at the payment step. Ask here.
+    if (!user) { go("signin"); return; }
+    setSel({ kind: tab, product: p });
+  };
+
   return (
-    <div className="flex h-full flex-col">
-      <ScreenHeader title="Online Puja & Chadhava" onBack={back} />
+    <div className={s.pj}>
+      <div className={s.head}>
+        <button onClick={back} aria-label="Back" className={s.headBack}><CaretLeft size={22} weight="bold" /></button>
+        <div className={s.headTitle}>Online Puja</div>
+        <button onClick={() => go("orders")} aria-label="My orders" className={s.headBtn}><ClipboardText size={22} /></button>
+      </div>
 
-      <FilterChips
-        chips={[{ id: "puja", label: "Pujas" }, { id: "chadhava", label: "e-Chadhava" }]}
-        active={tab}
-        onSelect={(id) => setTab(id as "puja" | "chadhava")}
-      />
+      {/* Pujas / Chadhava: two artwork tiles */}
+      <div className={s.tiles}>
+        {([["puja", "Pujas", THALI], ["chadhava", "Chadhava", MARIGOLD]] as const).map(([id, label, art]) => (
+          <button key={id} onClick={() => { haptic(6); setTab(id); }} className={cx(s.tile, tab === id && s.tileOn)}>
+            <b>{label}</b>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={art} alt="" />
+          </button>
+        ))}
+      </div>
 
-      <div className="flex-1 overflow-y-auto gutter pt-1 screen-bottom no-scrollbar">
+      <div className={cx(s.scroll, "no-scrollbar")}>
         {/* loading */}
-        {!cat && !loadErr && (
-          <div className="pt-2">
-            {[0, 1].map((i) => (
-              <div key={i} className="mb-3 h-24 w-full rounded-xl shimmer" style={{ background: "var(--surface-2)" }} />
-            ))}
-          </div>
-        )}
+        {!cat && !loadErr && [0, 1].map((i) => <div key={i} className={cx(s.skel, "shimmer")} />)}
 
         {/* the catalog could not be reached at all */}
         {loadErr && (
-          <div className="pt-6 text-center">
-            <div className="text-[12.5px] text-ink">The temple catalog could not load.</div>
-            <p className="mx-auto mt-1 measure text-[11px] leading-relaxed text-muted">
-              Check your connection and try again. Nothing has been booked or charged.
-            </p>
-            <button onClick={loadCatalog} className="mt-3 rounded-full px-4 py-2 text-[11.5px] btn-saffron">Try again</button>
+          <div className={s.msg}>
+            <b>The temple list could not load</b>
+            <p>Check your connection and try again. Nothing has been booked or charged.</p>
+            <button onClick={loadCatalog} className={s.msgBtn}>Try again</button>
           </div>
         )}
 
         {/* honest empty state — real events only, never demo data */}
         {cat && list && list.length === 0 && (
-          <div className="pt-6 text-center">
-            <OmTile size={44} />
-            <div className="mt-3 text-[12.5px] text-ink">
-              {tab === "puja" ? "No upcoming pujas right now" : "No chadhava offerings right now"}
-            </div>
-            <p className="mx-auto mt-1 measure text-[11px] leading-relaxed text-muted">
-              Temple events are added through the year. Check back soon, or explore the other tab.
-            </p>
+          <div className={s.msg}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={tab === "puja" ? THALI : MARIGOLD} alt="" />
+            <b>{tab === "puja" ? "No upcoming pujas right now" : "No chadhava offerings right now"}</b>
+            <p>Temple events are added through the year. Check back soon, or look at {tab === "puja" ? "Chadhava" : "Pujas"}.</p>
           </div>
         )}
 
         {/* event cards */}
         {cat && list && list.length > 0 && (
-          <div className="pt-2 lg:grid lg:grid-cols-3 lg:gap-3 xl:grid-cols-4">
+          <div className={s.list}>
             {list.map((p) => {
-              // pujas price by package, chadhawa by its cheapest offering
+              // pujas price by package, chadhava by its cheapest offering
               const prices = [...p.packages, ...p.offerings].map((x) => Number(x.price)).filter((n) => n > 0);
               const from = prices.length ? Math.min(...prices) : null;
-              const date = fmtEventDate(p.startingAt);
+              const ev = eventDate(p.startingAt);
+              const left = daysLeft(p.startingAt);
+              const img = p.image ?? p.images?.[0] ?? null;
+              const place = placeOf(p);
               return (
-                <button
-                  key={p.id}
-                  onClick={() => {
-                    haptic(10);
-                    // A booking is a paid order tied to an account: the checkout
-                    // route needs a bearer token, so a guest who filled the whole
-                    // sheet would only discover that at the payment step. Ask here.
-                    if (!user) { go("signin"); return; }
-                    setSel({ kind: tab, product: p });
-                  }}
-                  className="flex w-full items-center gap-3 py-2.5 text-left transition-colors lg:flex-col lg:items-start lg:gap-3 lg:rounded-xl lg:border lg:border-[var(--tile-line)] lg:p-4 lg:hover:bg-[var(--surface-2)]"
-                >
-                  {p.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.image} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover lg:h-32 lg:w-full" />
-                  ) : (
-                    <OmTile />
-                  )}
-                  <div className="min-w-0 flex-1 lg:w-full lg:flex-none">
-                    <div className="line-clamp-2 text-[12.5px] font-medium leading-snug text-ink lg:text-[14px]">{p.name}</div>
-                    <div className="mt-0.5 truncate text-[10.5px] text-muted lg:text-[12px]">
-                      {[p.mandir ?? undefined, p.location ?? undefined].filter(Boolean).join(" · ")}
-                    </div>
-                    {(date || p.tithi) && (
-                      <div className="mt-0.5 truncate text-[10px] text-gold lg:text-[11.5px]">
-                        {[date, p.tithi ?? undefined].filter(Boolean).join(" · ")}
-                      </div>
+                <div key={p.id} className={s.card} role="button" tabIndex={0} onClick={() => openBooking(p)}
+                  onKeyDown={(e) => { if (e.key === "Enter") openBooking(p); }}>
+                  <div className={s.img}>
+                    {img ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={img} alt="" loading="lazy" />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <span className={s.imgArt}><img src={tab === "puja" ? THALI : MARIGOLD} alt="" /></span>
+                    )}
+                    {ev && (
+                      <span className={s.cal}>
+                        <span className={s.calTop}><i /><i />{ev.month}</span>
+                        <b>{ev.day}</b>
+                        <span className={s.calWd}>{ev.weekday}</span>
+                      </span>
                     )}
                   </div>
-                  <span className="shrink-0 rounded-[6px] px-3.5 py-2 text-[11px] btn-saffron lg:mt-1 lg:w-full lg:py-2.5 lg:text-center lg:text-[13px]">
-                    {from != null ? `from ${money(from)}` : "Book"}
-                  </span>
-                </button>
+                  <div className={s.body}>
+                    <div className={s.name}>{p.name}</div>
+                    {p.rating != null && p.rating > 0 && (
+                      <div className={s.rate}><Star size={15} weight="fill" /><b>{Number(p.rating).toFixed(1)}</b> rated by devotees</div>
+                    )}
+                    {place && <div className={s.meta}><MapPin size={17} />{place}</div>}
+                    {(ev || p.tithi) && (
+                      <div className={s.meta}><CalendarBlank size={17} />{[ev ? shortDate(ev) : null, p.tithi].filter(Boolean).join(", ")}</div>
+                    )}
+                    <div className={s.gets}>
+                      <span><CheckCircle size={16} weight="fill" />In your name</span>
+                      <span><CheckCircle size={16} weight="fill" />Video on WhatsApp</span>
+                      <span><CheckCircle size={16} weight="fill" />Temple pandits</span>
+                    </div>
+                    <div className={s.foot}>
+                      <div className={s.from}>
+                        {from != null && <><span>Starting from</span><b>{money(from)}</b></>}
+                      </div>
+                      <div className={s.act}>
+                        <span className={s.book}>{tab === "puja" ? "Book puja" : "Offer"}</span>
+                        {left != null && <span className={s.left}>{leftLabel(left)}</span>}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               );
             })}
           </div>
+        )}
+
+        {cat && (
+          <section className={s.cta}>
+            <div className={s.ctaTxt}>
+              <h3>Not sure which puja is right for you?</h3>
+              <p>AI Jyotishi reads your birth chart and suggests the puja that fits what you are going through.</p>
+              <button onClick={() => go("ai")} className={s.ctaBtn}>Ask AI Jyotishi<ArrowRight size={15} weight="bold" /></button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={THALI} alt="" />
+          </section>
         )}
       </div>
 
       <AnimatePresence>
         {sel && (
-          <BookingSheet
+          <BookingPage
             kind={sel.kind}
             product={sel.product}
             savedPhone={cat?.savedPhone ?? null}
@@ -192,8 +271,8 @@ export function PujaScreen() {
   );
 }
 
-/* ---------------- booking sheet ---------------- */
-function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone }: {
+/* ---------------- booking page ---------------- */
+function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone }: {
   kind: "puja" | "chadhava";
   product: Product;
   savedPhone: string | null;
@@ -209,7 +288,7 @@ function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone 
   const [step, setStep] = useState<"form" | "paying" | "done">("form");
   const [pkgId, setPkgId] = useState<number | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
-  const [members, setMembers] = useState<Member[]>([{ name: defaultName, gotra: "Kashyap" }]);
+  const [members, setMembers] = useState<Member[]>([{ name: defaultName, gotra: "" }]);
   const [phone, setPhone] = useState(savedPhone ?? "");
   const [wish, setWish] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -246,24 +325,46 @@ function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone 
   }, [apiKind, product]);
 
   const p = detail?.product ?? product;
-  const extras: Pkg[] | Addon[] = kind === "chadhava" ? p.offerings : (detail?.addons ?? []);
+  const extras: (Pkg | Addon)[] = kind === "chadhava" ? p.offerings : (detail?.addons ?? []);
   const pkg = p.packages.find((x) => x.id === pkgId) ?? p.packages[0] ?? null;
+  const maxMembers = pkg ? pkgSize(pkg).max : 6;
   // Number() on every price: an upstream API that returns "891" as text would
   // otherwise turn + into concatenation and the total into a monster.
   const extrasTotal = [...picked].reduce((n, id) => {
-    const e = (extras as { id: number; price: number }[]).find((x) => x.id === id);
+    const e = extras.find((x) => x.id === id);
     return n + (Number(e?.price) || 0);
   }, 0);
   const total = (Number(pkg?.price) || 0) + extrasTotal;
+  const payable = useWallet ? Math.max(0, total - walletBal) : total;
 
   const phoneOk = /^\d{10}$/.test(phone.replace(/\D/g, "").slice(-10));
   const membersOk = members.length >= 1 && members.every((m) => m.name.trim());
-  // chadhawa has no packages: the devotee picks offerings, at least one
+  // chadhava has no packages: the devotee picks offerings, at least one
   const needsPick = kind === "chadhava" && p.packages.length === 0;
   const ready = phoneOk && membersOk && (p.packages.length === 0 || pkg != null) && (!needsPick || picked.size > 0);
 
-  const toggle = (id: number) =>
-    setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // "Best value": the lowest price per name, when the sizes are known
+  const perHead = p.packages.map((x) => {
+    const z = pkgSize(x);
+    return z.known && z.max > 1 ? Number(x.price) / z.max : null;
+  });
+  const known = perHead.filter((v): v is number => v != null);
+  const bestIdx = p.packages.length >= 3 && known.length >= 2 ? perHead.indexOf(Math.min(...known)) : -1;
+
+  const ev = eventDate(p.startingAt);
+  const img = p.image ?? p.images?.[0] ?? null;
+  const place = placeOf(p);
+
+  const toggle = (id: number) => {
+    haptic(6);
+    setPicked((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  };
+  const choosePkg = (x: Pkg) => {
+    haptic(6);
+    setPkgId(x.id);
+    const max = pkgSize(x).max;
+    setMembers((ms) => (ms.length > max ? ms.slice(0, max) : ms));
+  };
 
   async function pay() {
     setErr(null);
@@ -287,7 +388,8 @@ function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone 
           productId: p.id,
           packageId: pkg?.id ?? 0,
           addonIds: [...picked],
-          sankalp: members.map((m) => ({ name: m.name.trim(), gotra: m.gotra.trim() || "—" })),
+          // an unknown gotra is traditionally taken as Kashyap
+          sankalp: members.map((m) => ({ name: m.name.trim(), gotra: m.gotra.trim() || "Kashyap" })),
           phone,
           wish: wish.trim() || undefined,
           useWallet,
@@ -299,7 +401,7 @@ function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone 
           sign_in_required: "Please sign in to book.",
           payment_not_configured: "Payment is being switched on. Please try again shortly.",
           product_not_found: "This event is no longer available.",
-          package_not_found: "That package is no longer available. Reopen and pick again.",
+          package_not_found: "That package is no longer available. Go back and pick again.",
           devpunya_error: "The temple partner could not take the booking just now. Nothing was charged.",
         };
         throw new Error(friendly[d.error as string] ?? "The booking could not start. Nothing was charged.");
@@ -324,10 +426,10 @@ function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone 
         amount: d.amount * 100,
         currency: d.currency,
         name: "Divasya",
-        description: `${p.name} · ${d.orderNo}`,
+        description: `${p.name}, ${d.orderNo}`,
         order_id: d.rzpOrderId,
         prefill: { name: members[0].name, contact: phone },
-        theme: { color: "#F26B0F" },
+        theme: { color: "#8A1C2B" },
         modal: { ondismiss: () => setStep("form") },
         handler: async (res: Record<string, string>) => {
           const v = await fetch("/api/devotion/verify", {
@@ -340,7 +442,7 @@ function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone 
             haptic([15, 40, 15]);
             logEvent("puja_booking", { item: p.name, price: d.amount, kind: apiKind });
           } else {
-            setErr("Payment received; confirmation is on its way. Check My Orders in a minute.");
+            setErr("Payment received. Confirmation is on its way, check My Orders in a minute.");
             setStep("form");
           }
         },
@@ -352,179 +454,198 @@ function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone 
     }
   }
 
-  return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="absolute inset-0 z-50 flex items-end" style={{ background: "rgba(0,0,0,0.42)" }}
-      onClick={() => step !== "paying" && onClose()}>
-      <motion.div initial={{ y: 80 }} animate={{ y: 0 }} onClick={(e) => e.stopPropagation()}
-        className="max-h-[88%] w-full overflow-y-auto rounded-t-3xl p-4 no-scrollbar lg:mx-auto lg:max-w-[560px]"
-        style={{ background: "var(--surface)", borderTop: "1px solid var(--line-gold)", paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 22px)" }}>
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full" style={{ background: "var(--line-strong)" }} />
+  const pkgLabel = pkg ? pkg.name + (picked.size ? " and offerings" : "") : picked.size ? `${picked.size} offering${picked.size > 1 ? "s" : ""}` : "Choose offerings";
 
-        {step === "form" && (
-          <>
-            <div className="flex items-start gap-3">
-              {p.image ? (
+  return (
+    <motion.div className={s.bk} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }}
+      transition={{ duration: 0.22 }}>
+      {step === "form" && (
+        <>
+          <div className={cx(s.bkScroll, "no-scrollbar")}>
+            <div className={s.hero}>
+              {img ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                <img src={img} alt="" />
               ) : (
-                <OmTile size={56} />
+                // eslint-disable-next-line @next/next/no-img-element
+                <span className={s.imgArt}><img src={kind === "puja" ? THALI : MARIGOLD} alt="" /></span>
               )}
-              <div className="min-w-0 flex-1">
-                <div className="text-[13.5px] font-medium leading-snug text-ink">{p.name}</div>
-                <div className="mt-0.5 text-[10.5px] text-muted">
-                  {[p.mandir ?? undefined, p.location ?? undefined].filter(Boolean).join(" · ")}
-                </div>
-                {(fmtEventDate(p.startingAt) || p.tithi) && (
-                  <div className="mt-0.5 text-[10px] text-gold">
-                    {[fmtEventDate(p.startingAt), p.tithi ?? undefined].filter(Boolean).join(" · ")}
-                  </div>
-                )}
-              </div>
+              <button onClick={onClose} aria-label="Back" className={s.fab}><CaretLeft size={20} weight="bold" /></button>
             </div>
 
-            {!detail && (
-              <div className="mt-4 h-16 w-full rounded-xl shimmer" style={{ background: "var(--surface-2)" }} />
-            )}
-
-            {/* package tiers */}
-            {detail && p.packages.length > 0 && (
-              <div className="mt-4">
-                <div className="eyebrow text-muted">Package</div>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                  {p.packages.map((x) => (
-                    <button key={x.id} onClick={() => setPkgId(x.id)}
-                      className={cx("rounded-xl px-3 py-2.5 text-left", pkgId === x.id ? "btn-saffron" : "surface")}>
-                      <div className="text-[11.5px] font-medium leading-tight">{x.name}</div>
-                      <div className={cx("tnum mt-0.5 text-[12.5px]", pkgId === x.id ? "" : "text-gold")}>{money(x.price)}</div>
-                    </button>
-                  ))}
+            <div className={s.bkBody}>
+              {(ev || p.tithi) && (
+                <div className={s.chips}>
+                  {ev && <span><CalendarBlank size={14} />{shortDate(ev)}</span>}
+                  {p.tithi && <span>{p.tithi}</span>}
                 </div>
-              </div>
-            )}
+              )}
+              <h1 className={s.bkTitle}>{p.name}</h1>
+              {place && <div className={s.place}><MapPin size={14} />{place}</div>}
 
-            {/* add-ons / offerings */}
-            {detail && (extras as { id: number }[]).length > 0 && (
-              <div className="mt-4">
-                <div className="eyebrow text-muted">{kind === "chadhava" ? "Offerings" : "Add-ons (optional)"}</div>
-                <div className="mt-1.5 overflow-hidden rounded-xl" style={{ border: "1px solid var(--line)" }}>
-                  {(extras as Addon[]).map((a, i) => (
-                    <button key={a.id} onClick={() => toggle(a.id)}
-                      className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left"
-                      style={{ borderTop: i ? "1px solid var(--line)" : undefined, background: picked.has(a.id) ? "var(--surface-2)" : undefined }}>
-                      <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md border", picked.has(a.id) ? "btn-saffron border-transparent" : "")}
-                        style={{ borderColor: picked.has(a.id) ? "transparent" : "var(--line-strong)" }}>
-                        {picked.has(a.id) && <Check size={12} />}
-                      </span>
-                      <span className="min-w-0 flex-1 text-[11.5px] leading-tight text-ink">{a.name}</span>
-                      <span className="tnum shrink-0 text-[11.5px] text-gold">{money(a.price)}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+              {!detail && <div className={cx(s.skel, "shimmer")} style={{ height: 120 }} />}
 
-            {/* sankalp members */}
-            <div className="mt-4">
-              <div className="flex items-center justify-between">
-                <div className="eyebrow text-muted">Sankalp (name and gotra)</div>
-                {members.length < 6 && (
-                  <button onClick={() => setMembers((m) => [...m, { name: "", gotra: m[0]?.gotra || "Kashyap" }])}
-                    className="flex items-center gap-1 text-[10.5px] text-[var(--bhagwa)]">
-                    <Plus size={11} /> Add member
-                  </button>
-                )}
-              </div>
-              <div className="mt-1.5 space-y-1.5">
+              {/* package tiers */}
+              {detail && p.packages.length > 0 && (
+                <>
+                  <h2 className={s.h2}>Choose a package</h2>
+                  <div className={s.pkgs}>
+                    {p.packages.map((x, i) => {
+                      const z = pkgSize(x);
+                      const on = pkg?.id === x.id;
+                      const sub = x.description?.trim()
+                        ? x.description.trim().split(/\n|\. /)[0]
+                        : z.known ? (z.max === 1 ? "1 name in sankalp" : `Up to ${z.max} names`) : null;
+                      return (
+                        <button key={x.id} onClick={() => choosePkg(x)} className={cx(s.pkg, on && s.pkgOn)}>
+                          <span className={s.pkgTick}>{on && <Check size={11} weight="bold" />}</span>
+                          {i === bestIdx && <u>Best value</u>}
+                          <b>{x.name}</b>
+                          {sub && <span>{sub}</span>}
+                          <em>{money(Number(x.price))}</em>
+                          {perHead[i] != null && <small>{money(perHead[i]!)} per person</small>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {/* add-ons / offerings */}
+              {detail && extras.length > 0 && (
+                <>
+                  <h2 className={s.h2}>
+                    {needsPick ? "Choose offerings" : "Add offerings"}
+                    {!needsPick && <small>Optional</small>}
+                  </h2>
+                  <div className={cx(s.adds, "no-scrollbar")}>
+                    {extras.map((a) => {
+                      const on = picked.has(a.id);
+                      return (
+                        <button key={a.id} onClick={() => toggle(a.id)} className={cx(s.add, on && s.addOn)}>
+                          <span className={s.addArt}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={a.image || addonArt(a.name)} alt="" />
+                          </span>
+                          <b>{a.name}</b>
+                          <em>{on ? <><Check size={13} weight="bold" />Added</> : `+ ${money(Number(a.price))}`}</em>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {/* sankalp members */}
+              <h2 className={s.h2}>Sankalp details</h2>
+              <p className={s.help}>The pandit takes these names during the {kind === "puja" ? "puja" : "offering"}.</p>
+              <div className={s.sk}>
                 {members.map((m, i) => (
-                  <div key={i} className="flex gap-1.5">
-                    <input value={m.name} placeholder={i === 0 ? "Full name" : `Member ${i + 1} name`}
-                      onChange={(e) => setMembers((ms) => ms.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-                      className="min-w-0 flex-1 rounded-xl px-3 py-2.5 text-[12.5px] text-ink outline-none placeholder:text-muted"
-                      style={{ border: "1px solid var(--line-strong)", background: "var(--surface)" }} />
-                    <input value={m.gotra} placeholder="Gotra"
-                      onChange={(e) => setMembers((ms) => ms.map((x, j) => (j === i ? { ...x, gotra: e.target.value } : x)))}
-                      className="w-28 rounded-xl px-3 py-2.5 text-[12.5px] text-ink outline-none placeholder:text-muted"
-                      style={{ border: "1px solid var(--line-strong)", background: "var(--surface)" }} />
-                    {i > 0 && (
-                      <button onClick={() => setMembers((ms) => ms.filter((_, j) => j !== i))}
-                        className="grid w-9 shrink-0 place-items-center rounded-xl text-muted" style={{ border: "1px solid var(--line)" }}>
-                        <X size={13} />
+                  <div key={i} className={s.skCard}>
+                    <div className={s.skHead}>
+                      <span className={s.skAv}>{(m.name.trim()[0] || "+").toUpperCase()}</span>
+                      <b className={s.skWho}>{i === 0 ? "You" : `Member ${i + 1}`}</b>
+                      {i > 0 && (
+                        <button onClick={() => setMembers((ms) => ms.filter((_, j) => j !== i))} aria-label="Remove" className={s.skX}>
+                          <Trash size={18} />
+                        </button>
+                      )}
+                    </div>
+                    <label className={s.skF}>
+                      <span>Full name</span>
+                      <input value={m.name} placeholder="As it should be spoken"
+                        onChange={(e) => setMembers((ms) => ms.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                    </label>
+                    <label className={s.skF}>
+                      <span>Gotra</span>
+                      <input value={m.gotra} placeholder="e.g. Bharadwaj"
+                        onChange={(e) => setMembers((ms) => ms.map((x, j) => (j === i ? { ...x, gotra: e.target.value } : x)))} />
+                      <button type="button" className={s.skDk}
+                        onClick={() => setMembers((ms) => ms.map((x, j) => (j === i ? { ...x, gotra: "Kashyap" } : x)))}>
+                        Don&apos;t know
                       </button>
-                    )}
+                    </label>
                   </div>
                 ))}
               </div>
-            </div>
+              {members.length < maxMembers && (
+                <button className={s.skAdd}
+                  onClick={() => { haptic(6); setMembers((ms) => [...ms, { name: "", gotra: "" }]); }}>
+                  <UserPlus size={19} />Add family member<em>{members.length} of {maxMembers}</em>
+                </button>
+              )}
 
-            {/* whatsapp + wish */}
-            <div className="mt-3 space-y-1.5">
-              <div className="rounded-xl px-3.5 py-2.5" style={{ border: "1px solid var(--line-strong)", background: "var(--surface)" }}>
-                <div className="eyebrow text-muted">WhatsApp number · confirmation and puja video arrive here</div>
-                <input value={phone} inputMode="numeric" placeholder="10 digit mobile"
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="mt-0.5 w-full bg-transparent text-[12.5px] text-ink outline-none placeholder:text-muted" />
+              {/* whatsapp + wish */}
+              <h2 className={s.h2}>WhatsApp number</h2>
+              <p className={s.help}>Confirmation and the {kind === "puja" ? "puja" : "offering"} video arrive here.</p>
+              <div className={s.group}>
+                <div className={s.row}>
+                  <span className={s.cc}>+91</span>
+                  <input value={phone} inputMode="numeric" placeholder="10 digit number" onChange={(e) => setPhone(e.target.value)} />
+                </div>
               </div>
-              <div className="rounded-xl px-3.5 py-2.5" style={{ border: "1px solid var(--line-strong)", background: "var(--surface)" }}>
-                <div className="eyebrow text-muted">Manokamna (your wish, optional)</div>
-                <input value={wish} placeholder="e.g. health and success of family"
-                  onChange={(e) => setWish(e.target.value)}
-                  className="mt-0.5 w-full bg-transparent text-[12.5px] text-ink outline-none placeholder:text-muted" />
+              <div className={s.group}>
+                <div className={s.row}>
+                  <input value={wish} placeholder="Your wish for the sankalp (optional)" onChange={(e) => setWish(e.target.value)} />
+                </div>
+              </div>
+
+              {/* wallet — a real ledger debit, offered only when there is balance */}
+              {walletBal > 0 && (
+                <button onClick={() => { haptic(6); setUseWallet((v) => !v); }} className={s.wallet}>
+                  <span className={cx(s.check, useWallet && s.checkOn)}>{useWallet && <Check size={12} weight="bold" />}</span>
+                  <span>Use Divasya Wallet<small>{money(walletBal)} available</small></span>
+                </button>
+              )}
+
+              <h2 className={s.h2}>What happens next</h2>
+              <div className={s.nx}>
+                <div className={s.nxStep}><span className={cx(s.nxIc, s.nxO)}><CalendarCheck size={26} weight="duotone" /></span><b>You book</b></div>
+                <div className={s.nxStep}>
+                  <span className={cx(s.nxIc, s.nxR)}><HandsPraying size={26} weight="duotone" /></span>
+                  <b>{kind === "puja" ? "Puja" : "Offering"}{ev ? ` on ${ev.day} ${ev.month}` : " at the temple"}</b>
+                </div>
+                <div className={s.nxStep}><span className={cx(s.nxIc, s.nxG)}><WhatsappLogo size={26} weight="fill" /></span><b>Video sent</b></div>
               </div>
             </div>
+          </div>
 
-            {/* wallet — a real ledger debit, offered only when there is balance */}
-            {walletBal > 0 && (
-              <button onClick={() => setUseWallet((v) => !v)}
-                className="mt-3 flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left"
-                style={{ background: "var(--surface-2)" }}>
-                <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md border", useWallet ? "btn-saffron border-transparent" : "")}
-                  style={{ borderColor: useWallet ? "transparent" : "var(--line-strong)" }}>
-                  {useWallet && <Check size={12} />}
-                </span>
-                <span className="min-w-0 flex-1 text-[11.5px] text-ink">Use Divasya Wallet</span>
-                <span className="tnum shrink-0 text-[11.5px] text-muted">{money(walletBal)} available</span>
+          <div className={s.bar}>
+            {err && <div className={s.err}>{err}</div>}
+            <div className={s.barRow}>
+              <div className={s.total}><b>{money(payable)}</b><span>{pkgLabel}</span></div>
+              <button onClick={pay} disabled={!detail} className={s.buy}>
+                {kind === "puja" ? "Book" : "Offer"} for {money(payable)}
               </button>
-            )}
-
-            {err && <div className="mt-3 rounded-xl surface p-2.5 text-[11.5px] leading-relaxed text-ink">{err}</div>}
-
-            <button onClick={pay} disabled={!detail}
-              className={cx("mt-4 w-full rounded-2xl py-3.5 text-[12.5px]", ready ? "btn-saffron" : "btn-white")}>
-              Proceed to Pay {money(useWallet ? Math.max(0, total - walletBal) : total)}
-            </button>
-            <div className="mt-2 flex items-center justify-center gap-1.5 text-[10px] text-muted">
-              <ShieldCheck size={12} className="text-[var(--good)]" /> UPI · Cards · Netbanking · secured by Razorpay
             </div>
-          </>
-        )}
-
-        {step === "paying" && (
-          <div className="flex flex-col items-center py-10">
-            <div className="h-10 w-10 animate-spin rounded-full" style={{ border: "3px solid var(--line)", borderTopColor: "var(--bhagwa)" }} />
-            <div className="mt-4 text-[12.5px] text-ink">Placing your sankalp…</div>
-            <div className="text-[11px] text-muted">Opening secure payment of {money(total)}</div>
           </div>
-        )}
+        </>
+      )}
 
-        {step === "done" && (
-          <div className="flex flex-col items-center py-6 text-center">
-            <motion.img initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-              src="/spot/puja-booked.webp" alt="" className="h-28 w-28 object-contain" />
-            <div className="mt-3 font-display text-xl text-ink">Booking Confirmed</div>
-            <div className="mt-1 measure text-[11.5px] leading-relaxed text-muted">
-              {p.name} will be performed in the name of <span className="text-ink">{members[0].name}</span>
-              {members.length > 1 ? ` and ${members.length - 1} more` : ""}{p.mandir ? ` at ${p.mandir}` : ""}.
-            </div>
-            <div className="mt-3 flex items-center gap-2 rounded-full surface px-3 py-2 text-[11px] text-ink">
-              <VideoCamera size={13} className="text-[var(--good)]" /> Confirmation and ritual video arrive on WhatsApp
-            </div>
-            <div className="mt-2 tnum text-[11px] text-muted">Booking · {orderNo}</div>
-            <button onClick={onDone} className="mt-4 w-full rounded-2xl py-3 text-[12.5px] btn-saffron">Track in My Orders</button>
-            <button onClick={onClose} className="mt-1.5 w-full rounded-2xl py-3 text-[12.5px] btn-ghost">Done</button>
-          </div>
-        )}
-      </motion.div>
+      {step === "paying" && (
+        <div className={s.center}>
+          <div className={s.spin} />
+          <h2>Placing your sankalp</h2>
+          <p>Opening secure payment of {money(payable)}</p>
+        </div>
+      )}
+
+      {step === "done" && (
+        <div className={s.center}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <motion.img initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+            src="/spot/puja-booked.webp" alt="" className={s.doneImg} />
+          <h2>Booking confirmed</h2>
+          <p>
+            {p.name} will be performed in the name of <b>{members[0].name}</b>
+            {members.length > 1 ? ` and ${members.length - 1} more` : ""}{p.mandir ? ` at ${p.mandir}` : ""}.
+          </p>
+          <span className={s.doneNote}><VideoCamera size={15} />Confirmation and video arrive on WhatsApp</span>
+          <p>Booking number {orderNo}</p>
+          <button onClick={onDone} className={s.doneBtn}>Track in My Orders</button>
+          <button onClick={onClose} className={s.doneGhost}>Done</button>
+        </div>
+      )}
     </motion.div>
   );
 }
@@ -533,27 +654,29 @@ function BookingSheet({ kind, product, savedPhone, defaultName, onClose, onDone 
 // The directory is served by /api/darshan with proof attached: a temple shows
 // Live only when the server verified its stream minutes ago, and the player
 // embeds the exact live video id — never the flaky channel alias. Lists use
-// thumbnails, not six live iframes; only the player runs one.
+// thumbnails, not live iframes; only the player runs one. (Live Darshan is not
+// offered on iOS at all: IOS_HIDDEN in nav-map, enforced by app-shell.)
 
 type DarshanTemple = {
   id: string; name: string; deity: string | null; deityGroup: string;
   location: string | null; timing: string | null; about: string | null; tint: string;
+  story?: string[]; facts?: [string, string][];
+  images?: { url: string; credit?: string; license?: string; source?: string }[];
   live: { videoId: string; embeddable: boolean; watchUrl: string; label: string } | null;
 };
 
-const DARSHAN_CHIPS = [
+const DARSHAN_TABS = [
   { id: "all", label: "All" },
   { id: "live", label: "Live now" },
   { id: "shiva", label: "Shiva" },
-  { id: "vishnu", label: "Krishna & Vishnu" },
+  { id: "vishnu", label: "Krishna and Vishnu" },
   { id: "devi", label: "Devi" },
   { id: "ganga", label: "Ganga Aarti" },
 ];
 
 const thumb = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 
-// Real temple photos (cropped from the Divasya Temple Collection) shown on the
-// darshan cards. Any temple without one falls back to its tinted tile.
+// Real temple photos (cropped from the Divasya Temple Collection).
 const TEMPLE_PHOTOS: Record<string, string> = {
   somnath: "/temples/somnath.jpg", jagannath: "/temples/jagannath.jpg",
   vaishno: "/temples/vaishno.jpg", kedarnath: "/temples/kedarnath.jpg",
@@ -563,9 +686,8 @@ const TEMPLE_PHOTOS: Record<string, string> = {
   ayodhya: "/temples/ayodhya.jpg", siddhi: "/temples/siddhi.jpg",
 };
 
-// Clean line-art temple artifacts (transparent) — the temple's own emblem.
-// Shown on the darshan cards and, crucially, as the visual when a stream is not
-// open (offline temple, or a YouTube-only feed that can't embed).
+// Clean line-art temple artifacts (transparent) — the temple's own emblem,
+// shown in the aarti list and when a stream is not open.
 const TEMPLE_ART: Record<string, string> = {
   siddhi: "/temples/siddhi-art.webp", vaishno: "/temples/vaishno-art.webp",
   somnath: "/temples/somnath-art.webp", jagannath: "/temples/jagannath-art.webp",
@@ -575,50 +697,74 @@ const TEMPLE_ART: Record<string, string> = {
   haridwar: "/temples/haridwar-art.webp",
 };
 
-// A built-in directory shown when /api/darshan can't be reached (e.g. a local
-// dev without the service key, or a transient outage). No live streams — just
-// the temples with their photos and aarti timings, so the screen is never empty.
+// A built-in directory shown when /api/darshan can't be reached. No live
+// streams — just the temples with their art and aarti timings.
 const FALLBACK_TEMPLES: DarshanTemple[] = [
-  ["somnath", "Somnath", "Lord Shiva", "shiva", "Prabhas Patan, GJ", "Aarti 7:00 AM", "#5E7C93"],
-  ["jagannath", "Jagannath", "Lord Jagannath", "vishnu", "Puri, OD", "Mangala Aarti 5:00 AM", "#B07A4E"],
-  ["vaishno", "Vaishno Devi", "Maa Vaishnavi", "devi", "Katra, J&K", "Aarti 6:00 AM & 7:00 PM", "#A45E6B"],
-  ["kedarnath", "Kedarnath", "Lord Shiva", "shiva", "Rudraprayag, UK", "Aarti 4:00 AM", "#7D8FA4"],
-  ["mahakal", "Mahakaleshwar", "Lord Shiva", "shiva", "Ujjain, MP", "Bhasma Aarti 4:00 AM", "#B07A4E"],
-  ["badrinath", "Badrinath", "Lord Vishnu", "vishnu", "Chamoli, UK", "Aarti 4:30 PM", "#9C8544"],
-  ["rameshwaram", "Rameshwaram", "Lord Shiva", "shiva", "Rameswaram, TN", "Aarti 5:00 AM", "#8A7C6E"],
-  ["kashi", "Kashi Vishwanath", "Lord Shiva", "shiva", "Varanasi, UP", "Mangala Aarti 3:00 AM", "#7D728F"],
-  ["tirupati", "Tirupati Balaji", "Lord Venkateswara", "vishnu", "Tirumala, AP", "Suprabhatam 3:00 AM", "#9C8544"],
-  ["dwarka", "Dwarkadhish", "Lord Krishna", "vishnu", "Dwarka, GJ", "Mangala Aarti 6:30 AM", "#5E7C93"],
-  ["ayodhya", "Ram Mandir", "Lord Ram", "vishnu", "Ayodhya, UP", "Aarti 6:30 AM", "#CF924A"],
-  ["siddhi", "Siddhivinayak", "Lord Ganesha", "other", "Mumbai, MH", "Kakad Aarti 5:30 AM", "#CF924A"],
+  ["somnath", "Somnath", "Lord Shiva", "shiva", "Prabhas Patan, Gujarat", "Aarti 7:00 AM", "#5E7C93"],
+  ["jagannath", "Jagannath", "Lord Jagannath", "vishnu", "Puri, Odisha", "Mangala Aarti 5:00 AM", "#B07A4E"],
+  ["vaishno", "Vaishno Devi", "Maa Vaishnavi", "devi", "Katra, Jammu and Kashmir", "Aarti 6:00 AM and 7:00 PM", "#A45E6B"],
+  ["kedarnath", "Kedarnath", "Lord Shiva", "shiva", "Rudraprayag, Uttarakhand", "Aarti 4:00 AM", "#7D8FA4"],
+  ["mahakal", "Mahakaleshwar", "Lord Shiva", "shiva", "Ujjain, Madhya Pradesh", "Bhasma Aarti 4:00 AM", "#B07A4E"],
+  ["badrinath", "Badrinath", "Lord Vishnu", "vishnu", "Chamoli, Uttarakhand", "Aarti 4:30 PM", "#9C8544"],
+  ["rameshwaram", "Rameshwaram", "Lord Shiva", "shiva", "Rameswaram, Tamil Nadu", "Aarti 5:00 AM", "#8A7C6E"],
+  ["kashi", "Kashi Vishwanath", "Lord Shiva", "shiva", "Varanasi, Uttar Pradesh", "Mangala Aarti 3:00 AM", "#7D728F"],
+  ["tirupati", "Tirupati Balaji", "Lord Venkateswara", "vishnu", "Tirumala, Andhra Pradesh", "Suprabhatam 3:00 AM", "#9C8544"],
+  ["dwarka", "Dwarkadhish", "Lord Krishna", "vishnu", "Dwarka, Gujarat", "Mangala Aarti 6:30 AM", "#5E7C93"],
+  ["ayodhya", "Ram Mandir", "Lord Ram", "vishnu", "Ayodhya, Uttar Pradesh", "Aarti 6:30 AM", "#CF924A"],
+  ["siddhi", "Siddhivinayak", "Lord Ganesha", "other", "Mumbai, Maharashtra", "Kakad Aarti 5:30 AM", "#CF924A"],
 ].map(([id, name, deity, deityGroup, location, timing, tint]) => ({
   id, name, deity, deityGroup, location, timing, about: null, tint, live: null,
 }));
 
-function LivePill({ small }: { small?: boolean }) {
-  return (
-    <span
-      className={cx(
-        "flex items-center gap-1 rounded-[3px] font-medium text-white",
-        small ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-1 text-[10px]"
-      )}
-      style={{ background: "#E11900" }}
-    >
-      <span className={cx("rounded-full bg-white", small ? "h-1 w-1" : "h-1.5 w-1.5")} /> Live
-    </span>
-  );
+// State short forms spelled out — a devotee should never have to decode "GJ".
+const STATES: Record<string, string> = {
+  UP: "Uttar Pradesh", MP: "Madhya Pradesh", AP: "Andhra Pradesh", TN: "Tamil Nadu", GJ: "Gujarat",
+  OD: "Odisha", OR: "Odisha", UK: "Uttarakhand", UT: "Uttarakhand", MH: "Maharashtra", RJ: "Rajasthan",
+  "J&K": "Jammu and Kashmir", JK: "Jammu and Kashmir", HP: "Himachal Pradesh", KA: "Karnataka", KL: "Kerala",
+  WB: "West Bengal", BR: "Bihar", JH: "Jharkhand", PB: "Punjab", HR: "Haryana", AS: "Assam", TG: "Telangana",
+  TS: "Telangana", DL: "Delhi", GA: "Goa", CG: "Chhattisgarh", CT: "Chhattisgarh",
+};
+function fullPlace(loc: string | null): string {
+  if (!loc) return "";
+  return loc.split(",").map((x) => x.trim()).map((x) => STATES[x] ?? x).join(", ").replace(/\s*&\s*/g, " and ");
+}
+const cityOf = (loc: string | null) => (loc ? loc.split(",")[0].trim() : "");
+
+/** "Mangala Aarti 5:00 AM" → { name: "Mangala Aarti", time: "5:00 AM", all: "5:00 AM" } */
+function splitTiming(timing: string | null): { name: string; time: string; all: string } | null {
+  if (!timing) return null;
+  const t = timing.replace(/\s*&\s*/g, " and ").replace(/\s*·\s*/g, ", ").trim();
+  const m = t.match(/\d{1,2}(:\d{2})?\s?(AM|PM|am|pm)/);
+  if (!m || m.index == null) return { name: t, time: "", all: "" };
+  const name = t.slice(0, m.index).replace(/[,:\s]+$/, "").trim() || "Aarti";
+  return { name, time: m[0], all: t.slice(m.index).trim() };
+}
+
+function LiveBadge({ className }: { className?: string }) {
+  return <span className={cx(s.live, className)}><i />Live</span>;
+}
+
+/** The temple's own picture for lists: line art, else a photo, else a tinted tile. */
+function TempleMark({ t }: { t: DarshanTemple }) {
+  if (TEMPLE_ART[t.id]) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img loading="lazy" src={TEMPLE_ART[t.id]} alt="" className={s.ldArt} />;
+  }
+  if (TEMPLE_PHOTOS[t.id]) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img loading="lazy" src={TEMPLE_PHOTOS[t.id]} alt="" className={s.ldPh} />;
+  }
+  return <span className={s.ldTile} style={{ background: `${t.tint}22` }}><Bank size={24} /></span>;
 }
 
 export function TempleScreen() {
   const { back, go, haptic } = useApp();
   const [dir, setDir] = useState<DarshanTemple[] | null>(null);
-  const [loadErr, setLoadErr] = useState(false);
   const [q, setQ] = useState("");
-  const [chip, setChip] = useState("all");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [tab, setTab] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const [storyOpen, setStoryOpen] = useState(false);
 
   const load = useCallback(async (fresh = false) => {
     try {
@@ -626,137 +772,173 @@ export function TempleScreen() {
       if (!r.ok) throw new Error();
       const d = (await r.json()) as { temples: DarshanTemple[] };
       setDir(d.temples.length ? d.temples : FALLBACK_TEMPLES);
-      setLoadErr(false);
     } catch {
       // Never strand the screen — show the built-in directory (keep live data
       // if we already had some from an earlier successful load).
       setDir((prev) => (prev && prev.length ? prev : FALLBACK_TEMPLES));
-      setLoadErr(false);
     }
   }, []);
   useEffect(() => { load(); }, [load]);
 
   // While a player is open, re-prove every minute. If the stream drops, the
-  // banner below the player offers the next live temple — the auto-switch.
+  // banner above the title offers the next live temple — the auto-switch.
   useEffect(() => {
     if (!openId) return;
     const t = setInterval(() => load(), 60000);
     return () => clearInterval(t);
   }, [openId, load]);
 
+  const openTemple = (id: string) => { setOpenId(id); setStoryOpen(false); };
   const open = openId ? (dir ?? []).find((x) => x.id === openId) ?? null : null;
 
   /* ---------------- player ---------------- */
   if (open) {
-    const alsoLive = (dir ?? []).filter((x) => x.live && x.id !== open.id).slice(0, 4);
+    const alsoLive = (dir ?? []).filter((x) => x.live && x.id !== open.id);
     const suggestion = !open.live ? alsoLive[0] : null;
+    const tm = splitTiming(open.timing);
+    const story = open.story ?? [];
+    const facts = open.facts ?? [];
+    const images = open.images ?? [];
+    const off = !open.live;
+    const ytOnly = open.live && !open.live.embeddable;
+    const deityPlace = [open.deity, fullPlace(open.location)].filter(Boolean).join(", ");
     return (
-      <div className="flex h-full flex-col">
-        <ScreenHeader
-          title={open.name}
-          sub={[open.deity ?? undefined, open.location ?? undefined].filter(Boolean).join(" · ")}
-          onBack={() => setOpenId(null)}
-        />
-        <div className="flex-1 overflow-y-auto no-scrollbar screen-bottom lg:flex lg:items-start lg:gap-6 lg:px-4 lg:pt-5">
-          <div className="relative mt-3 gutter-m overflow-hidden rounded-2xl lg:mx-0 lg:mt-0 lg:min-w-0 lg:flex-1"
-            style={{ aspectRatio: "16/9", background: "var(--surface-2)" }}>
+      <div className={s.ld}>
+        <div className={cx(s.videoWrap, off && s.videoWrapOff)}>
+          <div className={cx(s.video, off && s.videoOff)}>
             {open.live && open.live.embeddable && (
-              <iframe
-                className="h-full w-full"
-                src={`https://www.youtube.com/embed/${open.live.videoId}?autoplay=1&mute=1&playsinline=1&rel=0`}
-                title={`${open.name} live darshan`}
-                allow="autoplay; encrypted-media; picture-in-picture"
-                allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
-              />
+              <>
+                <iframe
+                  src={`https://www.youtube.com/embed/${open.live.videoId}?autoplay=1&mute=1&playsinline=1&rel=0`}
+                  title={`${open.name} live darshan`}
+                  allow="autoplay; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+                <LiveBadge className={s.videoLiveTop} />
+              </>
             )}
-            {open.live && !open.live.embeddable && (
+            {ytOnly && open.live && (
               // the temple streams, but blocks in-app playback — hand off honestly
-              <div className="relative grid h-full w-full place-items-end overflow-hidden p-4 text-center"
-                style={{ background: `linear-gradient(160deg, ${open.tint}44, ${open.tint}18)` }}>
-                {TEMPLE_ART[open.id] && (
+              <>
+                {TEMPLE_PHOTOS[open.id] ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={TEMPLE_ART[open.id]} alt="" className="pointer-events-none absolute inset-x-0 top-3 mx-auto max-h-[56%] w-auto object-contain opacity-95" />
-                )}
-                <div className="relative z-10 w-full pb-1">
-                  <div className="text-[12.5px] text-ink">This temple streams on YouTube only.</div>
-                  <a href={open.live.watchUrl} target="_blank" rel="noreferrer"
-                    className="mt-2 inline-block rounded-full px-4 py-2 text-[11.5px] btn-saffron">
-                    Watch live on YouTube
-                  </a>
-                </div>
-              </div>
-            )}
-            {!open.live && (
-              <div className="relative grid h-full w-full place-items-center overflow-hidden p-4 text-center"
-                style={{ background: `linear-gradient(160deg, ${open.tint}22, ${open.tint}0a)` }}>
-                <div className="absolute inset-0 shimmer opacity-15" />
-                {TEMPLE_ART[open.id] && (
+                  <img src={TEMPLE_PHOTOS[open.id]} alt="" className={s.ytImg} />
+                ) : (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={TEMPLE_ART[open.id]} alt="" className="pointer-events-none relative z-10 max-h-[78%] w-auto object-contain" />
+                  <img src={thumb(open.live.videoId)} alt="" className={s.ytImg} />
                 )}
-                <div className="absolute inset-x-0 bottom-2.5 z-10 text-center">
-                  <div className="text-[12px] font-medium text-ink">Not streaming right now</div>
-                  {open.timing && <div className="text-[10.5px] text-gold">{open.timing}</div>}
-                </div>
-              </div>
+                <LiveBadge className={s.videoLive} />
+                <a href={open.live.watchUrl} target="_blank" rel="noreferrer" className={s.yt}>
+                  <YoutubeLogo size={22} weight="fill" />Watch live on YouTube
+                </a>
+                <p className={s.ytNote}>This temple streams on YouTube only</p>
+              </>
             )}
-            {open.live && (
-              <div className="absolute left-3 top-3"><LivePill /></div>
+            {off && (
+              <div className={s.off}>
+                {TEMPLE_ART[open.id] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={TEMPLE_ART[open.id]} alt="" />
+                ) : TEMPLE_PHOTOS[open.id] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={TEMPLE_PHOTOS[open.id]} alt="" className={s.offPh} />
+                ) : (
+                  <Bank size={56} />
+                )}
+                <p>
+                  <b>Not streaming right now</b>
+                  {tm && tm.time && <small>{tm.name} at {tm.all}</small>}
+                </p>
+              </div>
             )}
           </div>
+        </div>
+        <button onClick={() => setOpenId(null)} aria-label="Back" className={cx(s.back, off && s.backLight)}>
+          <CaretLeft size={20} weight="bold" />
+        </button>
 
-          <div className="gutter pt-4 lg:mx-0 lg:w-[340px] lg:shrink-0 lg:px-0 lg:pt-0">
-            {/* stream dropped or never on — offer the next live darshan */}
-            {suggestion && (
-              <button
-                onClick={() => { haptic(8); setOpenId(suggestion.id); }}
-                className="mb-3 flex w-full items-center gap-2.5 rounded-xl p-2.5 text-left"
-                style={{ background: "var(--surface-2)", border: "1px solid var(--line-gold)" }}
-              >
-                <LivePill small />
-                <span className="min-w-0 flex-1 truncate text-[11.5px] text-ink">
-                  {suggestion.name} is live now — switch darshan
-                </span>
-                <Play size={13} className="shrink-0 text-[var(--bhagwa)]" />
-              </button>
-            )}
+        <div className={cx(s.pbody, "no-scrollbar")}>
+          {/* stream dropped or never on — offer the next live darshan */}
+          {suggestion && (
+            <button onClick={() => { haptic(8); openTemple(suggestion.id); }} className={s.switch}>
+              <LiveBadge className={s.liveStatic} />
+              <span><b>{suggestion.name}</b> is live now</span>
+              <em>Watch</em>
+            </button>
+          )}
 
-            <div className="text-[12.5px] font-medium text-ink">{open.deity}</div>
-            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
-              <MapPin size={11} /> {open.location}
-            </div>
-            <div className="mt-3 rounded-xl p-3" style={{ background: "var(--surface-2)" }}>
-              {open.timing && <div className="text-[11px] font-medium text-gold">{open.timing}</div>}
-              {open.about && <p className="mt-1.5 text-[12px] leading-relaxed text-ink-dim">{open.about}</p>}
-            </div>
+          <h1>{open.name}</h1>
+          {deityPlace && <p className={s.sub}>{deityPlace}</p>}
 
-            {/* other proven-live darshans, one tap away */}
-            {alsoLive.length > (suggestion ? 1 : 0) && (
-              <div className="mt-4">
-                <h3 className="section-title mb-1.5">Also live now</h3>
-                <div className="grid grid-cols-2 gap-2">
-                  {alsoLive.map((t) => (
-                    <button key={t.id} onClick={() => { haptic(6); setOpenId(t.id); }} className="text-left">
-                      <div className="relative aspect-video w-full overflow-hidden rounded-lg"
-                        style={{ background: `linear-gradient(150deg, ${t.tint}66, ${t.tint}22)` }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img loading="lazy" src={thumb(t.live!.videoId)} alt="" className="h-full w-full object-cover" />
-                        <span className="absolute left-1.5 top-1.5"><LivePill small /></span>
-                      </div>
-                      <div className="mt-1 truncate text-[11px] font-medium text-ink">{t.name}</div>
-                    </button>
-                  ))}
-                </div>
+          {tm && tm.time && (
+            <div className={s.times}><span><small>{tm.name}</small><b>{tm.all}</b></span></div>
+          )}
+          {tm && !tm.time && <p className={s.about}>{tm.name}</p>}
+
+          {story.length > 0 ? (
+            <>
+              <h3 className={s.ldH}>The story</h3>
+              <div className={s.story}>
+                {(storyOpen ? story : story.slice(0, 2)).map((para, i) => <p key={i}>{para}</p>)}
               </div>
-            )}
+              {story.length > 2 && (
+                <button onClick={() => setStoryOpen((v) => !v)} className={cx(s.read, storyOpen && s.readOpen)}>
+                  {storyOpen ? "Show less" : "Read the full story"}<CaretDown size={14} weight="bold" />
+                </button>
+              )}
+            </>
+          ) : open.about ? (
+            <p className={s.about}>{open.about}</p>
+          ) : null}
 
-            <button onClick={() => go("puja")} className="mt-4 w-full rounded-2xl py-3.5 text-center text-[12.5px] btn-saffron">
-              Book Puja / Chadhava here
-            </button>
-            <button onClick={() => { conch(); haptic([14, 40, 14]); }} className="mt-2 w-full rounded-2xl py-3 text-center text-[11.5px] btn-ghost">
-              Offer a virtual Shankhnaad
-            </button>
+          {facts.length > 0 && (
+            <>
+              <h3 className={s.ldH}>Good to know</h3>
+              <div className={s.facts}>
+                {facts.map(([k, v], i) => <div key={i}><span>{k}</span><b>{v}</b></div>)}
+              </div>
+            </>
+          )}
+
+          {/* photos: real ones with credit, else five frames waiting for them */}
+          <h3 className={s.ldH}>Photos</h3>
+          <div className={cx(s.photos, "no-scrollbar")}>
+            {images.length > 0
+              ? images.map((im, i) => (
+                  <figure key={i}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={im.url} alt="" loading="lazy" />
+                    {im.credit && <figcaption>{im.credit}</figcaption>}
+                  </figure>
+                ))
+              : Array.from({ length: 5 }, (_, i) => (
+                  <figure key={i} className={s.empty}><ImageSquare size={34} /></figure>
+                ))}
+          </div>
+
+          {/* other proven-live darshans, one tap away */}
+          {alsoLive.length > 0 && (
+            <>
+              <h3 className={s.ldH}>Also live now</h3>
+              <div className={cx(s.rail, "no-scrollbar")}>
+                {alsoLive.slice(0, 4).map((t) => (
+                  <button key={t.id} onClick={() => { haptic(6); openTemple(t.id); }} className={cx(s.ldCard, s.ldCardSm)}>
+                    <span className={s.thumb}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img loading="lazy" src={thumb(t.live!.videoId)} alt="" />
+                      <LiveBadge />
+                    </span>
+                    <b>{t.name}</b>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          <div className={s.ldActs}>
+            <button onClick={() => go("puja")} className={s.ldBook}>Book a puja or chadhava</button>
+            <button onClick={() => { conch(); haptic([14, 40, 14]); }} className={s.ldConch}>Blow the conch</button>
           </div>
         </div>
       </div>
@@ -764,12 +946,12 @@ export function TempleScreen() {
   }
 
   /* ---------------- directory ---------------- */
+  const needle = q.trim().toLowerCase();
   const list = (dir ?? []).filter((t) => {
-    if (chip === "live" && !t.live) return false;
-    if (chip !== "all" && chip !== "live" && t.deityGroup !== chip) return false;
-    const needle = q.trim().toLowerCase();
+    if (tab === "live" && !t.live) return false;
+    if (tab !== "all" && tab !== "live" && t.deityGroup !== tab) return false;
     if (needle) {
-      const hay = `${t.name} ${t.deity ?? ""} ${t.location ?? ""}`.toLowerCase();
+      const hay = `${t.name} ${t.deity ?? ""} ${fullPlace(t.location)}`.toLowerCase();
       if (!hay.includes(needle)) return false;
     }
     return true;
@@ -778,170 +960,89 @@ export function TempleScreen() {
   const restList = list.filter((t) => !t.live);
 
   return (
-    <div className="flex h-full flex-col">
-      <PageHeader
-        title="Live Temple Darshan"
-        subtitle="Aarti & darshan, streamed live"
-        onBack={back}
-        art="/home/tools/darshan.webp"
-        gradient="linear-gradient(135deg, #185A3C 0%, #0A2A1C 100%)"
-        shadow="rgba(10,42,28,0.30)"
-      />
-
-      {/* search + filter icon — filter opens a bottom-sheet panel */}
-      <div className="gutter-m mt-3 flex items-center gap-2">
-        <div className="flex flex-1 items-center gap-2 rounded-2xl px-3 py-2.5 surface">
-          <MagnifyingGlass size={15} className="shrink-0 text-muted" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search temple, deity or city…"
-            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-muted"
-          />
-          {q && (
-            <button onClick={() => setQ("")} aria-label="Clear search" className="shrink-0 text-muted"><X size={13} /></button>
-          )}
-        </div>
+    <div className={s.ld}>
+      <div className={s.ldHead}>
+        <button onClick={back} aria-label="Back" className={s.ldIc}><CaretLeft size={20} weight="bold" /></button>
+        <b>Live Darshan</b>
         <button
-          onClick={() => { haptic(6); setFilterOpen(true); }}
-          aria-label="Filter"
-          className="relative grid h-[44px] w-[40px] shrink-0 place-items-center"
+          onClick={() => { haptic(6); if (searchOpen) setQ(""); setSearchOpen(!searchOpen); }}
+          aria-label="Search" className={s.ldIc}
         >
-          <FunnelSimple size={22} className="text-ink" />
-          {chip !== "all" && (
-            <span className="absolute right-2 top-2 h-2 w-2 rounded-full" style={{ background: "var(--bhagwa)" }} />
-          )}
+          <MagnifyingGlass size={20} weight="bold" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto no-scrollbar screen-bottom">
-        {dir === null && !loadErr && (
-          <div className="gutter pt-2">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="mb-2.5 h-20 w-full rounded-xl shimmer" style={{ background: "var(--surface-2)" }} />
-            ))}
-          </div>
-        )}
+      {searchOpen && (
+        <div className={s.ldSearch}>
+          <MagnifyingGlass size={17} weight="bold" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a temple or city" />
+          {q && <button onClick={() => setQ("")} aria-label="Clear"><X size={15} weight="bold" /></button>}
+        </div>
+      )}
 
-        {loadErr && (
-          <div className="gutter pt-8 text-center">
-            <div className="text-[12.5px] text-ink">The darshan directory could not load.</div>
-            <button onClick={() => load(true)} className="mt-3 rounded-full px-4 py-2 text-[11.5px] btn-saffron">Try again</button>
-          </div>
-        )}
+      {/* filters: words, a black underline under the chosen one */}
+      <div className={cx(s.ldTabs, "no-scrollbar")}>
+        {DARSHAN_TABS.map((t) => (
+          <button key={t.id} onClick={() => { haptic(6); setTab(t.id); }} className={cx(tab === t.id && s.ldTabOn)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className={cx(s.ldScroll, "no-scrollbar")}>
+        {dir === null && [0, 1, 2].map((i) => <div key={i} className={cx(s.ldSkel, "shimmer")} />)}
 
         {dir && list.length === 0 && (
-          <div className="gutter pt-8 text-center text-[11.5px] text-muted">
-            {chip === "live" ? "No verified live streams at this moment. Aarti hours bring them back." : "Nothing matches. Try another name or filter."}
-          </div>
+          <p className={s.ldEmpty}>
+            {tab === "live" ? "No temple is streaming at this moment. Aarti hours bring them back." : "Nothing matches. Try another name."}
+          </p>
         )}
 
         {/* proven live right now — thumbnails, not iframes */}
         {liveList.length > 0 && (
-          <div className="gutter pt-2">
-            <h3 className="section-title mb-1.5">Live now</h3>
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <>
+            <h3 className={s.ldH}>Live now</h3>
+            <div className={cx(s.rail, "no-scrollbar")}>
               {liveList.map((t) => (
-                <button key={t.id} onClick={() => { haptic(8); setOpenId(t.id); }} className="text-left">
-                  <div className="relative aspect-video w-full overflow-hidden rounded-xl"
-                    style={{ background: `linear-gradient(150deg, ${t.tint}66, ${t.tint}22)` }}>
+                <button key={t.id} onClick={() => { haptic(8); openTemple(t.id); }} className={s.ldCard}>
+                  <span className={s.thumb} style={{ background: `${t.tint}33` }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img loading="lazy" src={thumb(t.live!.videoId)} alt="" className="h-full w-full object-cover" />
-                    <span className="absolute left-1.5 top-1.5"><LivePill small /></span>
-                    {!t.live!.embeddable && (
-                      <span className="absolute bottom-1.5 right-1.5 rounded-[3px] bg-black/55 px-1.5 py-0.5 text-[8.5px] text-white">on YouTube</span>
-                    )}
-                  </div>
-                  <div className="mt-1 text-[12px] font-medium leading-snug text-ink">{t.name}</div>
-                  {t.location && <div className="truncate text-[10px] text-muted">{t.location}</div>}
+                    <img loading="lazy" src={thumb(t.live!.videoId)} alt="" />
+                    <LiveBadge />
+                    {!t.live!.embeddable && <em>On YouTube</em>}
+                  </span>
+                  <b>{t.name}</b>
+                  {t.location && <small>{cityOf(t.location)}</small>}
                 </button>
               ))}
             </div>
-          </div>
+          </>
         )}
 
-        {/* the rest of the mandir directory, with honest timings */}
+        {/* the rest of the directory, with honest aarti times */}
         {restList.length > 0 && (
-          <div className="px-4 pt-3">
-            <h3 className="section-title mb-1.5">Darshan schedule</h3>
-            <div>
-              {restList.map((t, i) => (
-                <button
-                  key={t.id}
-                  onClick={() => { haptic(6); setOpenId(t.id); }}
-                  className="flex w-full items-center gap-3 py-2.5 text-left"
-                >
-                  {TEMPLE_ART[t.id] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img loading="lazy" src={TEMPLE_ART[t.id]} alt="" className="h-[54px] w-[54px] shrink-0 object-contain" />
-                  ) : TEMPLE_PHOTOS[t.id] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img loading="lazy" src={TEMPLE_PHOTOS[t.id]} alt=""
-                      className="h-[54px] w-[54px] shrink-0 rounded-xl object-cover" style={{ border: "1px solid var(--line)" }} />
-                  ) : (
-                    <div className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-xl"
-                      style={{ background: `linear-gradient(150deg, ${t.tint}44, ${t.tint}14)`, color: "var(--bhagwa-deep)" }}>
-                      <Bank size={22} />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[14.5px] font-medium leading-snug text-ink">{t.name}</div>
-                    {t.location && <div className="mt-0.5 truncate text-[11px] text-muted">{t.location}</div>}
-                    {t.timing && <div className="mt-1 text-[11px] text-gold">{t.timing}</div>}
-                  </div>
-                </button>
-              ))}
+          <>
+            <h3 className={s.ldH}>Aarti times</h3>
+            <div className={s.rows}>
+              {restList.map((t) => {
+                const tm = splitTiming(t.timing);
+                return (
+                  <button key={t.id} onClick={() => { haptic(6); openTemple(t.id); }} className={s.ldRow}>
+                    <TempleMark t={t} />
+                    <span className={s.ldRowTxt}>
+                      <b>{t.name}</b>
+                      {t.location && <small>{cityOf(t.location)}</small>}
+                    </span>
+                    {tm && tm.time && (
+                      <span className={s.ldTime}><b>{tm.time}</b><small>{tm.name}</small></span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-          </div>
-        )}
-
-        {dir && (
-          <p className="gutter pb-2 pt-4 text-[9.5px] leading-relaxed text-[var(--muted-2)]">
-            Live appears only for streams verified in the last few minutes. Temples switch to their
-            best available source automatically.
-          </p>
+          </>
         )}
       </div>
-
-      {/* Filter — a bottom sheet raised by the funnel beside search. */}
-      {mounted && createPortal(
-        <AnimatePresence>
-          {filterOpen && (
-            <motion.div className="fixed inset-0 z-[95]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-              <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.45)" }} onClick={() => setFilterOpen(false)} />
-              <motion.div
-                className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white px-5 pb-9 pt-3"
-                initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-                transition={{ type: "spring", damping: 32, stiffness: 320 }}
-              >
-                <div className="mx-auto mb-4 h-1 w-10 rounded-full" style={{ background: "var(--line-strong)" }} />
-                <div className="mb-3.5 flex items-center justify-between">
-                  <h3 className="font-display text-[16px] text-ink">Filter darshan</h3>
-                  <button onClick={() => setFilterOpen(false)} aria-label="Close"><X size={18} className="text-muted" /></button>
-                </div>
-                <div className="flex flex-wrap gap-2.5">
-                  {DARSHAN_CHIPS.map((c) => {
-                    const on = chip === c.id;
-                    return (
-                      <button
-                        key={c.id}
-                        onClick={() => { haptic(6); setChip(c.id); setFilterOpen(false); }}
-                        className="rounded-full px-4 py-2.5 text-[13px] font-medium"
-                        style={on
-                          ? { background: "var(--bhagwa-dark)", color: "#fff" }
-                          : { background: "var(--surface-2)", color: "var(--ink)", border: "1px solid var(--line)" }}
-                      >
-                        {c.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>,
-        portalRoot()
-      )}
     </div>
   );
 }

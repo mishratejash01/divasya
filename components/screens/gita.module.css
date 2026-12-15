@@ -1,0 +1,91 @@
+/* Gita Wisdom: Sri Krishna speaking. The scene, the speaker, the verse arriving word by word. */
+.page { position: relative; display: flex; height: 100%; flex-direction: column; background: #FFFDF8; color: #1C1C1E; }
+.page * { box-sizing: border-box; }
+.body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 28px; }
+
+/* the scene: Krishna and Arjuna on warm parchment */
+.hero { position: relative; display: flex; flex-direction: column; align-items: center; padding: 0 20px 18px; background: #F6ECD9; border-radius: 0 0 32px 32px; }
+.head { align-self: stretch; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 12px) 0 0; margin: 0 -8px; }
+.head b { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; color: #1C1C1E; }
+.art { width: 210px; height: 200px; object-fit: contain; margin-top: 2px; filter: drop-shadow(0 14px 18px rgba(90,50,10,.22)); animation: rise 1s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+.where { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 0 0 4px; font-size: 15px; font-weight: 600; color: #3A1C0C; border-bottom: 2px solid #3A1C0C; }
+
+/* the speech */
+.speech { padding: 26px 26px 0; text-align: center; transition: opacity .26s ease, transform .26s ease; touch-action: pan-y; }
+.speech.out { opacity: 0; }
+.speech.outL { transform: translateX(-26px); }
+.speech.outR { transform: translateX(26px); }
+.who { margin: 0; font-size: 14px; font-weight: 600; color: #1C1C1E; }
+.who.krishna { color: #7A4E1F; }
+.verse { margin: 12px 0 0; font-family: var(--font-cormorant), Georgia, serif; font-size: 27px; font-weight: 600; line-height: 1.35; letter-spacing: -.005em; color: #2A1206; }
+.verse.hi { font-family: var(--font-deva), sans-serif; font-size: 22px; font-weight: 500; line-height: 1.6; }
+.verse span { display: inline-block; opacity: 0; transform: translateY(8px); filter: blur(4px); animation: word .55s cubic-bezier(.2,.8,.2,1) forwards; transition: color .2s; }
+@keyframes word { to { opacity: 1; transform: none; filter: none; } }
+.verse.listening span { color: rgba(42,18,6,.38); }
+.verse.listening span.lit { color: #2A1206; }
+.listen { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; height: 46px; padding: 0 20px 0 16px; border-radius: 999px; font-size: 15px; font-weight: 600; color: #fff; background: #3A1C0C; }
+.listen:active { transform: scale(.96); }
+
+/* sanskrit */
+.sk { display: flex; align-items: center; gap: 6px; margin: 26px auto 0; padding: 0 0 4px; font-size: 14.5px; font-weight: 600; color: #1C1C1E; border-bottom: 2px solid #1C1C1E; }
+.sk svg { transition: transform .25s; }
+.sk.open svg { transform: rotate(180deg); }
+.deva { margin: 14px 24px 0; text-align: center; font-family: var(--font-deva), sans-serif; font-size: 21px; font-weight: 600; line-height: 1.7; color: #3A1C0C; animation: rise .5s ease both; }
+.h { margin: 34px 20px 4px; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+
+/* Go deeper: own tint, artwork rising out of the top, fine inner border, soft shadow */
+.cards { display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; padding: 74px 20px 26px; scroll-snap-type: x mandatory; scroll-padding-left: 20px; scrollbar-width: none; }
+.cards::-webkit-scrollbar { display: none; }
+.dcard { position: relative; flex: none; width: 86%; scroll-snap-align: start; padding: 70px 22px 24px; border-radius: 26px; background: var(--tint); box-shadow: 0 18px 30px -24px rgba(90,50,10,.45); text-align: left; animation: card .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 90ms + 300ms); }
+@keyframes card { from { opacity: 0; transform: translateY(16px); } }
+.dcard::after { content: ""; position: absolute; inset: 6px; border-radius: 21px; border: 1px solid rgba(255,255,255,.85); pointer-events: none; }
+.dcard > img { position: absolute; left: 50%; top: -56px; width: 116px; height: 116px; margin-left: -58px; object-fit: contain; filter: drop-shadow(0 12px 14px rgba(90,50,10,.25)); z-index: 1; }
+.dcard h4 { margin: 0; text-align: center; font-family: var(--font-cormorant), Georgia, serif; font-size: 27px; font-weight: 600; line-height: 1.15; color: #2A1206; }
+.dcard p { position: relative; z-index: 1; margin: 14px 0 0; font-size: 15px; line-height: 1.65; color: #2A1206; }
+.dcard p:first-of-type { margin-top: 12px; }
+.dcard strong { display: block; margin-top: 4px; font-size: 14px; font-weight: 700; color: #7A4E1F; }
+.dots { display: flex; justify-content: center; gap: 7px; }
+.dots i { width: 7px; height: 7px; border-radius: 9px; background: #E4D5BA; transition: width .25s, background .25s; }
+.dots i.on { width: 22px; background: #3A1C0C; }
+
+/* previous / next */
+.foot { flex: none; display: flex; gap: 10px; padding-top: 12px; padding-left: 20px; padding-right: 20px; background: #FFFDF8; box-shadow: 0 -1px 0 #F1E8D8; }
+.step { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 999px; color: #1C1C1E; box-shadow: inset 0 0 0 1.5px #1C1C1E; }
+.step.next { flex: 1; width: auto; display: inline-flex; align-items: center; gap: 8px; justify-content: center; background: #3A1C0C; color: #fff; box-shadow: none; font-size: 15.5px; font-weight: 600; }
+.step:disabled { opacity: .35; }
+.step:active { transform: scale(.97); }
+.loading { padding: 60px 20px; text-align: center; font-size: 15px; color: #1C1C1E; }
+
+/* the picker */
+.sheet { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; background: rgba(20,12,6,0); transition: background .3s; }
+.sheet.open { background: rgba(20,12,6,.45); }
+.sheetbox { width: 100%; max-height: 84%; display: flex; flex-direction: column; padding: 12px 18px calc(env(safe-area-inset-bottom, 0px) + 20px); border-radius: 26px 26px 0 0; background: #FFFDF8; transform: translateY(100%); transition: transform .35s cubic-bezier(.2,.9,.3,1); }
+.sheet.open .sheetbox { transform: none; }
+.grab { display: block; flex: none; width: 40px; height: 5px; margin: 0 auto 14px; border-radius: 9px; background: #ECE2D0; }
+.sheetbody { flex: 1; min-height: 360px; display: flex; flex-direction: column; }
+.sheeth { display: block; margin: 0 4px 8px; font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
+.chs { flex: 1; overflow-y: auto; max-height: 62vh; scrollbar-width: none; }
+.chs::-webkit-scrollbar { display: none; }
+.chs button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 11px 8px; border-radius: 14px; text-align: left; color: #1C1C1E; }
+.chs button.on { background: #F6ECD9; }
+.chs .n { flex: none; width: 34px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: #7A4E1F; }
+.chs b { flex: 1; font-size: 15.5px; font-weight: 600; line-height: 1.3; }
+.vhead { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.vhead button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; background: #F6ECD9; flex: none; color: #1C1C1E; }
+.vhead span { display: flex; flex-direction: column; min-width: 0; }
+.vhead small { font-size: 13px; font-weight: 600; color: #7A4E1F; }
+.vhead b { font-size: 18px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
+
+/* the verse dial */
+.dlabel { margin: 18px 0 0; text-align: center; font-size: 14px; font-weight: 600; color: #7A4E1F; }
+.dialWrap { position: relative; margin: 4px -18px 0; }
+.dialWrap::before { content: ""; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 96px; margin-left: -48px; border-radius: 26px; background: #F6ECD9; }
+.dial { position: relative; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 calc(50% - 38px); scrollbar-width: none; }
+.dial::-webkit-scrollbar { display: none; }
+.dial button { position: relative; flex: none; width: 76px; height: 120px; display: grid; place-items: center; scroll-snap-align: center; font-size: 44px; font-weight: 600; letter-spacing: -.04em; color: #3A1C0C; transform-origin: 50% 55%; transition: color .2s; font-variant-numeric: tabular-nums; }
+.dial button i { position: absolute; left: 50%; bottom: 10px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 9px; background: #C08A2E; }
+.dnote { min-height: 20px; margin: 6px 0 0; text-align: center; font-size: 13.5px; font-weight: 600; color: #7A4E1F; }
+.go { display: grid; place-items: center; width: 100%; height: 54px; margin-top: auto; border-radius: 999px; background: #3A1C0C; color: #fff; font-size: 16px; font-weight: 600; }
+.go:active { transform: scale(.98); }

@@ -1,0 +1,54 @@
+/* Daily Horoscope: the sign strip, the chosen sign's artwork, today's
+   reading, lucky colour and number tiles, and the two actions. */
+
+.page { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: #fff; color: #1C1C1E; }
+.page * { box-sizing: border-box; color: #1C1C1E; }
+
+.head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 6px; background: #fff; }
+.title { font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; }
+.ic:active { background: #F4F1EC; }
+
+.scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 20px 0; }
+
+/* the sign strip */
+.signs { display: flex; gap: 6px; overflow-x: auto; margin: 6px -20px 0; padding: 6px 20px 10px; }
+.sign { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 68px; padding: 8px 0 10px; border-radius: 12px; transition: background 0.2s; }
+.sign img { width: 46px; height: 46px; object-fit: contain; transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.sign span { font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.signOn { background: #FBF8F4; }
+.signOn img { transform: scale(1.1); }
+.signOn span { font-weight: 700; }
+
+/* the chosen sign */
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 26px; animation: raIn 0.4s ease; }
+.hero img { width: 132px; height: 132px; object-fit: contain; }
+@keyframes raIn { from { opacity: 0; transform: translateY(8px); } }
+.date { margin-top: 14px; font-size: 13px; font-weight: 500; }
+.name { margin-top: 2px; font-size: 32px; font-weight: 600; letter-spacing: -0.03em; }
+.you { margin-top: 6px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #FBF8F4; }
+
+.read { margin: 28px 2px 0; font-size: 16.5px; line-height: 1.75; animation: raIn 0.4s ease; }
+.note { margin: 28px 2px 0; font-size: 15px; line-height: 1.6; font-weight: 500; }
+.retry { margin-top: 10px; font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* lucky tiles with the corner tag */
+.lucky { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 30px; }
+.tile { position: relative; padding: 42px 16px 18px; border-radius: 16px; background: #FBF8F4; overflow: hidden; }
+.page .tag { position: absolute; left: 0; top: 0; padding: 5px 30px 5px 12px; border-top-left-radius: 16px; font-size: 11.5px; font-weight: 500; color: #fff; white-space: nowrap;
+  background: linear-gradient(90deg, #9A3412 0%, #C2410C 50%, rgba(234, 88, 12, 0.9) 72%, rgba(249, 115, 22, 0.35) 88%, rgba(249, 115, 22, 0) 100%); }
+.colour { display: flex; align-items: center; gap: 10px; }
+.colour i { width: 26px; height: 26px; flex: none; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); transition: background 0.3s; }
+.colour b { font-size: 19px; font-weight: 600; }
+.num { font-size: 30px; font-weight: 600; line-height: 1; }
+
+/* actions */
+.ask { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 56px; margin-top: 30px; border-radius: 999px; background: #5B2EA6; transition: transform 0.12s; }
+.ask:active { transform: scale(0.98); }
+.page .ask span { color: #fff; font-size: 15.5px; font-weight: 600; }
+.ask em { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: #fff; font-style: normal; }
+.page .ask em svg { color: #5B2EA6; }
+.share { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 50px; margin-top: 10px; border-radius: 999px; font-size: 14.5px; font-weight: 600; }
+.page .share svg { color: #16A34A; }
+
+.foot { height: 24px; }

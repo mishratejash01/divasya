@@ -1,0 +1,111 @@
+/* My Mandir: the shrine is the scene; one quiet line; five rituals.
+   Temple colours only: marble cream ground, kumkum red, brass. */
+.screen { position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; background: #F4E6CF; color: #1C1C1E; }
+
+/* the header floats on the shrine */
+.head { position: absolute; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 8px; }
+.head::before { content: ""; position: absolute; inset: 0 0 -40px; z-index: -1; pointer-events: none; background: linear-gradient(rgba(24,10,4,.55), rgba(24,10,4,0)); }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; color: #fff; }
+.god { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 19px; font-weight: 600; letter-spacing: -.02em; color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.45); }
+.god span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+
+/* the shrine, full-bleed from the top, anchored to the bottom of the scene */
+.scene { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; container-type: size; }
+.scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 70px; z-index: 6; pointer-events: none;
+  background: linear-gradient(rgba(244,230,207,0), #F4E6CF); }
+.shrine { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: max(100cqw, 66.667cqh); aspect-ratio: 1024 / 1536; }
+.bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.defs { position: absolute; }
+
+.deity { position: absolute; left: 50%; bottom: 17%; width: 46%; height: 46%; transform: translateX(-50%); z-index: 1; }
+.deity img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 8px 16px rgba(80,40,10,.3)); transition: filter 1.2s; }
+.lit .deity img { filter: drop-shadow(0 0 26px rgba(255,198,98,.75)); }
+
+.dim { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(circle at 50% 60%, rgba(20,8,2,.32), rgba(14,6,2,.7)); transition: opacity 1.4s ease; }
+.lit .dim { opacity: 0; }
+
+/* flowers fall, then land on the shrine floor and stay */
+.petals { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.fall { position: absolute; top: 0; height: 100%; width: 30px; animation: petalFall var(--dur) cubic-bezier(.45,.05,.75,.6) var(--delay) both; }
+.fall img { display: block; width: 30px; height: 30px; object-fit: contain; animation: petalSpin var(--dur) linear var(--delay) both; }
+@keyframes petalFall {
+  from { transform: translateY(-4%); opacity: 0; }
+  10% { opacity: 1; }
+  to { transform: translateY(calc(var(--land) - 2%)); opacity: 1; }
+}
+@keyframes petalSpin { from { transform: rotate(var(--rot)); } to { transform: rotate(var(--spin)); } }
+.floor { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.floor img { position: absolute; width: 24px; height: 24px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(60,30,10,.35)); }
+
+/* the aarti thali circles before the deity, clockwise, its agarbatti lit */
+.thali { position: absolute; left: 50%; top: 52%; width: 30%; margin: -15% 0 0 -15%; z-index: 5; opacity: 0; pointer-events: none;
+  filter: drop-shadow(0 0 14px rgba(255,190,90,.8)); transition: opacity .5s; }
+.thali img { display: block; width: 100%; height: auto; }
+.aarti .thali { opacity: 1; animation: aartiCircle 4.2s linear infinite; }
+@keyframes aartiCircle { from { transform: rotate(0deg) translateX(58px) rotate(0deg); } to { transform: rotate(360deg) translateX(58px) rotate(-360deg); } }
+.tip { position: absolute; width: 0; height: 0; }
+.ember { position: absolute; left: 0; top: 0; width: 7px; height: 7px; margin: -3px 0 0 -3.5px; border-radius: 999px;
+  background: radial-gradient(circle, #FFF3B0 0%, #FF8A1E 55%, #C2300E 100%); box-shadow: 0 0 6px 2px rgba(255,120,30,.75); animation: ember 1.6s ease-in-out infinite; }
+@keyframes ember { 50% { box-shadow: 0 0 9px 3px rgba(255,140,40,.95); transform: scale(1.15); } }
+/* agarbatti smoke: soft blue-grey, visible on cream marble, never black */
+.smoke { position: absolute; left: 0; top: 0; width: 11px; height: 11px; margin: -8px 0 0 -5.5px; border-radius: 999px;
+  background: rgba(150,152,165,.62); filter: blur(2.4px); opacity: 0; animation: smoke 3.8s ease-out infinite; }
+@keyframes smoke {
+  0%   { transform: translate(0, 0) scale(.6); opacity: 0; }
+  12%  { opacity: .85; }
+  40%  { transform: translate(5px, -26px) scale(1.4); opacity: .6; }
+  70%  { transform: translate(-4px, -48px) scale(2.1); opacity: .32; }
+  100% { transform: translate(4px, -70px) scale(2.8); opacity: 0; }
+}
+
+/* two brass diyas on the platform: a tall layered flame, a warm pool of light */
+.diya { position: absolute; bottom: 14.6%; width: 22%; aspect-ratio: 120 / 100; z-index: 4; -webkit-tap-highlight-color: transparent; }
+.left { left: 9%; }
+.right { right: 9%; }
+.diya svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.glow { position: absolute; top: -70%; width: 200%; height: 200%; border-radius: 999px; pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(255,214,120,.75), rgba(255,170,60,.25) 38%, rgba(255,160,50,0) 66%);
+  opacity: 0; transition: opacity .6s; }
+.left .glow { left: -20%; }
+.right .glow { left: -80%; }
+.lit .glow { opacity: 1; animation: diyaGlow 2.2s ease-in-out infinite; }
+@keyframes diyaGlow { 50% { opacity: .8; transform: scale(1.06); } }
+.fire { opacity: 0; transform: scale(.15); transition: opacity .35s, transform .5s cubic-bezier(.3,1.5,.5,1); }
+.lit .fire { opacity: 1; transform: scale(1); animation: diyaFire 1.3s ease-in-out infinite; }
+@keyframes diyaFire { 0%, 100% { transform: scale(1) skewX(0); } 30% { transform: scale(1.06, 1.1) skewX(-4deg); } 65% { transform: scale(.96, 1.03) skewX(3deg); } }
+/* while unlit, a soft ring around the bowl says "touch me" */
+.scene:not(.lit) .diya::after { content: ""; position: absolute; inset: 52% 2% -4%; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.85); animation: invite 1.8s ease-out infinite; }
+@keyframes invite { from { transform: scale(.85); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
+
+/* one quiet line */
+.line { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 58px; margin: 0 24px; text-align: left; }
+.line p { margin: 0; font-size: 14px; font-weight: 600; color: #8A1C2B; text-align: center; }
+.line > img { width: 42px; height: 42px; object-fit: contain; flex: none; }
+.line > span { display: flex; flex-direction: column; min-width: 0; flex: 1; max-width: 230px; }
+.line b { font-size: 15px; font-weight: 600; color: #2A1410; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.line small { font-size: 12.5px; font-weight: 500; color: #8A1C2B; }
+.pause { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 999px; background: #8A1C2B; color: #fff; }
+
+/* five rituals */
+.acts { flex: none; display: flex; justify-content: space-between; padding: 12px 18px calc(env(safe-area-inset-bottom, 0px) + 20px); }
+.acts button { width: 60px; display: flex; flex-direction: column; align-items: center; gap: 7px; -webkit-tap-highlight-color: transparent; }
+.acts i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 999px; background: rgba(138,28,43,.08);
+  box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .25s, background .25s, transform .12s; }
+.acts img { width: 36px; height: 36px; object-fit: contain; transform-origin: 50% 0; }
+.fl { fill: #CBB89A; transition: fill .3s; }
+.acts button.on i { background: #FFF3DA; box-shadow: inset 0 0 0 2.5px #B8862F; }
+.acts button.on .fl { fill: #FFA62B; }
+.acts span { font-size: 12.5px; font-weight: 600; color: #5A1F18; white-space: nowrap; }
+.acts button.on span { color: #8A1C2B; }
+.acts button:active i { transform: scale(.92); }
+
+/* deity sheet: 13 portraits */
+.grid { overflow-y: auto; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 8px; padding-bottom: 30px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent); mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }
+.gpick { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.gpick i { position: relative; display: block; width: 82px; height: 82px; border-radius: 999px; overflow: hidden; background: #F6EBDA; box-shadow: 0 0 0 2.5px transparent; }
+.gpick img { position: absolute; left: 50%; top: 6%; width: 120%; height: auto; transform: translateX(-50%); }
+.gpick.on i { box-shadow: 0 0 0 2.5px #B8862F; }
+.gpick span { font-size: 13px; font-weight: 600; color: #1C1C1E; text-align: center; }
+.gpick.on span { color: #8A1C2B; }

@@ -1,0 +1,286 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
+import { ArrowRight, CaretLeft, ShareNetwork, WhatsappLogo } from "@phosphor-icons/react";
+import { useApp } from "../app-context";
+import { rashiLabel } from "@/lib/astro";
+import { getDailyHoroscope } from "@/lib/catalog";
+import s from "./rashifal.module.css";
+
+type Lang = "en" | "hi";
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+const SIGNS: { en: string; hi: string; sa: string; art: string }[] = [
+  { en: "Aries", hi: "मेष", sa: "mesha", art: "mesha" },
+  { en: "Taurus", hi: "वृषभ", sa: "vrishabha", art: "vrishabha" },
+  { en: "Gemini", hi: "मिथुन", sa: "mithuna", art: "mithuna" },
+  { en: "Cancer", hi: "कर्क", sa: "karka", art: "karka" },
+  { en: "Leo", hi: "सिंह", sa: "simha", art: "simha" },
+  { en: "Virgo", hi: "कन्या", sa: "kanya", art: "kanya" },
+  { en: "Libra", hi: "तुला", sa: "tula", art: "tula" },
+  { en: "Scorpio", hi: "वृश्चिक", sa: "vrishchika", art: "vrishchika" },
+  { en: "Sagittarius", hi: "धनु", sa: "dhanu", art: "dhanu" },
+  { en: "Capricorn", hi: "मकर", sa: "makara", art: "makara" },
+  { en: "Aquarius", hi: "कुंभ", sa: "kumbha", art: "kumbha" },
+  { en: "Pisces", hi: "मीन", sa: "meena", art: "meena" },
+];
+
+const T = {
+  en: {
+    title: "Daily Horoscope", back: "Back", share: "Share", you: "You", yourMoon: "Your Moon sign", yourSign: "Your sign",
+    loading: "Reading the sky for today", failed: "Today's reading is not ready yet.", retry: "Try again",
+    colour: "Lucky colour", number: "Lucky number", ask: "Ask Jyotishi about your day", family: "Share with family",
+    shareHead: (sign: string, date: string) => `${sign} horoscope for ${date}`,
+  },
+  hi: {
+    title: "आज का राशिफल", back: "वापस", share: "साझा करें", you: "आप", yourMoon: "आपकी चंद्र राशि", yourSign: "आपकी राशि",
+    loading: "आज का राशिफल तैयार हो रहा है", failed: "आज का राशिफल अभी तैयार नहीं है।", retry: "फिर से कोशिश करें",
+    colour: "शुभ रंग", number: "शुभ अंक", ask: "ज्योतिषी से अपने दिन के बारे में पूछें", family: "परिवार के साथ साझा करें",
+    shareHead: (sign: string, date: string) => `${sign} राशिफल, ${date}`,
+  },
+};
+
+const WEEKDAY: Record<Lang, string[]> = {
+  en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  hi: ["रविवार", "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार"],
+};
+const MONTH: Record<Lang, string[]> = {
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  hi: ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"],
+};
+
+/* ---------------------------------------------------------------- lucky colour + number */
+
+// colour words the reading may end with, longest first so "sea green" wins over "green"
+const COLOURS: { k: string; hex: string; hi: string }[] = [
+  { k: "sea green", hex: "#2E8B74", hi: "समुद्री हरा" }, { k: "emerald green", hex: "#10B981", hi: "पन्ना हरा" },
+  { k: "olive green", hex: "#6B7A2A", hi: "जैतूनी हरा" }, { k: "light green", hex: "#86EFAC", hi: "हल्का हरा" },
+  { k: "dark green", hex: "#166534", hi: "गहरा हरा" }, { k: "sky blue", hex: "#38BDF8", hi: "आसमानी" },
+  { k: "navy blue", hex: "#1E3A8A", hi: "गहरा नीला" }, { k: "royal blue", hex: "#4169E1", hi: "शाही नीला" },
+  { k: "light blue", hex: "#93C5FD", hi: "हल्का नीला" }, { k: "dark blue", hex: "#1E3A8A", hi: "गहरा नीला" },
+  { k: "deep blue", hex: "#1E40AF", hi: "गहरा नीला" }, { k: "baby pink", hex: "#F9A8D4", hi: "हल्का गुलाबी" },
+  { k: "rose pink", hex: "#F472B6", hi: "गुलाबी" }, { k: "deep red", hex: "#B91C1C", hi: "गहरा लाल" },
+  { k: "off white", hex: "#F7F3EA", hi: "हल्का सफ़ेद" }, { k: "turquoise", hex: "#2DD4BF", hi: "फ़िरोज़ी" },
+  { k: "lavender", hex: "#A78BFA", hi: "लैवेंडर" }, { k: "saffron", hex: "#F26B0F", hi: "केसरिया" },
+  { k: "crimson", hex: "#B91C1C", hi: "गहरा लाल" }, { k: "magenta", hex: "#C026D3", hi: "मैजेंटा" },
+  { k: "emerald", hex: "#10B981", hi: "पन्ना हरा" }, { k: "maroon", hex: "#7F1D1D", hi: "मैरून" },
+  { k: "orange", hex: "#F97316", hi: "नारंगी" }, { k: "yellow", hex: "#FACC15", hi: "पीला" },
+  { k: "golden", hex: "#D4A017", hi: "सुनहरा" }, { k: "gold", hex: "#D4A017", hi: "सुनहरा" },
+  { k: "silver", hex: "#C0C0C8", hi: "चाँदी" }, { k: "cream", hex: "#F3E3C3", hi: "क्रीम" },
+  { k: "ivory", hex: "#FFF8E7", hi: "हाथीदाँत सफ़ेद" }, { k: "beige", hex: "#E8D9B5", hi: "बेज" },
+  { k: "white", hex: "#FFFFFF", hi: "सफ़ेद" }, { k: "black", hex: "#111111", hi: "काला" },
+  { k: "green", hex: "#16A34A", hi: "हरा" }, { k: "teal", hex: "#0F766E", hi: "टील" },
+  { k: "indigo", hex: "#4F46E5", hi: "जामुनी" }, { k: "violet", hex: "#7C3AED", hi: "बैंगनी" },
+  { k: "purple", hex: "#7E22CE", hi: "बैंगनी" }, { k: "blue", hex: "#2563EB", hi: "नीला" },
+  { k: "pink", hex: "#EC4899", hi: "गुलाबी" }, { k: "peach", hex: "#FDBA8C", hi: "आड़ू" },
+  { k: "coral", hex: "#F87171", hi: "मूंगा" }, { k: "brown", hex: "#92400E", hi: "भूरा" },
+  { k: "red", hex: "#DC2626", hi: "लाल" },
+];
+const NUM_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+
+type Reading = { body: string; colour: (typeof COLOURS)[number] | null; colourLabel: string; number: number | null };
+
+/** Pull the lucky colour and number out of the reading's closing sentence into their own tiles. */
+function splitReading(text: string): Reading {
+  const sentences = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) ?? [text];
+  const lucky = sentences.filter((x) => /lucky/i.test(x));
+  const luckyText = lucky.join(" ").toLowerCase();
+  let colour: Reading["colour"] = null;
+  let colourLabel = "";
+  if (luckyText) {
+    for (const c of COLOURS) {
+      const re = new RegExp(`\\b${c.k}\\b`, "i");
+      if (re.test(luckyText)) { colour = c; colourLabel = c.k.charAt(0).toUpperCase() + c.k.slice(1); break; }
+    }
+  }
+  let number: number | null = null;
+  const after = /number[^0-9a-z]*(?:is|of|:|be)?\s*(?:the\s+)?(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i.exec(luckyText);
+  const any = /\b(\d{1,2})\b/.exec(luckyText);
+  const raw = after?.[1] ?? any?.[1];
+  if (raw) number = /^\d+$/.test(raw) ? Number(raw) : NUM_WORDS[raw.toLowerCase()] ?? null;
+  const body = colour || number != null
+    ? sentences.filter((x) => !/lucky/i.test(x)).join("").trim()
+    : text.trim();
+  return { body: body || text.trim(), colour, colourLabel, number };
+}
+
+/* ---------------------------------------------------------------- data */
+
+const readings = new Map<string, string | null>();
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+
+function useReading(sign: string) {
+  const key = `${todayKey()}|${sign}`;
+  const [state, setState] = useState<{ key: string; text: string | null; done: boolean }>(() => ({
+    key, text: readings.get(key) ?? null, done: readings.has(key) && readings.get(key) !== null,
+  }));
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let on = true;
+    const cached = readings.get(key);
+    if (cached) { setState({ key, text: cached, done: true }); return; }
+    setState({ key, text: null, done: false });
+    getDailyHoroscope(sign).then((text) => {
+      if (text) readings.set(key, text);
+      if (on) setState({ key, text: text ?? null, done: true });
+    });
+    return () => { on = false; };
+  }, [key, sign, attempt]);
+  const retry = useCallback(() => setAttempt((a) => a + 1), []);
+  const current = state.key === key ? state : { key, text: null, done: false };
+  return { text: current.text, done: current.done, retry };
+}
+
+// romanized spellings seen in profiles and charts, per sign
+const ALIASES: string[][] = [
+  ["mesha", "mesh"], ["vrishabha", "vrishabh", "vrushabh", "vrisabh"], ["mithuna", "mithun"], ["karka", "kark"],
+  ["simha", "simh", "sinh"], ["kanya"], ["tula"], ["vrishchika", "vrishchik", "vrischik", "vrushchik", "vruschik"],
+  ["dhanu", "dhanus"], ["makara", "makar"], ["kumbha", "kumbh"], ["meena", "meen", "mina"],
+];
+
+/** The user's sign index from the profile's rashi (English, Sanskrit or Hindi), or -1. */
+function signIndexOf(label: string): number {
+  const l = label.toLowerCase();
+  const byEn = SIGNS.findIndex((x) => l.includes(x.en.toLowerCase()));
+  if (byEn >= 0) return byEn;
+  const words = l.split(/[^a-z]+/).filter(Boolean);
+  const bySa = ALIASES.findIndex((a) => words.some((w) => a.includes(w)));
+  if (bySa >= 0) return bySa;
+  return SIGNS.findIndex((x) => label.includes(x.hi));
+}
+
+/* ---------------------------------------------------------------- screen */
+
+export function RashifalScreen() {
+  const { back, haptic, profile, lang, go } = useApp();
+  const L: Lang = lang === "hi" ? "hi" : "en";
+  const t = T[L];
+
+  const you = useMemo(() => {
+    if (!profile || (!profile.rashi && !profile.dob)) return -1;
+    return signIndexOf(rashiLabel(profile));
+  }, [profile]);
+  const moonSign = !!profile?.rashi;
+  const order = useMemo(() => (you >= 0 ? [you, ...SIGNS.map((_, i) => i).filter((i) => i !== you)] : SIGNS.map((_, i) => i)), [you]);
+  const [cur, setCur] = useState(() => (you >= 0 ? you : 0));
+  useEffect(() => { if (you >= 0) setCur(you); }, [you]);
+
+  const sign = SIGNS[cur];
+  const { text, done, retry } = useReading(sign.en);
+  const reading = useMemo(() => (text ? splitReading(text) : null), [text]);
+
+  const now = new Date();
+  const date = `${WEEKDAY[L][now.getDay()]}, ${now.getDate()} ${MONTH[L][now.getMonth()]}`;
+  const signName = L === "hi" ? sign.hi : sign.en;
+
+  const stripRef = useRef<HTMLDivElement>(null);
+  const show = (i: number) => {
+    haptic(8);
+    setCur(i);
+    const btn = stripRef.current?.querySelector<HTMLElement>(`[data-i="${i}"]`);
+    btn?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  };
+
+  // swipe the big sign to move to the next or previous one
+  const touchX = useRef<number | null>(null);
+  const onTouchEnd = (e: TouchEvent) => {
+    if (touchX.current == null) return;
+    const dx = e.changedTouches[0].clientX - touchX.current;
+    touchX.current = null;
+    if (Math.abs(dx) < 50) return;
+    const k = order.indexOf(cur) + (dx < 0 ? 1 : -1);
+    if (k >= 0 && k < order.length) show(order[k]);
+  };
+
+  const shareText = () => {
+    const head = t.shareHead(signName, date);
+    return text ? `${head}\n\n${text}` : head;
+  };
+  const shareWhatsApp = () => {
+    haptic(8);
+    window.open(`https://wa.me/?text=${encodeURIComponent(shareText())}`, "_blank");
+  };
+  const shareAny = async () => {
+    haptic(8);
+    try {
+      if (navigator.share) { await navigator.share({ title: t.title, text: shareText() }); return; }
+    } catch { return; }
+    window.open(`https://wa.me/?text=${encodeURIComponent(shareText())}`, "_blank");
+  };
+
+  return (
+    <div className={s.page}>
+      <div className={s.head}>
+        <button className={s.ic} onClick={back} aria-label={t.back}><CaretLeft size={20} weight="bold" /></button>
+        <div className={s.title}>{t.title}</div>
+        <button className={s.ic} onClick={shareAny} aria-label={t.share}><ShareNetwork size={20} /></button>
+      </div>
+
+      <div className={cx(s.scroll, "no-scrollbar screen-bottom")}>
+        <div className={cx(s.signs, "no-scrollbar")} ref={stripRef}>
+          {order.map((i) => (
+            <button key={i} data-i={i} className={cx(s.sign, i === cur && s.signOn)} onClick={() => show(i)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/rashi/${SIGNS[i].art}.webp`} alt="" />
+              <span>{i === you ? t.you : L === "hi" ? SIGNS[i].hi : SIGNS[i].en}</span>
+            </button>
+          ))}
+        </div>
+
+        <section
+          className={s.hero}
+          key={`hero-${cur}`}
+          onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+          onTouchEnd={onTouchEnd}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/rashi/${sign.art}.webp`} alt="" />
+          <span className={s.date}>{date}</span>
+          <b className={s.name}>{signName}</b>
+          {cur === you && <span className={s.you}>{moonSign ? t.yourMoon : t.yourSign}</span>}
+        </section>
+
+        {reading ? (
+          <p className={s.read} key={`read-${cur}`}>{reading.body}</p>
+        ) : done ? (
+          <div className={s.note}>
+            <p>{t.failed}</p>
+            <button className={s.retry} onClick={() => { haptic(8); retry(); }}>{t.retry}</button>
+          </div>
+        ) : (
+          <p className={s.note}>{t.loading}</p>
+        )}
+
+        {reading && (reading.colour || reading.number != null) && (
+          <div className={s.lucky}>
+            {reading.colour && (
+              <div className={s.tile}>
+                <span className={s.tag}>{t.colour}</span>
+                <div className={s.colour}>
+                  <i style={{ background: reading.colour.hex }} />
+                  <b>{L === "hi" ? reading.colour.hi : reading.colourLabel}</b>
+                </div>
+              </div>
+            )}
+            {reading.number != null && (
+              <div className={s.tile}>
+                <span className={s.tag}>{t.number}</span>
+                <b className={s.num}>{reading.number}</b>
+              </div>
+            )}
+          </div>
+        )}
+
+        <button className={s.ask} onClick={() => { haptic(8); go("ai", { mode: "jyotishi" }); }}>
+          <span>{t.ask}</span>
+          <em><ArrowRight size={15} weight="bold" /></em>
+        </button>
+        <button className={s.share} onClick={shareWhatsApp}>
+          <WhatsappLogo size={20} weight="fill" />{t.family}
+        </button>
+
+        <div className={s.foot} />
+      </div>
+    </div>
+  );
+}

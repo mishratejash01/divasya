@@ -5,11 +5,12 @@
 //  live in /public/hidden-sacred/<state>.json and load when a state opens.
 // ============================================================================
 
-export type SacredTempleRef = { id: string; name: string; place: string; essence: string };
+export type SacredTempleRef = { id: string; name: string; place: string; essence: string; tags?: string[] };
 export type SacredStateRef = { id: string; name: string; tagline: string; tint: [string, string]; temples: SacredTempleRef[] };
 
 export type SacredBlock = { h?: string; p?: string };
-export type SacredTemple = SacredTempleRef & { body: SacredBlock[] };
+export type SacredImage = { url: string; credit?: string; license?: string; source?: string };
+export type SacredTemple = SacredTempleRef & { body: SacredBlock[]; images?: SacredImage[] };
 export type SacredState = {
   id: string; name: string; tagline: string;
   intro: string[]; temples: SacredTemple[]; thread: string[];
@@ -793,12 +794,56 @@ const cache = new Map<string, Promise<SacredState>>();
 export function loadSacredState(id: string): Promise<SacredState> {
   let p = cache.get(id);
   if (!p) {
-    p = fetch(`/hidden-sacred/${id}.json`).then((r) => {
+    // the backend first; the essays bundled with the app if it can't be reached
+    const fromFile = () => fetch(`/hidden-sacred/${id}.json`).then((r) => {
       if (!r.ok) throw new Error(`hidden-sacred ${id}: ${r.status}`);
       return r.json() as Promise<SacredState>;
     });
+    p = fetch(`/api/sacred?state=${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? (r.json() as Promise<SacredState>) : fromFile()))
+      .catch(fromFile);
     p.catch(() => cache.delete(id));
     cache.set(id, p);
   }
   return p;
+}
+
+let indexP: Promise<SacredStateRef[]> | null = null;
+
+/**
+ * Every state with its temples' names, places, essences and tags. The backend
+ * first; the index bundled with the app (no tags) if it can't be reached.
+ */
+export function loadSacredIndex(): Promise<SacredStateRef[]> {
+  if (!indexP) {
+    indexP = fetch("/api/sacred")
+      .then((r) => (r.ok ? (r.json() as Promise<{ states?: SacredStateRef[] }>) : null))
+      .then((d) => {
+        const states = d?.states;
+        if (!states || !states.length) return SACRED_STATES;
+        return states.map((s) => {
+          const local = SACRED_STATES.find((x) => x.id === s.id);
+          const tint = (s.tint && s.tint.length >= 2 ? [s.tint[0], s.tint[1]] : local?.tint ?? ["#7E1D2E", "#430D19"]) as [string, string];
+          return { ...s, tint, tagline: s.tagline || local?.tagline || "" };
+        });
+      })
+      .catch(() => SACRED_STATES);
+  }
+  return indexP;
+}
+
+/** A clean pastel of a colour's own hue: same hue, clear saturation, very light. */
+export function sacredWash(hex: string): string {
+  const n = parseInt(hex.replace("#", ""), 16);
+  if (Number.isNaN(n)) return "hsl(30, 72%, 94%)";
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  let h = 0;
+  if (mx !== mn) {
+    const d = mx - mn;
+    h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return `hsl(${Math.round(h)}, 72%, 94%)`;
 }

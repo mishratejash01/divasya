@@ -1,0 +1,12 @@
+.scrim { position: fixed; inset: 0; z-index: 150; display: flex; align-items: flex-end;
+  background: transparent; transition: background .3s; }
+.scrim.open { background: var(--sheet-scrim, rgba(20,16,30,.38)); }
+
+.box { width: 100%; max-height: 82%; display: flex; flex-direction: column; min-height: 0;
+  padding: 12px 20px calc(env(safe-area-inset-bottom, 0px) + 26px); border-radius: 24px 24px 0 0;
+  background: var(--sheet-bg, #fff); color: #1C1C1E;
+  transform: translateY(100%); transition: transform .35s cubic-bezier(.2,.9,.3,1); }
+.scrim.open .box { transform: none; }
+
+.grab { display: block; flex: none; width: 40px; height: 5px; margin: 0 auto 16px; border-radius: 9px; background: var(--sheet-grab, #EDE6DA); }
+.title { display: block; flex: none; margin: 0 4px 12px; font-size: 21px; font-weight: 600; letter-spacing: -.02em; color: #1C1C1E; }

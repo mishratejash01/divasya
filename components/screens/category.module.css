@@ -1,0 +1,47 @@
+/* Category hubs (Devotion, Guides, Astrology): one card family, one wash per hub. */
+.screen { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: #fff; color: #1C1C1E; }
+
+.head { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 6px; }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; color: #1C1C1E; }
+.title { margin: 0; font-size: 17px; font-weight: 500; color: #1C1C1E; }
+
+.scroll { flex: 1; overflow-y: auto; padding: 4px 20px calc(env(safe-area-inset-bottom, 0px) + 110px); }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 46px 12px; margin-top: 48px; }
+
+.card { position: relative; display: flex; flex-direction: column; align-items: flex-start; text-align: left;
+  min-height: 150px; padding: 50px 14px 16px; border-radius: 20px;
+  background: linear-gradient(165deg, var(--wash-a) 0%, var(--wash-b) 100%);
+  color: #1C1C1E; animation: cardIn .5s cubic-bezier(.2,.8,.2,1) both; transition: transform .15s; }
+.card:active { transform: scale(.96); }
+/* fine inner white border; the artwork sits in front of it */
+.card::after { content: ""; position: absolute; inset: 6px; border-radius: 15px; border: 1.25px solid rgba(255,255,255,.85); pointer-events: none; z-index: 1; }
+@keyframes cardIn { from { opacity: 0; transform: translateY(14px); } }
+
+.art { position: absolute; z-index: 2; left: 12px; top: -34px; width: 76px; height: 76px; object-fit: contain;
+  filter: drop-shadow(0 8px 10px rgba(70,45,20,.22)); }
+.wideArt .art { width: 112px; height: 84px; object-position: left bottom; top: -40px; }
+
+.name { position: relative; z-index: 2; font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: #1C1C1E; }
+.hint { position: relative; z-index: 2; margin-top: 4px; font-size: 12.5px; line-height: 1.45; color: #1C1C1E; }
+
+.live { position: relative; z-index: 3; align-self: flex-start; margin-top: 10px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px; font-style: normal; font-size: 10.5px; font-weight: 700; background: #fff; color: #1C1C1E; }
+.live i { width: 7px; height: 7px; border-radius: 999px; background: #DC2626; animation: livePulse 1.6s ease-in-out infinite; }
+@keyframes livePulse { 50% { transform: scale(.6); } }
+
+/* a wide card runs across both columns, its art on the right */
+.wide { grid-column: 1 / -1; min-height: 120px; padding: 22px 130px 22px 18px; justify-content: center; }
+.wide .art { left: auto; right: 10px; top: -30px; width: 120px; height: 120px; }
+.wide .name { font-size: 18px; }
+
+/* only the bell moves: it swings from its chain, a double strike, then rest */
+@media (prefers-reduced-motion: no-preference) {
+  .bell { transform-origin: 50% 2%; animation: bellRing 3.2s ease-in-out infinite; }
+}
+@keyframes bellRing {
+  0%, 46%, 100% { rotate: 0deg; }
+  52% { rotate: 14deg; } 60% { rotate: -12deg; } 68% { rotate: 8deg; }
+  76% { rotate: -5deg; } 84% { rotate: 2deg; } 92% { rotate: 0deg; }
+}
