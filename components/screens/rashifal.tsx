@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
-import { ArrowRight, CaretLeft, ShareNetwork, WhatsappLogo } from "@phosphor-icons/react";
+import { ArrowRight, CaretLeft, ShareNetwork } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { rashiLabel } from "@/lib/astro";
 import { langInfo, type AppLang } from "@/lib/i18n/langs";
@@ -318,7 +318,7 @@ export function RashifalScreen() {
           <em><ArrowRight size={15} weight="bold" /></em>
         </button>
         <button className={s.share} onClick={shareWhatsApp}>
-          <WhatsappLogo size={20} weight="fill" />{t.family}
+          <img src="/brand/whatsapp.svg" alt="" aria-hidden width={22} height={22} style={{ flex: "none" }} />{t.family}
         </button>
 
         <div className={s.foot} />

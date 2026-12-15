@@ -10,7 +10,7 @@
 .ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; }
 .ic:active { background: #F4F1EC; }
 
-.scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 20px 0; }
+.scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 20px calc(env(safe-area-inset-bottom, 0px) + 110px); }
 
 /* month */
 .month { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 10px; }

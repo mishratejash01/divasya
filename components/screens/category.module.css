@@ -45,3 +45,12 @@
   52% { rotate: 14deg; } 60% { rotate: -12deg; } 68% { rotate: 8deg; }
   76% { rotate: -5deg; } 84% { rotate: 2deg; } 92% { rotate: 0deg; }
 }
+
+/* Store: deep midnight-indigo blocks so the gold artwork reads, the artwork
+   sitting inside the block (not rising out of it), text in white */
+.dark .grid { gap: 12px; margin-top: 14px; }
+.dark .card { min-height: 0; padding: 14px 14px 16px; }
+.dark .card::after { border-color: rgba(226, 190, 120, .35); }
+.dark .art { position: relative; left: auto; top: auto; width: 64px; height: 64px; margin-bottom: 10px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35)); }
+.dark .name, .dark .hint { color: #FFFFFF; }

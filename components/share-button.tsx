@@ -3,7 +3,6 @@
 // A small "Share on WhatsApp" pill. The text is built only when tapped, so a
 // screen that refreshes its data never rebuilds a message nobody sends.
 
-import { WhatsappLogo } from "@phosphor-icons/react";
 import { useApp } from "./app-context";
 import { cx } from "./ui";
 import { shareToWhatsApp } from "@/lib/share";
@@ -26,14 +25,13 @@ export function ShareButton({ text, className }: {
         if (t.trim()) shareToWhatsApp(t);
       }}
       className={cx(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-medium text-ink",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2.5 text-[12.5px] font-semibold",
         className,
       )}
-      // ink on the surface reads on every backdrop it sits on (parchment,
-      // cream, the dark mala screen); white on WhatsApp green would not
-      style={{ background: "var(--surface)", border: "1px solid var(--line-strong)" }}
+      // a white button: green words and the official WhatsApp logo
+      style={{ background: "#FFFFFF", color: "#128C4A", border: "1px solid #CFE7D7" }}
     >
-      <WhatsappLogo size={16} weight="fill" aria-hidden style={{ color: "#1DA851" }} />
+      <img src="/brand/whatsapp.svg" alt="" aria-hidden width={20} height={20} style={{ flex: "none" }} />
       Share on WhatsApp
     </button>
   );

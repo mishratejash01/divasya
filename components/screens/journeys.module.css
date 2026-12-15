@@ -16,7 +16,7 @@
 }
 .head b { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
 .ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; color: var(--ink); }
-.scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 110px); }
 .one { padding-bottom: 28px; }
 
 /* the journeys */

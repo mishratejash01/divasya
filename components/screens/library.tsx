@@ -30,13 +30,16 @@ const TOPICS: { id: TopicId; en: string; hi: string }[] = [
 ];
 const topicName = (id: string, lang: Lang) => {
   const t = TOPICS.find((x) => x.id === id);
-  return t ? (lang === "hi" ? t.hi : t.en) : "";
+  if (t) return lang === "hi" ? t.hi : t.en;
+  // a category the database has but this list does not: its id in plain words
+  const words = id.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
 // Stories that lead the carousel, and the photo that stands for each topic.
 // Matched by the start of the English title; anything missing falls back.
 const FEATURED = ["Who is Mahadev", "Diwali, the Festival of Light", "What is Meditation", "Navratri, the Nine Nights", "The Four Paths of Yoga"];
-const COVER: Record<TopicId, string> = {
+const COVER: Record<string, string> = {
   deities: "Who is Mahadev",
   festivals: "Holi, the Festival of Colour",
   practice: "Why We Do Aarti",
@@ -124,13 +127,13 @@ function Tile({ a, lang, shape = "sq", onOpen }: { a: Article; lang: Lang; shape
   );
 }
 
-type View = { kind: "home" } | { kind: "topic"; id: TopicId } | { kind: "read"; id: string; from: "home" | "topic" };
+type View = { kind: "home" } | { kind: "topic"; id: string } | { kind: "read"; id: string; from: "home" | "topic" };
 
 export function LibraryScreen() {
   const { back, haptic, lang } = useApp();
   const items = useCatalog(getLibrary, []);
   const [view, setView] = useState<View>({ kind: "home" });
-  const [lastTopic, setLastTopic] = useState<TopicId | null>(null);
+  const [lastTopic, setLastTopic] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
   const [q, setQ] = useState("");
   const [slide, setSlide] = useState(0);
@@ -146,10 +149,18 @@ export function LibraryScreen() {
     const f = FEATURED.map((x) => items.find((a) => a.title.startsWith(x))).filter((a): a is Article => !!a);
     return f.length ? f : items.filter((a) => a.image).slice(0, 5);
   }, [items]);
-  const cover = (id: TopicId) => by(COVER[id]) ?? items.find((a) => a.category === id && a.image) ?? items.find((a) => a.category === id);
+  const cover = (id: string) => (COVER[id] ? by(COVER[id]) : undefined) ?? items.find((a) => a.category === id && a.image);
+
+  // Topics come from the articles themselves: a topic shows only when it has
+  // articles, in the usual order first, then any new category the database adds.
+  const topics = useMemo(() => {
+    const present = [...new Set(items.map((a) => a.category).filter(Boolean))];
+    const known = TOPICS.map((x) => x.id as string).filter((id) => present.includes(id));
+    return [...known, ...present.filter((id) => !known.includes(id))];
+  }, [items]);
 
   const quick = useMemo(
-    () => items.filter((a) => /^3/.test(a.read) && !featured.includes(a) && ["practice", "wisdom", "jyotish"].includes(a.category)).slice(0, 8),
+    () => items.filter((a) => /^3/.test(a.read) && !featured.includes(a) && a.category !== "deities" && a.category !== "festivals").slice(0, 8),
     [items, featured],
   );
   const deities = useMemo(() => items.filter((a) => a.category === "deities" && !featured.includes(a)), [items, featured]);
@@ -163,7 +174,7 @@ export function LibraryScreen() {
     [items, query],
   );
 
-  const openTopic = (id: TopicId) => {
+  const openTopic = (id: string) => {
     haptic(8);
     setLastTopic(id);
     setView({ kind: "topic", id });
@@ -249,21 +260,24 @@ export function LibraryScreen() {
               </>
             )}
 
-            <section className={s.sec}>
-              <h3 className={s.secTitle}>{t("browse")}</h3>
-              <div className={s.topics}>
-                {TOPICS.map((tp) => {
-                  const c = cover(tp.id);
-                  const wide = tp.id === "jyotish";
-                  return (
-                    <button key={tp.id} className={cx(s.topic, wide && s.wide)} onClick={() => openTopic(tp.id)}>
-                      {c && <Pic a={c} frame={wide ? 2.3 : 1.45} w={520} />}
-                      <b>{lang === "hi" ? tp.hi : tp.en}</b>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            {topics.length > 1 && (
+              <section className={s.sec}>
+                <h3 className={s.secTitle}>{t("browse")}</h3>
+                <div className={s.topics}>
+                  {topics.map((id, i) => {
+                    const c = cover(id);
+                    // an odd one out runs the full width, so the grid has no gap
+                    const wide = topics.length % 2 === 1 && i === topics.length - 1;
+                    return (
+                      <button key={id} className={cx(s.topic, wide && s.wide)} onClick={() => openTopic(id)}>
+                        {c && <Pic a={c} frame={wide ? 2.3 : 1.45} w={520} />}
+                        <b>{topicName(id, lang)}</b>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {rail(t("quick"), quick)}
             {rail(t("deities"), deities, "tall")}

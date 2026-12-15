@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { WhatsappLogo } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { cx } from "../ui";
 import { AcHead, authToken } from "../account/shared";
@@ -192,7 +191,7 @@ export function OrdersScreen() {
                     </button>
                   )}
                   {waiting && (
-                    <p className={s.note}><WhatsappLogo size={16} weight="fill" />Updates and the puja video arrive on WhatsApp.</p>
+                    <p className={s.note}><img src="/brand/whatsapp.svg" alt="" aria-hidden width={18} height={18} style={{ flex: "none" }} />Updates and the puja video arrive on WhatsApp.</p>
                   )}
                 </div>
               );
