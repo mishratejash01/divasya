@@ -26,6 +26,8 @@ type Hub = {
   wash: [string, string];
   /** Wider art box (Guides: scrolls and books are landscape pieces). */
   wideArt?: boolean;
+  /** Dark blocks with light text (Store: the gold artwork needs a deep ground). */
+  dark?: boolean;
   /** Artwork per entry label. Anything missing falls back to the nav-map illustration. */
   art: Record<string, string>;
   /** Plain-English hint overrides, by label. */
@@ -71,6 +73,11 @@ const HUBS: Record<string, Hub> = {
     },
     order: ["Daily Sandesh", "Gita Wisdom", "Spiritual Library", "Vastu", "Soul Journal", "Reminders"],
   },
+  store: {
+    wash: ["#1E2A4A", "#10172C"],
+    dark: true,
+    art: {},
+  },
   astro: {
     wash: ["#F1F5FE", "#E3EAFA"],
     art: {
@@ -103,7 +110,7 @@ export function CategoryScreen() {
   const style = { "--wash-a": hub.wash[0], "--wash-b": hub.wash[1] } as CSSProperties;
 
   return (
-    <div className={s.screen} style={style}>
+    <div className={[s.screen, hub.dark ? s.dark : ""].join(" ")} style={style}>
       <div className={s.head}>
         <button onClick={back} aria-label="Back" className={s.ic}>
           <CaretLeft size={20} weight="bold" />

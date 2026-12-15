@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight, Bank, CalendarBlank, CalendarCheck, CaretDown, CaretLeft, Check, CheckCircle, ClipboardText,
-  HandsPraying, ImageSquare, MagnifyingGlass, MapPin, Star, Trash, UserPlus, VideoCamera, WhatsappLogo, X, YoutubeLogo,
+  HandsPraying, ImageSquare, MagnifyingGlass, MapPin, Star, Trash, UserPlus, VideoCamera, X, YoutubeLogo,
 } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { cx } from "../ui";
@@ -643,7 +643,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
                   <span className={cx(s.nxIc, s.nxR)}><HandsPraying size={26} weight="duotone" /></span>
                   <b>{kind === "puja" ? "Puja" : "Offering"}{ev ? ` on ${ev.day} ${ev.month}` : " at the temple"}</b>
                 </div>
-                <div className={s.nxStep}><span className={cx(s.nxIc, s.nxG)}><WhatsappLogo size={26} weight="fill" /></span><b>Video sent</b></div>
+                <div className={s.nxStep}><span className={cx(s.nxIc, s.nxG)}><img src="/brand/whatsapp.svg" alt="" aria-hidden width={28} height={28} style={{ flex: "none" }} /></span><b>Video sent</b></div>
               </div>
             </div>
           </div>

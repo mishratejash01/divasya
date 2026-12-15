@@ -7,7 +7,7 @@
 .ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; color: #1C1C1E; }
 .ic:active { background: #F6F3FB; }
 
-.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 0; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px calc(env(safe-area-inset-bottom, 0px) + 110px); }
 
 /* hero: the arc joins the two people */
 .hero { position: relative; margin-top: 26px; aspect-ratio: 300 / 196; }
