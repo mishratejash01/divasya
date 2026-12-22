@@ -25,7 +25,32 @@ export function PWARegister() {
       return;
     }
 
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    // When a new version's worker takes over, reload once onto the new build.
+    // Only if a worker was already in control: a first install needs no reload.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    const reload = () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", reload);
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data?.type === "divasya-updated") reload();
+    });
+
+    // Look for a new version on every launch and whenever the app comes back
+    // to the front, so a phone that keeps the app open still picks it up.
+    navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((reg) => {
+        reg.update().catch(() => {});
+        const check = () => {
+          if (document.visibilityState === "visible") reg.update().catch(() => {});
+        };
+        document.addEventListener("visibilitychange", check);
+      })
+      .catch(() => {});
   }, []);
   return null;
 }

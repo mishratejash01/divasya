@@ -8,7 +8,7 @@
 //     with an entry cap, so once seen they work offline
 //   - EVERYTHING else is untouched: non-GET, /api/*, Supabase, Razorpay,
 //     Google, Gemini — the worker never sees money, auth, or live data
-const VERSION = "v3";
+const VERSION = "v4"; // bump on any deploy that must wipe every saved copy
 const SHELL = `divasya-shell-${VERSION}`;
 const ASSETS = `divasya-assets-${VERSION}`;
 const IMAGES = `divasya-images-${VERSION}`;
@@ -33,6 +33,10 @@ self.addEventListener("activate", (event) => {
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k)));
       await self.clients.claim();
+      // A new version took over: tell every open window to reload once, so
+      // nobody keeps running the old build in an already-open tab or app.
+      const wins = await self.clients.matchAll({ type: "window" });
+      wins.forEach((w) => w.postMessage({ type: "divasya-updated", version: VERSION }));
     })()
   );
 });
