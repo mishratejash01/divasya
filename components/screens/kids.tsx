@@ -4,8 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Backspace, CaretLeft, CaretRight, LockSimple, X } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { PageHeader } from "../page-header";
-import { Ornament } from "../icons";
 import { cx } from "../ui";
 import { useCatalog, getMantras } from "@/lib/catalog";
 import { MANTRAS } from "@/lib/demo";
@@ -18,55 +16,72 @@ import {
   resetKidsMode,
   useKidsMode,
 } from "@/lib/kids";
+import s from "./kids.module.css";
 
 // ============================================================================
 //  Kids Corner. Gita stories, little mantras and the two gentle rituals, on
-//  brighter, rounder tiles with big touch targets for small fingers. It is
-//  also where a parent turns kids mode on, and the only way back out of it:
-//  while kids mode is on this screen is home, and leaving needs the PIN.
+//  big apricot cards with the art rising out of the top, sized for small
+//  fingers. It is also where a parent turns kids mode on, and the only way
+//  back out of it: while kids mode is on this screen is home, and leaving
+//  needs the PIN.
 // ============================================================================
 
-const HEADER_GRAD = "linear-gradient(135deg, #5B2160 0%, #2E0F32 100%)";
-const HEADER_ART = "/illustrations/mushak.png";
-
-// The home tiles' washes, so the chapter cards feel like the rest of the app.
-const WASHES = ["#fff0e4", "#edf4f2", "#f5edf8", "#fff5d9", "#edf1fa", "#f9e9e9"];
+// One picture per story, chosen from the app's own art to match what happens in it.
+const ART: Record<number, [src: string, alt: string]> = {
+  1: ["/guides/gita-pair.webp", "Arjuna kneels before Krishna"],
+  2: ["/spot/cart.webp", "A lamp that keeps burning"],
+  3: ["/home/ticker/sunrise.webp", "The sun rising for everyone"],
+  4: ["/spot/deity-surya.webp", "Surya, the Sun, in his chariot"],
+  5: ["/mandir/flowers/lotus.webp", "A lotus"],
+  6: ["/spot/onb-name.webp", "A child sitting quietly with eyes closed"],
+  7: ["/mala/sphatik.webp", "Pearls on a thread"],
+  8: ["/mala/tulsi.webp", "A tulsi mala"],
+  9: ["/spot/darshan-done.webp", "Hands offering flowers"],
+  10: ["/spot/deity-krishna.webp", "Krishna playing the flute"],
+  11: ["/spot/deity-vishnu.webp", "Vishnu, the whole universe"],
+  12: ["/spot/deity-radhakrishna.webp", "Radha and Krishna"],
+  13: ["/home/ticker/sunset.webp", "The one sun lighting the world"],
+  14: ["/home/ticker/tithi.webp", "The moon changing its shape"],
+  15: ["/mandir/flowers/belpatra.webp", "Leaves of a holy tree"],
+  16: ["/spot/punya.webp", "A treasure of gold and a lotus"],
+  17: ["/home/tools/online-puja.webp", "A plate of offerings"],
+  18: ["/mandir/inst/shankh.webp", "A conch shell"],
+};
 
 // Simple, well-known mantras. `mantraId` names the same mantra in the Mala
 // catalogue; it is passed only when that catalogue has it (see countOnMala).
-const LITTLE_MANTRAS: { id: string; deva: string; translit: string; meaning: string; mantraId?: string }[] = [
+const LITTLE_MANTRAS: { id: string; deva: string; meaning: string; art?: string; mantraId?: string }[] = [
   {
     id: "om",
     deva: "ॐ",
-    translit: "Om",
     meaning: "The first sound of the universe. Say it slowly and feel calm inside.",
   },
   {
     id: "ganesha",
     deva: "ॐ गं गणपतये नमः",
-    translit: "Om Gam Ganapataye Namah",
     meaning: "I bow to Lord Ganesha, who clears the way for every good beginning.",
+    art: "/spot/deity-ganesha.webp",
     mantraId: "ganesha",
   },
   {
     id: "shiva",
     deva: "ॐ नमः शिवाय",
-    translit: "Om Namah Shivaya",
     meaning: "I bow to Lord Shiva, the kind and peaceful one.",
+    art: "/spot/deity-shiva.webp",
     mantraId: "shiva",
   },
   {
     id: "harekrishna",
     deva: "हरे कृष्ण हरे कृष्ण कृष्ण कृष्ण हरे हरे । हरे राम हरे राम राम राम हरे हरे ॥",
-    translit: "Hare Krishna Hare Krishna, Krishna Krishna Hare Hare, Hare Rama Hare Rama, Rama Rama Hare Hare",
     meaning: "A joyful song of God's names that fills the heart with love.",
+    art: "/spot/deity-radhakrishna.webp",
     mantraId: "harekrishna",
   },
   {
     id: "gayatri",
     deva: "ॐ भूर्भुवः स्वः । तत्सवितुर्वरेण्यं । भर्गो देवस्य धीमहि । धियो यो नः प्रचोदयात् ॥",
-    translit: "Om Bhur Bhuvah Svah, Tat Savitur Varenyam, Bhargo Devasya Dhimahi, Dhiyo Yo Nah Prachodayat",
     meaning: "We think of God's bright light. May it make our minds bright and wise.",
+    art: "/spot/deity-surya.webp",
     mantraId: "gayatri",
   },
 ];
@@ -89,7 +104,14 @@ function KidsHome() {
   const kidsOn = useKidsMode();
   const mantras = useCatalog(getMantras, MANTRAS);
   const [sheet, setSheet] = useState<null | "on" | "off">(null);
+  const [toast, setToast] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const countOnMala = (id?: string) => {
     haptic(8);
@@ -97,140 +119,134 @@ function KidsHome() {
   };
 
   return (
-    <div ref={scrollRef} className="h-full overflow-y-auto no-scrollbar screen-bottom" data-i18n-new>
-      <PageHeader
-        title="Kids Corner"
-        subtitle="Stories, mantras and your own mandir"
-        // in kids mode there is no way back to the grown-up app except the PIN
-        onBack={kidsOn ? undefined : back}
-        gradient={HEADER_GRAD}
-        shadow="rgba(46,15,50,0.30)"
-        art={kidsOn ? undefined : HEADER_ART}
-        right={kidsOn ? (
-          <button
-            onClick={() => { haptic(6); setSheet("off"); }}
-            className="flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] text-white"
-            style={{ background: "rgba(255,255,255,0.16)", border: "1px solid rgba(255,255,255,0.32)" }}
-          >
-            <LockSimple size={15} weight="bold" />
-            Exit kids mode
-          </button>
-        ) : undefined}
-      />
-
-      <div className="lg:mx-auto lg:max-w-5xl">
-        {kidsOn && (
-          <p className="gutter pt-4 font-display text-[18px] leading-snug text-ink">Namaste! What would you like to do today?</p>
-        )}
-
-        {/* the two rituals, big enough for small hands */}
-        <div className="gutter grid grid-cols-2 gap-3 pt-4">
-          <BigTile label="My Mandir" hint="Light a diya, ring the bell" art="/home/tools/my-mandir.webp" wash={WASHES[0]}
-            onClick={() => { haptic(8); go("mandir"); }} />
-          <BigTile label="Mala Jaap" hint="Count your mantra on the beads" art="/home/tools/mala-jaap.webp" wash={WASHES[1]}
-            onClick={() => countOnMala()} />
-        </div>
-
-        {/* Gita for Kids */}
-        <section className="gutter pt-7">
-          <h2 className="font-display text-[19px] leading-tight text-ink">Gita for Kids</h2>
-          <p className="mt-1 text-[13px] text-muted">Eighteen stories of Krishna and his friend Arjuna, one for every chapter.</p>
-          <div className="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {GITA_KIDS.map((c, i) => (
-              <button
-                key={c.n}
-                onClick={() => { haptic(8); go("kids", { ch: c.n }); }}
-                className="flex min-h-[128px] flex-col items-start rounded-2xl p-3.5 text-left transition-transform active:scale-[0.97]"
-                style={{ background: WASHES[i % WASHES.length] }}
-              >
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-white font-display text-[18px] tnum text-[var(--bhagwa-deep)]">
-                  {c.n}
-                </span>
-                <span className="mt-2.5 font-display text-[15.5px] leading-snug text-ink">{c.title}</span>
-                <span className="mt-1 text-[11px] leading-tight text-muted" translate="no">{c.name}</span>
+    <div className={s.page} data-i18n-new>
+      <div ref={scrollRef} className={cx(s.scroll, kidsOn && s.bare, "no-scrollbar")}>
+        <div className={s.wrap}>
+          {/* title only; in kids mode there is no way back to the grown-up app except the PIN */}
+          {kidsOn ? (
+            <div className={s.head}>
+              <h1>Kids Corner</h1>
+              <button className={s.exit} onClick={() => { haptic(6); setSheet("off"); }}>
+                <LockSimple size={16} weight="bold" />
+                Exit kids mode
               </button>
-            ))}
-          </div>
-        </section>
+            </div>
+          ) : (
+            <div className={s.head}>
+              <div className={s.left}>
+                <button className={s.ic} onClick={back} aria-label="Back">
+                  <CaretLeft size={20} weight="bold" />
+                </button>
+                <h1>Kids Corner</h1>
+              </div>
+            </div>
+          )}
 
-        {/* Little mantras */}
-        <section className="gutter pt-8">
-          <h2 className="font-display text-[19px] leading-tight text-ink">Little mantras</h2>
-          <p className="mt-1 text-[13px] text-muted">Say one slowly, then count it on the mala.</p>
-          <div className="mt-3.5 grid gap-3 lg:grid-cols-2">
+          {/* the two rituals, big enough for small hands */}
+          <div className={s.rituals}>
+            <button className={s.tile} onClick={() => { haptic(8); go("mandir"); }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/home/tools/my-mandir.webp" alt="" />
+              <b>My Mandir</b>
+              <span>Light a diya, ring the bell</span>
+            </button>
+            <button className={s.tile} onClick={() => countOnMala()}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/home/tools/mala-jaap.webp" alt="" />
+              <b>Mala Jaap</b>
+              <span>Count your mantra on the beads</span>
+            </button>
+          </div>
+
+          {/* Gita for Kids */}
+          <h2 className={s.h}>Gita for Kids</h2>
+          <div className={s.stories}>
+            {GITA_KIDS.map((c) => {
+              const [src, alt] = ART[c.n];
+              return (
+                <button key={c.n} className={s.story} onClick={() => { haptic(8); go("kids", { ch: c.n }); }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={alt} className={cx(c.n === 1 && s.wide)} />
+                  <b>{c.title}</b>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Little mantras */}
+          <h2 className={s.h}>Little mantras</h2>
+          <div className={s.mantras}>
             {LITTLE_MANTRAS.map((m) => (
-              <div key={m.id} className="flex flex-col rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid var(--line-card)" }}>
-                <div className={cx("font-deva leading-snug text-ink", m.deva.length < 4 ? "text-[44px]" : "text-[21px]")} translate="no" lang="sa">
-                  {m.deva}
-                </div>
-                <div className="mt-1.5 text-[13px] leading-snug text-[var(--bhagwa-deep)]" translate="no">{m.translit}</div>
-                <p className="mt-2 text-[14px] leading-relaxed text-ink">{m.meaning}</p>
-                <button
-                  onClick={() => countOnMala(m.mantraId)}
-                  className="mt-3.5 min-h-12 self-start rounded-full px-5 text-[14px] btn-saffron"
-                >
+              <div key={m.id} className={s.mantra}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {m.art && <img src={m.art} alt="" />}
+                <span className={cx(s.deva, m.deva.length < 4 && s.big)} translate="no" lang="sa">{m.deva}</span>
+                <p>{m.meaning}</p>
+                <button className={s.btn} onClick={() => countOnMala(m.mantraId)}>
                   Count on the mala
                 </button>
               </div>
             ))}
           </div>
-        </section>
 
-        {/* for grown-ups: the switch */}
-        {!kidsOn && (
-          <section className="gutter pt-8">
-            <div className="rounded-2xl p-4" style={{ background: "var(--surface-2)", border: "1px solid var(--line-card)" }}>
-              <h2 className="font-display text-[17px] text-ink">Kids mode, for grown-ups</h2>
-              <p className="measure mt-1.5 text-[13.5px] leading-relaxed text-ink">
-                Handing the phone to a child? Kids mode keeps them here, with only Kids Corner, Mala and My Mandir. The store, payments, chat, astrology and your account stay hidden until you enter your PIN.
+          {/* for grown-ups: the switch */}
+          {!kidsOn && (
+            <div className={s.grown}>
+              <h2>Kids mode, for grown-ups</h2>
+              <p>
+                Handing the phone to a child? Kids mode keeps them here, with only Kids Corner, Mala Jaap and My Mandir. The store, payments, chat, astrology and your account stay hidden until you enter your PIN.
               </p>
-              <button
-                onClick={() => { haptic(8); setSheet("on"); }}
-                className="mt-3.5 flex min-h-12 items-center gap-2 rounded-full px-5 text-[14px] btn-saffron"
-              >
+              <button className={s.btn} onClick={() => { haptic(8); setSheet("on"); }}>
                 <LockSimple size={16} weight="bold" />
                 Turn on kids mode
               </button>
             </div>
-          </section>
-        )}
+          )}
+        </div>
       </div>
 
       <AnimatePresence>
         {sheet === "on" && (
           <TurnOnSheet
             onClose={() => setSheet(null)}
-            onDone={() => { setSheet(null); scrollRef.current?.scrollTo({ top: 0 }); }}
+            onDone={() => { setSheet(null); scrollRef.current?.scrollTo({ top: 0 }); setToast("Kids mode is on"); }}
           />
         )}
-        {sheet === "off" && <TurnOffSheet onClose={() => setSheet(null)} />}
+        {sheet === "off" && (
+          <TurnOffSheet
+            onClose={() => setSheet(null)}
+            onDone={() => { setSheet(null); scrollRef.current?.scrollTo({ top: 0 }); setToast("Kids mode is off"); }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast}
+            className={cx(s.toast, kidsOn && s.bare)}
+            role="status"
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {toast}
+          </motion.div>
+        )}
       </AnimatePresence>
     </div>
   );
 }
 
-function BigTile({ label, hint, art, wash, onClick }: { label: string; hint: string; art: string; wash: string; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className="flex min-h-[132px] flex-col items-center justify-center gap-1.5 rounded-2xl px-3 py-4 text-center transition-transform active:scale-[0.97]"
-      style={{ background: wash }}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={art} alt="" className="h-16 w-16 object-contain" />
-      <span className="font-display text-[16px] leading-tight text-ink">{label}</span>
-      <span className="text-[11.5px] leading-snug text-muted">{hint}</span>
-    </button>
-  );
-}
-
 // ---------------------------------------------------------------------------
-//  The chapter reader
+//  The story reader
 // ---------------------------------------------------------------------------
 
 function ChapterReader({ start }: { start: number }) {
   const { back, haptic, lang } = useApp();
-  // Next and previous swap the chapter in place rather than stacking history,
+  const kidsOn = useKidsMode();
+  // Next and previous swap the story in place rather than stacking history,
   // so one back always returns to the list.
   const [n, setN] = useState(start);
   const [verses, setVerses] = useState<Record<string, GitaSourceVerse> | null | undefined>(undefined);
@@ -244,6 +260,7 @@ function ChapterReader({ start }: { start: number }) {
   }, []);
 
   const v = verses ? kidsVerse(verses, c.verse, lang === "hi" ? "hi" : "en") : null;
+  const [vChap, vNum] = c.verse.split(".");
   const goTo = (to: number) => {
     haptic(8);
     setN(to);
@@ -251,92 +268,80 @@ function ChapterReader({ start }: { start: number }) {
   };
   const prev = n > 1 ? GITA_KIDS[n - 2] : null;
   const next = n < GITA_KIDS.length ? GITA_KIDS[n] : null;
+  const [src, alt] = ART[n];
 
   return (
-    <div ref={scrollRef} className="h-full overflow-y-auto no-scrollbar screen-bottom" data-i18n-new>
-      <PageHeader
-        title={c.title}
-        subtitle={`Chapter ${n} of 18`}
-        onBack={back}
-        gradient={HEADER_GRAD}
-        shadow="rgba(46,15,50,0.30)"
-        art="/illustrations/flute.png"
-      />
-
-      <article className="gutter pt-4 lg:mx-auto lg:max-w-3xl">
-        <div className="eyebrow text-muted" translate="no">{c.name}</div>
-
-        {/* the story */}
-        <div className="mt-2 flex flex-col gap-3.5">
-          {c.story.map((p, i) => (
-            <p key={i} className="measure text-[16.5px] leading-[1.7] text-ink">{p}</p>
-          ))}
+    <div className={s.page} data-i18n-new>
+      <div ref={scrollRef} className={cx(s.scroll, kidsOn && s.bare, "no-scrollbar")}>
+        <div className={s.hero}>
+          <button className={cx(s.ic, s.solid)} onClick={back} aria-label="Back">
+            <CaretLeft size={20} weight="bold" />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt={alt} />
         </div>
 
-        {/* what we learn */}
-        <div className="mt-6 rounded-2xl p-4" style={{ background: "var(--surface-2)", border: "1px solid var(--line-card)" }}>
-          <div className="eyebrow text-[var(--bhagwa-deep)]">What we learn</div>
-          <p className="mt-1.5 font-display text-[17px] leading-snug text-ink">{c.lesson}</p>
-        </div>
-
-        {/* verse to remember */}
-        <div className="mt-4 rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid var(--line-card)" }}>
-          <div className="flex items-baseline justify-between gap-3">
-            <div className="eyebrow text-[var(--bhagwa-deep)]">Verse to remember</div>
-            <div className="text-[12px] tnum text-muted">{`Bhagavad Gita ${c.verse}`}</div>
+        <article className={s.read}>
+          <div className={s.chap}>{`Chapter ${n}`}</div>
+          <h1>{c.title}</h1>
+          <div className={s.text}>
+            {c.story.map((p, i) => <p key={i}>{p}</p>)}
           </div>
 
-          {verses === undefined && <p className="mt-3 text-[13px] text-muted">Opening the verse…</p>}
-          {v && (
-            <>
-              <div className="mt-3 font-deva text-[19px] leading-[1.75] text-ink" translate="no" lang="sa">
+          <div className={s.learn}>
+            <span className={s.label}>What we learn</span>
+            <p>{c.lesson}</p>
+          </div>
+
+          <div className={s.verse}>
+            <span className={s.label}>Verse to remember</span>
+            {v && v.sanskrit.length > 0 && (
+              <div className={s.deva} translate="no" lang="sa">
                 {v.sanskrit.map((l, i) => <div key={i}>{l}</div>)}
               </div>
-              <div className="mt-2 text-[13px] leading-relaxed text-muted" translate="no">
-                {v.translit.map((l, i) => <div key={i}>{l}</div>)}
-              </div>
-              <Ornament className="my-3.5 text-[var(--bhagwa)]" />
-            </>
-          )}
-
-          <div className={cx(!v && "mt-3")}>
-            <div className="eyebrow text-muted">In simple words</div>
-            <p className="mt-1 text-[15.5px] leading-relaxed text-ink">{c.simple}</p>
-          </div>
-          {v && (
-            <div className="mt-3">
-              <div className="eyebrow text-muted">Meaning</div>
-              <p className="mt-1 text-[13.5px] leading-relaxed text-ink" lang={lang === "hi" ? "hi" : "en"}>{v.meaning}</p>
+            )}
+            <div className={s.sub}>
+              <span className={s.label}>In simple words</span>
+              <p>{c.simple}</p>
             </div>
-          )}
-        </div>
+            {v?.meaning && (
+              <div className={cx(s.sub, s.small)}>
+                <span className={s.label}>Meaning</span>
+                <p lang={lang === "hi" ? "hi" : "en"}>{v.meaning}</p>
+              </div>
+            )}
+            <div className={s.ref}>{`Bhagavad Gita, chapter ${vChap}, verse ${vNum}`}</div>
+          </div>
 
-        {/* previous / next chapter */}
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          {prev ? (
-            <button onClick={() => goTo(prev.n)} className="flex min-h-[72px] items-center gap-2 rounded-2xl px-3 text-left" style={{ background: WASHES[(prev.n - 1) % WASHES.length] }}>
-              <CaretLeft size={20} weight="bold" className="shrink-0 text-[var(--bhagwa-deep)]" />
-              <span className="min-w-0">
-                <span className="block text-[11.5px] text-muted">Previous chapter</span>
-                <span className="block font-display text-[14px] leading-snug text-ink">{prev.title}</span>
-              </span>
-            </button>
-          ) : <span />}
           {next ? (
-            <button onClick={() => goTo(next.n)} className="flex min-h-[72px] items-center justify-end gap-2 rounded-2xl px-3 text-right" style={{ background: WASHES[(next.n - 1) % WASHES.length] }}>
-              <span className="min-w-0">
-                <span className="block text-[11.5px] text-muted">Next chapter</span>
-                <span className="block font-display text-[14px] leading-snug text-ink">{next.title}</span>
+            <button className={s.next} onClick={() => goTo(next.n)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ART[next.n][0]} alt="" />
+              <span className={s.t}>
+                <span>Next story</span>
+                <b>{next.title}</b>
               </span>
-              <CaretRight size={20} weight="bold" className="shrink-0 text-[var(--bhagwa-deep)]" />
+              <span className={s.go}><CaretRight size={22} weight="bold" /></span>
             </button>
           ) : (
-            <button onClick={() => { haptic(8); back(); }} className="flex min-h-[72px] items-center justify-center rounded-2xl px-3 text-center font-display text-[14px] text-ink" style={{ background: WASHES[0] }}>
-              All chapters
+            <button className={s.next} onClick={() => { haptic(8); back(); }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/guides/gita-pair.webp" alt="" />
+              <span className={s.t}>
+                <span>You read every story</span>
+                <b>Back to all stories</b>
+              </span>
+              <span className={s.go}><CaretRight size={22} weight="bold" /></span>
             </button>
           )}
-        </div>
-      </article>
+          {prev && (
+            <button className={s.prev} onClick={() => goTo(prev.n)}>
+              <CaretLeft size={16} weight="bold" />
+              {`Previous story: ${prev.title}`}
+            </button>
+          )}
+        </article>
+      </div>
     </div>
   );
 }
@@ -346,28 +351,35 @@ function ChapterReader({ start }: { start: number }) {
 // ---------------------------------------------------------------------------
 
 function Sheet({ onClose, children, closable = true }: { onClose: () => void; children: React.ReactNode; closable?: boolean }) {
+  useEffect(() => {
+    if (!closable) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [closable, onClose]);
+
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      className={s.veil}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      style={{ background: "rgba(51,41,26,0.28)" }}
+      transition={{ duration: 0.2 }}
       onClick={closable ? onClose : undefined}
       data-i18n-new
     >
       <motion.div
         role="dialog"
         aria-modal="true"
-        className="surface relative w-full max-w-md rounded-t-[22px] px-5 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] pt-5 sm:rounded-[22px]"
+        className={s.sheet}
         initial={{ y: 40 }}
         animate={{ y: 0 }}
         exit={{ y: 40 }}
-        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         onClick={(e) => e.stopPropagation()}
       >
-        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full text-muted">
-          <X size={20} />
+        <button onClick={onClose} aria-label="Close" className={cx(s.ic, s.x)}>
+          <X size={20} weight="bold" />
         </button>
         {children}
       </motion.div>
@@ -401,8 +413,7 @@ function TurnOnSheet({ onClose, onDone }: { onClose: () => void; onDone: () => v
     <Sheet onClose={onClose}>
       <PinPad
         key={first ? "confirm" : "set"}
-        title={first ? "Enter the PIN again" : "Choose a 4-digit PIN"}
-        hint={first ? "Just to be sure you remember it." : "You will need it to leave kids mode. Keep it to yourself."}
+        title={first ? "Enter the same PIN again" : "Choose a PIN for leaving kids mode"}
         error={error}
         busy={busy}
         onComplete={onPin}
@@ -414,7 +425,7 @@ function TurnOnSheet({ onClose, onDone }: { onClose: () => void; onDone: () => v
 const MAX_TRIES = 5;
 const COOL_OFF_MS = 30_000;
 
-function TurnOffSheet({ onClose }: { onClose: () => void }) {
+function TurnOffSheet({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { haptic } = useApp();
   const [mode, setMode] = useState<"pin" | "question">("pin");
   const [error, setError] = useState<string | null>(null);
@@ -439,7 +450,7 @@ function TurnOffSheet({ onClose }: { onClose: () => void }) {
     setBusy(true);
     const ok = await disableKidsMode(pin).catch(() => false);
     setBusy(false);
-    if (ok) { haptic([12, 60, 12]); onClose(); return; }
+    if (ok) { haptic([12, 60, 12]); onDone(); return; }
     haptic([20, 40, 20]);
     wrong.current += 1;
     setAttempt((a) => a + 1);
@@ -458,7 +469,7 @@ function TurnOffSheet({ onClose }: { onClose: () => void }) {
     if (Number(answer.trim()) === q.answer && answer.trim() !== "") {
       haptic([12, 60, 12]);
       resetKidsMode();
-      onClose();
+      onDone();
       return;
     }
     haptic([20, 40, 20]);
@@ -470,24 +481,23 @@ function TurnOffSheet({ onClose }: { onClose: () => void }) {
   if (mode === "question") {
     return (
       <Sheet onClose={onClose}>
-        <h2 className="pr-10 font-display text-[19px] text-ink">For a grown-up</h2>
-        <p className="mt-1 text-[13.5px] leading-relaxed text-muted">Answer this to turn kids mode off. You can set a new PIN next time.</p>
-        <div className="mt-5 text-center font-display text-[28px] tnum text-ink">{`What is ${q.a} × ${q.b}?`}</div>
+        <h2>For a grown-up</h2>
+        <div className={s.q}>{`What is ${q.a} × ${q.b}?`}</div>
         <input
           value={answer}
           onChange={(e) => { setAnswer(e.target.value.replace(/\D/g, "").slice(0, 3)); setError(null); }}
           onKeyDown={(e) => { if (e.key === "Enter") check(); }}
           inputMode="numeric"
+          autoComplete="off"
           autoFocus
           aria-label="Answer"
-          className="mt-4 w-full rounded-2xl px-4 py-3.5 text-center text-[22px] tnum text-ink outline-none focus:border-[var(--bhagwa)]"
-          style={{ border: "1px solid var(--line-strong)", background: "var(--surface)" }}
+          className={s.ans}
         />
-        <p className="mt-2 min-h-5 text-center text-[13px] text-[var(--avoid)]" aria-live="polite">{error ?? ""}</p>
-        <button onClick={check} disabled={!answer} className="mt-2 min-h-12 w-full rounded-2xl text-[14.5px] btn-saffron disabled:opacity-40">
+        <p className={s.err} aria-live="polite">{error ?? ""}</p>
+        <button onClick={check} disabled={!answer} className={cx(s.btn, s.full)}>
           Check
         </button>
-        <button onClick={() => { setMode("pin"); setError(null); }} className="mt-2 min-h-11 w-full text-[13px] text-muted">
+        <button onClick={() => { setMode("pin"); setError(null); }} className={s.link}>
           Use the PIN instead
         </button>
       </Sheet>
@@ -498,15 +508,14 @@ function TurnOffSheet({ onClose }: { onClose: () => void }) {
     <Sheet onClose={onClose}>
       <PinPad
         key={attempt}
-        title="Enter your PIN"
-        hint="The 4-digit PIN chosen when kids mode was turned on."
+        title="Enter your PIN to leave kids mode"
         error={waitS > 0 ? `Too many tries. Try again in ${waitS} seconds.` : error}
         busy={busy || waitS > 0}
         onComplete={onPin}
       />
       <button
         onClick={() => { haptic(6); setMode("question"); setError(null); setAnswer(""); setQ(grownUpQuestion()); }}
-        className="mt-1 min-h-11 w-full text-center text-[13.5px] text-[var(--bhagwa-deep)]"
+        className={s.link}
       >
         Forgot PIN?
       </button>
@@ -516,9 +525,8 @@ function TurnOffSheet({ onClose }: { onClose: () => void }) {
 
 /** Four dots over a big number pad. Calls onComplete once four digits are in;
  *  remount it (a new key) to start again. Desktop keys work too. */
-function PinPad({ title, hint, error, busy, onComplete }: {
+function PinPad({ title, error, busy, onComplete }: {
   title: string;
-  hint: string;
   error: string | null;
   busy: boolean;
   onComplete: (pin: string) => void;
@@ -549,38 +557,27 @@ function PinPad({ title, hint, error, busy, onComplete }: {
     return () => window.removeEventListener("keydown", onKey);
   }, [press, del]);
 
-  const key = "mx-auto grid h-[68px] w-[68px] place-items-center rounded-full text-[26px] tnum text-ink transition-colors active:bg-[var(--surface-3)] disabled:opacity-40";
-
   return (
     <div>
-      <h2 className="pr-10 font-display text-[19px] text-ink">{title}</h2>
-      <p className="mt-1 pr-6 text-[13.5px] leading-relaxed text-muted">{hint}</p>
+      <h2>{title}</h2>
 
-      <div className="mt-5 flex justify-center gap-4" aria-label={`${pin.length} of 4 digits entered`}>
-        {[0, 1, 2, 3].map((i) => (
-          <span
-            key={i}
-            className="h-4 w-4 rounded-full transition-colors"
-            style={i < pin.length
-              ? { background: "var(--bhagwa)" }
-              : { background: "transparent", border: "1.5px solid var(--line-strong)" }}
-          />
-        ))}
+      <div className={s.dots} aria-label={`${pin.length} of 4 digits entered`}>
+        {[0, 1, 2, 3].map((i) => <i key={i} className={cx(i < pin.length && s.on)} />)}
       </div>
-      <p className="mt-3 min-h-5 text-center text-[13px] text-[var(--avoid)]" aria-live="polite">{error ?? ""}</p>
+      <p className={s.err} aria-live="polite">{error ?? ""}</p>
 
-      <div className="mx-auto mt-2 grid max-w-[300px] grid-cols-3 gap-x-5 gap-y-3">
+      <div className={cx(s.pad, busy && s.wait)}>
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
-          <button key={d} onClick={() => { haptic(5); press(d); }} disabled={busy} className={key} style={{ background: "var(--surface-2)" }}>
+          <button key={d} onClick={() => { haptic(5); press(d); }} disabled={busy}>
             {d}
           </button>
         ))}
         <span />
-        <button onClick={() => { haptic(5); press("0"); }} disabled={busy} className={key} style={{ background: "var(--surface-2)" }}>
+        <button onClick={() => { haptic(5); press("0"); }} disabled={busy}>
           0
         </button>
-        <button onClick={() => { haptic(4); del(); }} disabled={busy || !pin} aria-label="Delete" className={key}>
-          <Backspace size={26} />
+        <button onClick={() => { haptic(4); del(); }} disabled={busy || !pin} aria-label="Delete" className={s.del}>
+          <Backspace size={28} />
         </button>
       </div>
     </div>

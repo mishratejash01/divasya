@@ -1,0 +1,41 @@
+/* Sign-in wall: the guarded screen's own ground and artwork, one sentence, the login screen's buttons. */
+.root { display: flex; flex-direction: column; height: 100%; overflow-y: auto; scrollbar-width: none; color: #1C1C1E; background: #FBFAF8; --edge: #EDE7DE; }
+.root::-webkit-scrollbar { display: none; }
+.root * { box-sizing: border-box; }
+
+/* each wall stands on the ground of the screen it guards, so signing in changes nothing but the content */
+.cream { background: #FBFAF8; --edge: #EDE7DE; }
+.am { background: #FFF8EE; --edge: #F3DDBE; }
+.pm { background: #F5F3FA; --edge: #DCD6EE; }
+.warm { background: #FFFBF5; --edge: #F1DFC6; }
+
+.head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 0; }
+.headTitle { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; color: #1C1C1E; }
+
+/* content sits a little above the middle of what is left over the tab bar */
+.main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 36px calc(env(safe-area-inset-bottom, 0px) + 150px); text-align: center; }
+
+.art { display: block; width: 176px; height: 176px; object-fit: contain; animation: artIn .7s cubic-bezier(.2,.9,.3,1) both; }
+.artOrders { width: 176px; height: 176px; }
+.artSun { width: 150px; height: 150px; }
+.artMoon { width: 128px; height: 128px; border-radius: 999px; }
+.artBell { width: 168px; height: 168px; transform-origin: 50% 8%; cursor: pointer; }
+.ring { animation: ring 1.6s ease-out; }
+@keyframes artIn { from { opacity: 0; transform: translateY(14px) scale(.94); } }
+@keyframes ring { 10% { transform: rotate(14deg); } 25% { transform: rotate(-11deg); } 40% { transform: rotate(7deg); } 55% { transform: rotate(-4deg); } 70% { transform: rotate(2deg); } 100% { transform: none; } }
+
+.line { max-width: 290px; margin: 30px 0 0; font-size: 21px; font-weight: 600; line-height: 1.35; letter-spacing: -.02em; color: #1C1C1E; }
+
+/* the login screen's buttons: white Google, black Apple, 6px corners.
+   On a light page the white button takes a fine edge in the screen's own warm tint. */
+.btns { width: 100%; max-width: 318px; margin-top: 38px; display: flex; flex-direction: column; gap: 10px; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px; border-radius: 6px; font-size: 15.5px; font-weight: 500; }
+.btn:active { transform: scale(.98); }
+.btn:disabled { pointer-events: none; }
+.google { background: #fff; color: #1C1C1E; box-shadow: inset 0 0 0 1.5px var(--edge); }
+.apple { background: #000; color: #fff; }
+
+.note { max-width: 318px; margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: #B3261E; }
+
+.later { margin-top: 16px; padding: 10px 22px; font-size: 15px; font-weight: 500; color: #1C1C1E; }

@@ -1,0 +1,135 @@
+/* Kids Corner. Warm cream ground, one apricot tint family for every card,
+   full-colour art rising out of the top of each card. No shadows under cards,
+   no gradients, no grey text. Colour only for meaning: kumkum for the one
+   action, red for an error. Everything else black. */
+
+.page {
+  --ink: #1C1C1E;
+  --ground: #FFFBF5;
+  --tint: #FFEEDC;      /* cards */
+  --tint-soft: #FFF5E9; /* mantras, the grown-up block, the verse */
+  --key: #FFEEDC;       /* pin keys */
+  --act: #8A1C2B;       /* the one action colour (kumkum) */
+  --err: #C62828;
+  position: relative; display: flex; flex-direction: column; height: 100%;
+  background: var(--ground); color: var(--ink);
+}
+.page *, .veil * { box-sizing: border-box; }
+.deva { font-family: var(--font-deva), sans-serif; }
+
+/* kids mode has no tab bar: only the home indicator below; the grown-up view
+   clears the tab bar as the other screens do */
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 110px); }
+.scroll.bare { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 48px); }
+.wrap { max-width: 760px; margin: 0 auto; }
+
+/* ── header: title only, nothing under it ── */
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 18px) 20px 0; }
+.head h1 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -.025em; line-height: 1.1; color: var(--ink); }
+.left { display: flex; align-items: center; gap: 6px; margin-left: -10px; }
+.ic { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; color: var(--ink); }
+.ic.solid { background: #fff; }
+.exit { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 16px; border-radius: 999px; background: var(--tint); font-size: 14px; font-weight: 500; color: var(--ink); }
+.exit:active, .ic:active { transform: scale(.95); }
+
+/* ── the two rituals ── */
+.rituals { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 74px 20px 0; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; min-height: 178px; padding: 74px 14px 20px; border-radius: 30px; background: var(--tint); color: var(--ink); transition: transform .15s; }
+.tile:active { transform: scale(.96); }
+.tile img { position: absolute; left: 50%; top: -52px; translate: -50% 0; width: 116px; height: 116px; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(80,45,15,.2)); }
+.tile b { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.tile span { margin-top: 5px; font-size: 13.5px; line-height: 1.45; }
+
+/* ── section headings: heading then content, nothing between ── */
+.h { margin: 52px 20px 0; font-size: 23px; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
+
+/* ── Gita for Kids: eighteen story cards, title only ── */
+.stories { display: grid; grid-template-columns: 1fr 1fr; gap: 64px 14px; margin: 70px 20px 0; }
+@media (min-width: 640px) { .stories { grid-template-columns: repeat(3, 1fr); } }
+.story { position: relative; display: flex; align-items: flex-end; justify-content: center; text-align: center; min-height: 156px; padding: 70px 14px 20px; border-radius: 30px; background: var(--tint); color: var(--ink); transition: transform .15s; }
+.story:active { transform: scale(.96); }
+.story img { position: absolute; left: 50%; top: -50px; translate: -50% 0; width: 112px; height: 112px; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(80,45,15,.2)); }
+.story img.wide { width: 140px; }
+.story b { font-size: 16.5px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+
+/* ── little mantras ── */
+.mantras { display: flex; flex-direction: column; gap: 58px; margin: 64px 20px 0; }
+.mantra { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 24px 20px 22px; border-radius: 30px; background: var(--tint-soft); color: var(--ink); }
+.mantra > img { position: absolute; right: 10px; top: -44px; width: 104px; height: 112px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 10px 12px rgba(80,45,15,.2)); }
+.mantra .deva { display: block; max-width: 68%; font-size: 23px; font-weight: 600; line-height: 1.5; }
+.mantra .deva.big { font-size: 64px; line-height: 1; max-width: none; }
+.mantra p { margin: 14px 0 0; font-size: 16px; line-height: 1.6; }
+
+/* the one action colour */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; margin-top: 18px; padding: 0 22px; border-radius: 999px; background: var(--act); color: #fff; font-size: 15px; font-weight: 600; transition: transform .15s; }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .5; }
+.btn.full { width: 100%; }
+
+/* ── for grown-ups (only when kids mode is off) ── */
+.grown { margin: 52px 20px 0; padding: 24px 20px; border-radius: 30px; background: var(--tint-soft); color: var(--ink); }
+.grown h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.grown p { margin: 10px 0 0; font-size: 15px; line-height: 1.65; }
+
+/* ═══ the story reader ═══ */
+.hero { position: relative; display: grid; place-items: center; padding: calc(env(safe-area-inset-top, 0px) + 58px) 24px 30px; border-radius: 0 0 40px 40px; background: var(--tint); }
+.hero img { width: 250px; height: 230px; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(80,45,15,.22)); }
+.hero .ic { position: absolute; left: 14px; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+.read { max-width: 680px; margin: 0 auto; padding: 30px 24px 0; color: var(--ink); }
+.chap { font-size: 15px; font-weight: 600; }
+.read h1 { margin: 6px 0 0; font-size: 30px; font-weight: 600; letter-spacing: -.025em; line-height: 1.2; }
+.text p { margin: 22px 0 0; font-size: 19px; line-height: 1.8; }
+.text p:first-child { margin-top: 24px; }
+
+.learn { margin-top: 40px; padding: 24px 22px; border-radius: 28px; background: var(--tint); }
+.label { display: block; font-size: 15px; font-weight: 600; }
+.learn p { margin: 8px 0 0; font-size: 20px; font-weight: 500; line-height: 1.55; letter-spacing: -.01em; }
+
+.verse { margin-top: 18px; padding: 24px 22px; border-radius: 28px; background: var(--tint-soft); }
+.verse .deva { margin-top: 14px; font-size: 21px; font-weight: 500; line-height: 1.8; }
+.sub { margin-top: 22px; }
+.sub p { margin: 6px 0 0; font-size: 17px; line-height: 1.65; }
+.sub.small p { font-size: 15px; line-height: 1.65; }
+.ref { margin-top: 20px; font-size: 14px; font-weight: 500; }
+
+/* next story: a tint card with the next story's art breaking out */
+.next { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 82px; padding: 26px 22px; border-radius: 30px; background: var(--tint); color: var(--ink); text-align: left; transition: transform .15s; }
+.next:active { transform: scale(.97); }
+.next > img { position: absolute; right: 14px; top: -56px; width: 116px; height: 116px; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(80,45,15,.2)); }
+.t { flex: 1; min-width: 0; padding-right: 8px; }
+.t span { display: block; font-size: 15px; font-weight: 600; }
+.t b { display: block; margin-top: 6px; font-size: 21px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; max-width: 82%; }
+.go { flex: none; align-self: flex-end; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 999px; background: var(--act); color: #fff; }
+.prev { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; margin-top: 14px; padding: 0 4px; font-size: 15px; font-weight: 500; color: var(--ink); text-align: left; }
+
+/* ═══ sheets: turn on, turn off, forgotten PIN ═══ */
+.veil {
+  --ink: #1C1C1E; --key: #FFEEDC; --act: #8A1C2B; --err: #C62828;
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(40,26,12,.32); color: var(--ink);
+}
+@media (min-width: 640px) { .veil { align-items: center; } }
+.sheet { position: relative; width: 100%; max-width: 440px; padding: 26px 22px calc(env(safe-area-inset-bottom, 0px) + 34px); border-radius: 30px 30px 0 0; background: #fff; color: var(--ink); }
+@media (min-width: 640px) { .sheet { border-radius: 30px; padding-bottom: 34px; } }
+.x { position: absolute; right: 12px; top: 12px; }
+.sheet h2 { margin: 0; padding-right: 44px; font-size: 21px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; color: var(--ink); }
+
+.dots { display: flex; justify-content: center; gap: 18px; margin-top: 30px; }
+.dots i { width: 18px; height: 18px; border-radius: 999px; border: 2px solid var(--ink); transition: background .12s; }
+.dots i.on { background: var(--ink); }
+.err { min-height: 24px; margin: 14px 0 0; text-align: center; font-size: 14px; font-weight: 500; color: var(--err); }
+
+.pad { display: grid; grid-template-columns: repeat(3, 76px); justify-content: center; gap: 14px 26px; margin-top: 8px; }
+.pad button { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 999px; background: var(--key); color: var(--ink); font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; transition: transform .1s; }
+.pad button:active { transform: scale(.92); }
+.pad button.del { background: none; }
+.pad.wait { pointer-events: none; }
+.link { display: block; width: 100%; min-height: 48px; margin-top: 10px; text-align: center; font-size: 15px; font-weight: 600; color: var(--act); }
+
+.q { margin-top: 26px; text-align: center; font-size: 34px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ans { display: block; width: 100%; margin-top: 18px; padding: 16px; border: 2px solid var(--ink); border-radius: 22px; background: #fff; color: var(--ink); text-align: center; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; outline: none; }
+.ans:focus { border-color: var(--act); }
+
+/* a short note after turning kids mode on or off */
+.toast { position: fixed; left: 20px; right: 20px; bottom: calc(env(safe-area-inset-bottom, 0px) + 100px); z-index: 60; max-width: 400px; margin: 0 auto; padding: 16px 20px; border-radius: 22px; background: #1C1C1E; color: #fff; text-align: center; font-size: 15px; font-weight: 500; }
+.toast.bare { bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); }

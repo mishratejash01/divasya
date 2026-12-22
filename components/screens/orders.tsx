@@ -63,6 +63,12 @@ function orderStanding(o: OrderRow): Standing {
 const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
 
+// "Tulsi mala and Rudraksha bracelet": every item named, no counts
+function joinNames(names: string[]): string {
+  if (names.length < 2) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 function Track({ steps, at }: { steps: string[]; at: number }) {
   return (
     <div className={s.track}>
@@ -179,7 +185,6 @@ export function OrdersScreen() {
                       {b.packageName && <small>{b.packageName}</small>}
                       {b.mandir && <small>{b.mandir}</small>}
                       <small>{longDate(b.startingAt ?? b.createdAt)}</small>
-                      <small>Order {b.orderNo}</small>
                     </span>
                     <strong className={s.oamt}>{money(b.amount)}</strong>
                   </div>
@@ -205,7 +210,6 @@ export function OrdersScreen() {
             {orders.map((o) => {
               const st = orderStanding(o);
               const items = o.order_items ?? [];
-              const count = items.reduce((n, it) => n + (it.qty || 1), 0);
               const first = items[0];
               return (
                 <div key={o.id} className={s.order}>
@@ -213,20 +217,11 @@ export function OrdersScreen() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img className={s.oimg} src={first?.image || "/spot/orders.webp"} alt="" />
                     <span className={s.otext}>
-                      <b>{first ? (items.length > 1 ? `${first.name} and ${items.length - 1} more` : first.name) : `Order ${o.order_no}`}</b>
-                      <small>{count === 1 ? "1 item" : `${count} items`}</small>
+                      <b>{first ? joinNames(items.map((it) => it.name)) : "Your order"}</b>
                       <small>{longDate(o.created_at)}</small>
-                      <small>Order {o.order_no}</small>
                     </span>
                     <strong className={s.oamt}>{money(o.total)}</strong>
                   </div>
-                  {items.length > 1 && (
-                    <div className={s.items}>
-                      {items.map((it, i) => (
-                        <div key={i}><span>{it.name}, {it.qty} {it.qty === 1 ? "piece" : "pieces"}</span><span>{money(it.total)}</span></div>
-                      ))}
-                    </div>
-                  )}
                   <Status st={st} />
                   {st.step >= 0 && <Track steps={STORE_STEPS} at={st.step} />}
                   {st.retry && (

@@ -1,0 +1,104 @@
+/* Jyotirlingas and Shakti Peethas: plain white page; each list wears its deity's colour
+   (Shiva's ash slate, the Devi's kumkum pink), taken from the art; nothing boxed with lines */
+
+/* the two colours; colour means which list you are in */
+.root { --tint: #EDF1F6; --deep: #34465F; --leaf: #DFE6EF;
+  height: 100%; overflow-y: auto; background: #fff; color: #1C1C1E; letter-spacing: -.005em; }
+.root.devi { --tint: #FCEBEF; --deep: #A3213F; --leaf: #F8D9E0; }
+.root * { box-sizing: border-box; }
+.root button { color: #1C1C1E; }
+
+/* top: back, then the large title with the deity of the open list beside it */
+.top { padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 0; }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; }
+.titlebar { display: flex; align-items: flex-end; gap: 8px; padding: 2px 16px 0 20px; }
+.titlebar h1 { flex: 1; min-width: 0; margin: 0 0 10px; font-size: 29px; font-weight: 600; letter-spacing: -.025em; line-height: 1.15; color: #1C1C1E; }
+.deity { position: relative; flex: none; width: 104px; height: 112px; }
+.deity img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; transition: opacity .35s ease, transform .35s ease; filter: drop-shadow(0 8px 12px rgba(40,30,30,.16)); }
+.deity .devi { opacity: 0; transform: translateY(6px); }
+.root.devi .deity .shiva { opacity: 0; transform: translateY(6px); }
+.root.devi .deity .devi { opacity: 1; transform: none; }
+
+/* iOS segmented control */
+.seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: 16px 20px 0; padding: 3px; border-radius: 12px; background: #F2EFEB; }
+.seg button { position: relative; z-index: 1; height: 36px; border-radius: 9px; font-size: 14.5px; font-weight: 500; text-align: center; }
+.seg button[aria-selected="true"] { font-weight: 600; color: var(--deep); }
+.thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 9px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 1px 1px rgba(0,0,0,.04); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.root.devi .thumb { transform: translateX(100%); }
+
+/* search */
+.search { display: flex; align-items: center; gap: 8px; margin: 14px 20px 0; height: 48px; padding: 0 12px 0 14px; border-radius: 14px; background: #F6F2EC; }
+.search > svg { flex: none; color: #1C1C1E; }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; color: #1C1C1E; }
+.search input::placeholder { color: var(--deep); opacity: 1; }
+.search button { flex: none; display: grid; place-items: center; }
+
+/* a region heading in the Peethas list */
+.region { margin: 36px 20px 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em; color: #1C1C1E; }
+.region:first-child { margin-top: 26px; }
+
+/* the temples: softly tinted cards, an offering leaf in the corner, air between them */
+.cards { display: flex; flex-direction: column; gap: 14px; margin: 14px 20px 0; }
+.cards.first { margin-top: 24px; }
+.card { position: relative; display: flex; flex-direction: column; padding: 20px 20px 18px; border-radius: 22px; background: var(--tint); cursor: pointer; animation: stIn .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0ms); transition: transform .15s; }
+.card:active { transform: scale(.985); }
+@keyframes stIn { from { opacity: 0; transform: translateY(10px); } }
+.card > img { position: absolute; top: 14px; right: 14px; width: 46px; height: 46px; object-fit: contain; }
+.card h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.015em; line-height: 1.25; color: #1C1C1E; }
+.form { margin: 5px 0 0; font-size: 14.5px; font-weight: 600; color: var(--deep); }
+.at { display: flex; align-items: flex-start; gap: 5px; margin: 6px 0 0; font-size: 14px; font-weight: 500; line-height: 1.4; }
+.at > svg { flex: none; margin-top: 2px; color: var(--deep); }
+.note { margin: 12px 0 0; font-size: 15px; line-height: 1.55; }
+/* the corner art keeps its own column: title, form and place lines always stop short of it, on both lists */
+.card h2, .card .form, .card .at { padding-right: 64px; overflow-wrap: anywhere; }
+
+/* Devi, Bhairava and body part: label in the list's colour, the name in black */
+.facts { display: grid; grid-template-columns: 84px 1fr; gap: 6px 10px; margin: 14px 0 0; }
+.facts dt { font-size: 13.5px; font-weight: 600; color: var(--deep); line-height: 1.45; }
+.facts dd { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.4; }
+
+/* directions: a quiet white pill with a map pin, never a big button */
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
+.root .dir { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 11px; border-radius: 999px; background: #fff; color: var(--deep); font-size: 14px; font-weight: 600; text-decoration: none; }
+.dir > svg { color: var(--deep); }
+.dir:active { transform: scale(.96); }
+.why { font-size: 13.5px; line-height: 1.45; }
+.open { margin-left: auto; display: inline-flex; align-items: center; color: #1C1C1E; }
+
+.none { margin: 48px 30px 0; text-align: center; font-size: 15.5px; }
+.none p { margin: 0; }
+.root .clear { display: inline-block; margin-top: 12px; padding: 0 0 3px; font-size: 14.5px; font-weight: 600; color: var(--deep); border-bottom: 2px solid var(--deep); }
+
+/* clears the tab bar so it never hides the last card */
+.pad { height: calc(env(safe-area-inset-bottom, 0px) + 110px); }
+
+/* ═══ one temple ═══ */
+.one { animation: stUp .35s cubic-bezier(.2,.8,.2,1); }
+@keyframes stUp { from { opacity: 0; transform: translateY(18px); } }
+.hero { position: relative; display: flex; flex-direction: column; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 10px) 24px 26px; border-radius: 0 0 28px 28px; background: var(--tint); text-align: center; }
+.back { position: absolute; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 6px); background: rgba(255,255,255,.8); }
+.hero > img { width: 150px; height: 160px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 12px 16px rgba(40,30,30,.2)); }
+.hero h1 { margin: 14px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; color: #1C1C1E; }
+.hero .form { padding: 0; margin-top: 6px; font-size: 15.5px; }
+.hero .at { justify-content: center; margin-top: 8px; font-size: 14.5px; text-align: center; }
+.hero .go { justify-content: center; margin-top: 18px; }
+.hero .why { flex-basis: 100%; }
+.body { margin: 26px 20px 0; }
+.body > p { margin: 0; font-size: 16.5px; line-height: 1.7; }
+.h { margin: 30px 0 12px; font-size: 18px; font-weight: 600; letter-spacing: -.02em; color: #1C1C1E; }
+.body .facts { grid-template-columns: 104px 1fr; gap: 0; margin: 0; }
+.body .facts dt, .body .facts dd { padding: 11px 0; }
+.body .facts dt { font-size: 14px; }
+.body .facts dd { font-size: 15.5px; }
+
+/* the next temple in the list, at the end of the page */
+.next { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 34px; padding: 14px 16px; border-radius: 20px; background: var(--tint); text-align: left; }
+.next img { flex: none; width: 40px; height: 40px; object-fit: contain; }
+.next span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.next small { font-size: 13px; font-weight: 600; color: var(--deep); }
+.next b { font-size: 16px; font-weight: 600; line-height: 1.3; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .one { animation: none; }
+  .deity img, .thumb { transition: none; }
+}

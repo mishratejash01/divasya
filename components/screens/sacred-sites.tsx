@@ -1,185 +1,296 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { MagnifyingGlass, X } from "@phosphor-icons/react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { ArrowRight, CaretLeft, CaretRight, MagnifyingGlass, MapPin, X } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { FilterChips } from "../ui";
-import { PageHeader } from "../page-header";
-import { Iconify } from "../iconify";
 import { openDirections, type MapsPlace } from "@/lib/maps";
 import {
-  JYOTIRLINGAS, SHAKTI_PEETHAS, UNCERTAIN_REGION,
+  JYOTIRLINGAS, SHAKTI_PEETHAS,
   jyotirlingaMaps, peethaMaps, searchJyotirlingas, searchPeethas, groupPeethas,
   type Jyotirlinga, type ShaktiPeetha,
 } from "@/lib/sacred-sites";
+import s from "./sacred-sites.module.css";
 
 /**
  * Sacred Sites: the 12 Jyotirlingas and the 51 Shakti Peethas, searchable,
- * the Peethas grouped by state or country, each with Google Maps directions.
- * Sources for both lists are cited in lib/sacred-sites.ts.
+ * the Peethas grouped by state or country, each with Google Maps directions,
+ * and a page of its own for every temple. Sources are cited in lib/sacred-sites.ts.
  */
 type Tab = "jyotirlingas" | "peethas";
-const OUT = [0.16, 1, 0.3, 1] as const;
+
+const ART = {
+  jyotirlingas: { deity: "/spot/deity-shiva.webp", leaf: "/mandir/flowers/belpatra.webp" }, // bel leaves, offered to Shiva
+  peethas: { deity: "/spot/deity-durga.webp", leaf: "/mandir/flowers/hibiscus.webp" },      // red hibiscus, offered to the Devi
+} as const;
+
+// display wording only: no abbreviations, English for the one Sanskrit gloss
+const say = (t: string | undefined) =>
+  (t || "").replace(/(\d+) km\b/g, "$1 kilometres").replace(/svayambhu \(self-born\)/g, "self-born");
+
+const lingaAt = (j: Jyotirlinga) =>
+  [j.town, j.district === j.town ? "" : `${j.district} district`, j.state].filter(Boolean).join(", ");
 
 export function SacredSitesScreen() {
-  const { back, screen } = useApp();
+  const { back, screen, haptic } = useApp();
   const [tab, setTab] = useState<Tab>(screen.params?.tab === "peethas" ? "peethas" : "jyotirlingas");
   const [q, setQ] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listScroll = useRef(0);
 
   const lingas = useMemo(() => searchJyotirlingas(JYOTIRLINGAS, q), [q]);
   const peethas = useMemo(() => searchPeethas(SHAKTI_PEETHAS, q), [q]);
   const groups = useMemo(() => groupPeethas(peethas), [peethas]);
-  const shown = tab === "jyotirlingas" ? lingas.length : peethas.length;
-  const filtering = q.trim().length > 0;
+  // what is on screen, in order, for "Next"
+  const order: (Jyotirlinga | ShaktiPeetha)[] = tab === "jyotirlingas" ? lingas : groups.flatMap((g) => g.items);
+  const isL = tab === "jyotirlingas";
+
+  // a temple opens at its top; the list comes back where it was left
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (el) el.scrollTop = openId ? 0 : listScroll.current;
+  }, [openId]);
+
+  const open = (id: string) => {
+    if (!openId && rootRef.current) listScroll.current = rootRef.current.scrollTop;
+    setOpenId(id);
+  };
+  const pickTab = (t: Tab) => {
+    if (t === tab) return;
+    haptic(6);
+    setTab(t);
+  };
+  const clear = () => {
+    setQ("");
+    inputRef.current?.focus();
+  };
+
+  const cls = `${s.root} ${isL ? "" : s.devi} no-scrollbar`;
+  const idx = openId ? order.findIndex((x) => x.id === openId) : -1;
+
+  if (openId && idx >= 0) {
+    const t = order[idx];
+    const next = order[idx + 1];
+    return (
+      <div ref={rootRef} className={cls} data-i18n-new>
+        <div key={t.id} className={s.one}>
+          {isL ? <LingaHero j={t as Jyotirlinga} onBack={() => { haptic(6); setOpenId(null); }} />
+               : <PeethaHero p={t as ShaktiPeetha} onBack={() => { haptic(6); setOpenId(null); }} />}
+          <div className={s.body}>
+            {t.note ? <p>{say(t.note)}</p> : null}
+            <h3 className={s.h}>{isL ? "The temple" : "The Peetha"}</h3>
+            {isL ? <LingaFacts j={t as Jyotirlinga} /> : <PeethaFacts p={t as ShaktiPeetha} full />}
+            {next ? (
+              <button className={s.next} onClick={() => { haptic(8); setOpenId(next.id); }}>
+                <img src={ART[tab].leaf} alt="" />
+                <span><small>Next</small><b>{say(next.name)}</b></span>
+                <ArrowRight size={18} weight="bold" />
+              </button>
+            ) : null}
+            <div className={s.pad} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const none = (
+    <div className={s.none}>
+      <p>Nothing matches that search.</p>
+      <button className={s.clear} onClick={clear}>Clear search</button>
+    </div>
+  );
 
   return (
-    <div className="h-full overflow-y-auto no-scrollbar screen-bottom" data-i18n-new>
-      <PageHeader
-        title="Sacred Sites"
-        subtitle="12 Jyotirlingas and 51 Shakti Peethas"
-        onBack={back}
-        art="/illustrations/trishul.png"
-        gradient="linear-gradient(135deg, #6B1E2C 0%, #2E0B14 100%)"
-        shadow="rgba(46,11,20,0.30)"
-      />
+    <div ref={rootRef} className={cls} data-i18n-new>
+      <div className={s.top}>
+        <button className={s.ic} onClick={back} aria-label="Back"><CaretLeft size={20} weight="bold" /></button>
+      </div>
+      <div className={s.titlebar}>
+        <h1>Jyotirlingas and Shakti Peethas</h1>
+        <span className={s.deity} aria-hidden="true">
+          <img className={s.shiva} src={ART.jyotirlingas.deity} alt="" />
+          <img className={s.devi} src={ART.peethas.deity} alt="" />
+        </span>
+      </div>
 
-      <FilterChips
-        chips={[{ id: "jyotirlingas", label: "12 Jyotirlingas" }, { id: "peethas", label: "51 Shakti Peethas" }]}
-        active={tab}
-        onSelect={(id) => setTab(id as Tab)}
-      />
+      <div className={s.seg} role="tablist">
+        <span className={s.thumb} />
+        <button role="tab" aria-selected={isL} onClick={() => pickTab("jyotirlingas")}>Jyotirlingas</button>
+        <button role="tab" aria-selected={!isL} onClick={() => pickTab("peethas")}>Shakti Peethas</button>
+      </div>
 
-      <div className="gutter-m mt-3 flex items-center gap-2 rounded-2xl px-3 py-2.5 surface">
-        <MagnifyingGlass size={15} className="shrink-0 text-muted" />
+      <label className={s.search}>
+        <MagnifyingGlass size={18} weight="bold" />
         <input
+          ref={inputRef}
           // text, not search: the native clear cross would double ours
           type="text"
           inputMode="search"
           enterKeyHint="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={tab === "jyotirlingas" ? "Search by name, place, state or deity" : "Search by name, place, state, country or Devi"}
+          placeholder={isL ? "Search by name, place, state or form" : "Search by name, place, country or Devi"}
           aria-label="Search sacred sites"
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-muted"
         />
-        {q && (
-          <button onClick={() => setQ("")} aria-label="Clear search" className="shrink-0 text-muted"><X size={13} /></button>
-        )}
-      </div>
-      {filtering && shown > 0 && (
-        <p className="gutter mt-2 text-[11px] text-muted tnum">{shown === 1 ? "1 site found" : `${shown} sites found`}</p>
-      )}
+        {q ? (
+          <button onClick={(e) => { e.preventDefault(); clear(); }} aria-label="Clear search"><X size={15} weight="bold" /></button>
+        ) : null}
+      </label>
 
-      {shown === 0 ? (
-        <div className="gutter pt-10 text-center">
-          <p className="text-[12.5px] text-ink">Nothing matches that search.</p>
-          <button onClick={() => setQ("")} className="mt-3 rounded-full px-4 py-2 text-[11.5px] btn-saffron">Clear search</button>
-        </div>
-      ) : tab === "jyotirlingas" ? (
-        <div className="gutter grid gap-2.5 pt-3 pb-6">
-          {lingas.map((j, i) => <LingaCard key={j.id} j={j} i={i} />)}
-        </div>
-      ) : (
-        <div className="pb-6">
-          {!filtering && (
-            <p className="gutter measure pt-3 text-[11.5px] leading-relaxed text-muted">
-              The 51 seats of the Goddess as listed in the Tantra Chudamani, grouped by state and country.
-            </p>
-          )}
+      {isL ? (
+        lingas.length ? (
+          <div className={`${s.cards} ${s.first}`}>
+            {lingas.map((j, i) => <LingaCard key={j.id} j={j} i={i} onOpen={open} />)}
+          </div>
+        ) : none
+      ) : groups.length ? (
+        <div>
           {groups.map((g) => (
-            <section key={g.region} className="gutter pt-5">
-              <div className="mb-2 flex items-baseline justify-between gap-2">
-                <h3 className="section-title">{g.region}</h3>
-                <span className="eyebrow text-muted tnum">{g.items.length === 1 ? "1 peetha" : `${g.items.length} peethas`}</span>
-              </div>
-              {g.region === UNCERTAIN_REGION && (
-                <p className="mb-2 text-[11px] leading-snug text-muted">The source does not settle where these lie, so no directions are given.</p>
-              )}
-              <div className="grid gap-2.5">
-                {g.items.map((s, i) => <PeethaCard key={s.id} s={s} i={i} />)}
+            <section key={g.region}>
+              <h3 className={s.region}>{g.region}</h3>
+              <div className={s.cards}>
+                {g.items.map((p, i) => <PeethaCard key={p.id} p={p} i={i} onOpen={open} />)}
               </div>
             </section>
           ))}
         </div>
-      )}
+      ) : none}
+
+      <div className={s.pad} />
     </div>
   );
 }
 
-const cardStyle = { border: "1px solid var(--line-card)" };
+/* ═══ pieces ═══ */
 
-function Num({ n }: { n: number }) {
-  return <span className="font-display text-[12px] tnum" style={{ color: "var(--bhagwa-deep)" }}>{String(n).padStart(2, "0")}</span>;
-}
-
-function LingaCard({ j, i }: { j: Jyotirlinga; i: number }) {
-  return (
-    <motion.article
-      className="flex flex-col rounded-2xl p-3.5"
-      style={cardStyle}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: Math.min(i, 8) * 0.035, ease: OUT }}
-    >
-      <div className="flex items-baseline gap-2">
-        <Num n={j.n} />
-        <h4 className="min-w-0 flex-1 font-display text-[15px] leading-snug text-ink">{j.name}</h4>
-      </div>
-      <p className="mt-0.5 text-[12px] text-ink-dim">
-        Shiva as <span translate="no">{j.deity}</span>
-      </p>
-      <p className="mt-0.5 text-[11.5px] text-muted">{[j.town, j.district === j.town ? "" : `${j.district} district`, j.state].filter(Boolean).join(", ")}</p>
-      <p className="mt-2 text-[12px] italic leading-snug text-ink-dim">{j.note}</p>
-      <DirectionsRow place={jyotirlingaMaps(j)} />
-    </motion.article>
-  );
-}
-
-function PeethaCard({ s, i }: { s: ShaktiPeetha; i: number }) {
-  const maps = peethaMaps(s);
-  return (
-    <motion.article
-      className="flex flex-col rounded-2xl p-3.5"
-      style={cardStyle}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: Math.min(i, 8) * 0.035, ease: OUT }}
-    >
-      <div className="flex items-baseline gap-2">
-        <Num n={s.n} />
-        <h4 className="min-w-0 flex-1 font-display text-[15px] leading-snug text-ink">{s.name}</h4>
-      </div>
-      <p className="mt-0.5 text-[11.5px] text-muted">{s.place}</p>
-
-      {/* label and value on one row each: three narrow columns broke names like Rakshaseshwar mid-word */}
-      <dl className="mt-2.5 overflow-hidden rounded-xl px-3" style={{ background: "var(--surface-2)" }}>
-        {([["Body part", s.bodyPart, false], ["Devi", s.devi, true], ["Bhairava", s.bhairava, true]] as const).map(([label, value, name], k) => (
-          <div key={label} className="flex items-baseline gap-3 py-1.5" style={{ borderTop: k ? "1px solid var(--line)" : "none" }}>
-            <dt className="w-[72px] shrink-0 eyebrow text-muted">{label}</dt>
-            <dd className="min-w-0 flex-1 text-[12.5px] leading-snug text-ink" translate={name ? "no" : undefined}>{value || "Not given"}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {s.note && <p className="mt-2 text-[12px] italic leading-snug text-ink-dim">{s.note}</p>}
-      {maps ? <DirectionsRow place={maps} approx={s.approx} /> : null}
-    </motion.article>
-  );
-}
-
-function DirectionsRow({ place, approx }: { place: MapsPlace; approx?: boolean }) {
+function Directions({ place }: { place: MapsPlace }) {
   const { haptic } = useApp();
   return (
-    <div className="mt-auto flex items-center gap-2.5 pt-3">
-      <button
-        onClick={() => { haptic(6); openDirections(place); }}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium btn-saffron"
-      >
-        <Iconify icon="solar:map-arrow-right-bold-duotone" width={16} />
-        Get directions
-      </button>
-      {approx && <span className="text-[10.5px] leading-snug text-muted">Leads to the area; the shrine is not pinpointed.</span>}
+    <button
+      className={s.dir}
+      onClick={(e) => { e.stopPropagation(); haptic(6); openDirections(place); }}
+    >
+      <MapPin size={17} weight="fill" />
+      Get directions
+    </button>
+  );
+}
+
+const Caret = () => <span className={s.open}><CaretRight size={18} weight="bold" /></span>;
+
+/** Directions for a Peetha: the pill, a word when it only reaches the area, or why there are none. */
+function PeethaGo({ p, more }: { p: ShaktiPeetha; more?: boolean }) {
+  const maps = peethaMaps(p);
+  return maps ? (
+    <div className={s.go}>
+      <Directions place={maps} />
+      {more ? <Caret /> : null}
+      {p.approx ? <span className={s.why}>Leads to the area, not to the shrine itself.</span> : null}
+    </div>
+  ) : (
+    <div className={s.go}>
+      <span className={s.why}>No directions, as the place is not settled.</span>
+      {more ? <Caret /> : null}
+    </div>
+  );
+}
+
+function PeethaFacts({ p, full }: { p: ShaktiPeetha; full?: boolean }) {
+  return (
+    <dl className={s.facts}>
+      <dt>Devi</dt><dd translate="no">{say(p.devi) || "Not given"}</dd>
+      <dt>Bhairava</dt><dd translate="no">{say(p.bhairava) || "Not given"}</dd>
+      <dt>Body part</dt><dd>{say(p.bodyPart) || "Not given"}</dd>
+      {full ? (
+        <>
+          <dt>{p.country === "India" ? "State" : "Country"}</dt>
+          <dd>{say(p.uncertain ? p.country : p.region)}</dd>
+        </>
+      ) : null}
+    </dl>
+  );
+}
+
+function LingaFacts({ j }: { j: Jyotirlinga }) {
+  return (
+    <dl className={s.facts}>
+      <dt>Form of Shiva</dt><dd translate="no">{say(j.deity)}</dd>
+      <dt>Town</dt><dd>{say(j.town)}</dd>
+      <dt>District</dt><dd>{say(j.district)}</dd>
+      <dt>State</dt><dd>{say(j.state)}</dd>
+    </dl>
+  );
+}
+
+function useCardProps(id: string, i: number, onOpen: (id: string) => void) {
+  const { haptic } = useApp();
+  const go = () => { haptic(8); onOpen(id); };
+  return {
+    role: "button" as const,
+    tabIndex: 0,
+    style: { "--d": `${Math.min(i, 8) * 35}ms` } as CSSProperties,
+    onClick: go,
+    onKeyDown: (e: KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go(); } },
+  };
+}
+
+function LingaCard({ j, i, onOpen }: { j: Jyotirlinga; i: number; onOpen: (id: string) => void }) {
+  return (
+    <article className={s.card} {...useCardProps(j.id, i, onOpen)}>
+      <img src={ART.jyotirlingas.leaf} alt="" />
+      <h2>{say(j.name)}</h2>
+      <p className={s.form}>Shiva as <span translate="no">{say(j.deity)}</span></p>
+      <p className={s.at}><MapPin size={15} weight="bold" /><span>{say(lingaAt(j))}</span></p>
+      <p className={s.note}>{say(j.note)}</p>
+      <div className={s.go}><Directions place={jyotirlingaMaps(j)} /><Caret /></div>
+    </article>
+  );
+}
+
+function PeethaCard({ p, i, onOpen }: { p: ShaktiPeetha; i: number; onOpen: (id: string) => void }) {
+  return (
+    <article className={s.card} {...useCardProps(p.id, i, onOpen)}>
+      <img src={ART.peethas.leaf} alt="" />
+      <h2>{say(p.name)}</h2>
+      <p className={s.at}><MapPin size={15} weight="bold" /><span>{say(p.place)}</span></p>
+      <PeethaFacts p={p} />
+      {p.note ? <p className={s.note}>{say(p.note)}</p> : null}
+      <PeethaGo p={p} more />
+    </article>
+  );
+}
+
+function BackButton({ onBack }: { onBack: () => void }) {
+  return (
+    <button className={`${s.ic} ${s.back}`} onClick={onBack} aria-label="Back">
+      <CaretLeft size={20} weight="bold" />
+    </button>
+  );
+}
+
+function LingaHero({ j, onBack }: { j: Jyotirlinga; onBack: () => void }) {
+  return (
+    <div className={s.hero}>
+      <BackButton onBack={onBack} />
+      <img src={ART.jyotirlingas.deity} alt="" />
+      <h1>{say(j.name)}</h1>
+      <p className={s.form}>Shiva as <span translate="no">{say(j.deity)}</span></p>
+      <p className={s.at}><MapPin size={15} weight="bold" /><span>{say(lingaAt(j))}</span></p>
+      <div className={s.go}><Directions place={jyotirlingaMaps(j)} /></div>
+    </div>
+  );
+}
+
+function PeethaHero({ p, onBack }: { p: ShaktiPeetha; onBack: () => void }) {
+  return (
+    <div className={s.hero}>
+      <BackButton onBack={onBack} />
+      <img src={ART.peethas.deity} alt="" />
+      <h1>{say(p.name)}</h1>
+      <p className={s.at}><MapPin size={15} weight="bold" /><span>{say(p.place)}</span></p>
+      <PeethaGo p={p} />
     </div>
   );
 }

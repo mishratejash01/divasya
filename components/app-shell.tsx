@@ -3,21 +3,23 @@
 import { createPortal } from "react-dom";
 import { portalRoot } from "./portal-root";
 import { DesktopGate, useIsDesktop } from "./desktop-gate";
-import { IconContext } from "@phosphor-icons/react";
+import { IconContext, CaretLeft } from "@phosphor-icons/react";
 import { motion, AnimatePresence, useReducedMotion, MotionConfig } from "framer-motion";
-import { useEffect, useLayoutEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
 import { AppProvider, useApp, ScreenName, ScreenOverride, navIntent } from "./app-context";
 import { BottomNav } from "./bottom-nav";
 import { SideNav } from "./side-nav";
 import { CategoryScreen } from "./screens/category";
 import { IOS_HIDDEN } from "./nav-map";
-import { isIosApp } from "@/lib/platform";
+import { isIosApp, useIsIosApp } from "@/lib/platform";
+import { bell } from "@/lib/sound";
+import wall from "./signin-wall.module.css";
 import { screenHiddenByPremium, usePremiumSnapshot } from "@/lib/premium-client";
 import { KIDS_ALLOWED, useKidsMode } from "@/lib/kids";
 import { I18nDom } from "./i18n-dom";
 import { PushToast } from "./push-toast";
 import { OfflineGate } from "./offline-screen";
-import { Logomark, BrandWordmark, ScreenHeader } from "./ui";
+import { BrandWordmark, cx } from "./ui";
 import { Iconify } from "./iconify";
 import { InstantEntry, ScreenParked } from "./reveal-text";
 import { MoonLoader, COSMIC_INTRO_MS, cosmicReady, preloadCosmic, introPending } from "./moon-loader";
@@ -62,6 +64,7 @@ const SCREEN_LOADERS = {
   muhurta: () => import("./screens/muhurat"),
   calendar: () => import("./screens/calendar"),
   kids: () => import("./screens/kids"),
+  sandesh: () => import("./screens/sandesh"),
   sites: () => import("./screens/sacred-sites"),
 };
 
@@ -95,7 +98,7 @@ const MoreScreen = lazyScreen(SCREEN_LOADERS.more, (m) => m.MoreScreen);
 const PanchangScreen = lazyScreen(SCREEN_LOADERS.panchang, (m) => m.PanchangScreen);
 const FestivalsScreen = lazyScreen(SCREEN_LOADERS.festivals, (m) => m.FestivalsScreen);
 const LibraryScreen = lazyScreen(SCREEN_LOADERS.library, (m) => m.LibraryScreen);
-const SandeshScreen = lazyScreen(SCREEN_LOADERS.content, (m) => m.SandeshScreen);
+const SandeshScreen = lazyScreen(SCREEN_LOADERS.sandesh, (m) => m.SandeshScreen);
 const HiddenSacredScreen = lazyScreen(SCREEN_LOADERS.sacred, (m) => m.HiddenSacredScreen);
 const VastuScreen = lazyScreen(SCREEN_LOADERS.vastu, (m) => m.VastuScreen);
 const NaamkaranScreen = lazyScreen(SCREEN_LOADERS.naamkaran, (m) => m.NaamkaranScreen);
@@ -553,46 +556,144 @@ function RoutedApp() {
 /** Center-stage wrapper for pre-app screens (splash / login / onboarding). */
 
 /**
- * Shown when a guest opens something that needs an account. It names what
- * signing in unlocks rather than scolding, and it is the ONLY thing standing
- * between a guest and the rest of the app.
+ * Shown when a guest opens something that needs an account. It stands on the
+ * ground of the screen it guards, under that screen's own title and artwork,
+ * with one sentence and the login screen's own buttons, so signing in changes
+ * nothing but the content. It is the ONLY thing standing between a guest and
+ * the rest of the app.
  */
-const WALL_COPY: Partial<Record<ScreenName, { title: string; body: string }>> = {
-  account:     { title: "Your account",     body: "Sign in to keep your chart, your japa streak and your orders in one place." },
-  profile:     { title: "Your details",     body: "Sign in to save your birth details so your chart and panchang stay personal to you." },
-  orders:      { title: "Your orders",      body: "Sign in to see the pujas you have booked and the items on their way to you." },
-  wallet:      { title: "Divasya Wallet",   body: "Sign in to see your balance and use it towards pujas and store orders." },
-  checkout:    { title: "Checkout",         body: "Sign in so your order can be placed and delivered to you." },
-  consult:     { title: "Consultations",    body: "Sign in to talk to an astrologer and keep your conversation." },
-  consultChat: { title: "Consultations",    body: "Sign in to talk to an astrologer and keep your conversation." },
-  ai:          { title: "AI Jyotishi",      body: "Sign in so the Jyotishi can read your own chart and remember your questions." },
-  journal:     { title: "Your journal",     body: "Sign in to keep your reflections safe and private to you." },
-  reminders:   { title: "Your reminders",   body: "Sign in to save reminders for vrats, muhurats and festivals." },
-};
+type WallLook = "cream" | "am" | "pm" | "warm";
+type Wall = { title: string; line: string; art: string; look: WallLook; artClass?: string };
+
+function wallFor(screen: ScreenName): Wall {
+  switch (screen) {
+    case "orders":
+      return { title: "My Orders", line: "Sign in to follow your pujas and store orders.", art: "/spot/orders.webp", look: "cream", artClass: wall.artOrders };
+    case "journal": {
+      // the same hour the journal itself turns from morning to evening
+      const morning = new Date().getHours() < 12;
+      return morning
+        ? { title: "Soul Journal", line: "Sign in to keep your pages safe and private.", art: "/home/ticker/sunrise.webp", look: "am", artClass: wall.artSun }
+        : { title: "Soul Journal", line: "Sign in to keep your pages safe and private.", art: "/cosmic/moon-full.webp", look: "pm", artClass: wall.artMoon };
+    }
+    case "reminders":
+      return { title: "Reminders", line: "Sign in to set your temple bell reminders.", art: "/spot/reminders.webp", look: "warm", artClass: wall.artBell };
+    case "account":
+      return { title: "Account", line: "Sign in to keep your chart, your japa and your orders in one place.", art: "/spot/onb-name.webp", look: "cream" };
+    case "profile":
+      return { title: "Your details", line: "Sign in to keep your birth details and your chart.", art: "/spot/onb-dob.webp", look: "cream" };
+    case "wallet":
+      return { title: "Wallet", line: "Sign in to see your balance and spend it on pujas.", art: "/spot/punya.webp", look: "cream" };
+    case "checkout":
+      return { title: "Checkout", line: "Sign in so your order can reach you.", art: "/spot/cart.webp", look: "cream" };
+    case "consult":
+    case "consultChat":
+      return { title: "Consult Astrologers", line: "Sign in to talk to an astrologer and keep your conversation.", art: "/spot/onb-time.webp", look: "cream" };
+    case "ai":
+      return { title: "AI Jyotishi", line: "Sign in so the Jyotishi can read your own chart.", art: "/spot/onb-time.webp", look: "cream" };
+    default:
+      return { title: "Divasya", line: "Sign in to keep this part of Divasya with you.", art: "/spot/onb-name.webp", look: "cream" };
+  }
+}
 
 function SignInWall({ screen }: { screen: ScreenName }) {
-  const { back, go } = useApp();
-  const copy = WALL_COPY[screen] ?? {
-    title: "Sign in",
-    body: "Sign in to use this part of Divasya.",
-  };
+  const { back, haptic, signInGoogle, signInApple } = useApp();
+  // Apple's button belongs only inside the iPhone app (App Store rule 4.8),
+  // and there it leads, exactly as the login screen orders them.
+  const ios = useIsIosApp();
+  const [busy, setBusy] = useState<false | "google" | "apple">(false);
+  const [note, setNote] = useState<string | null>(null);
+  const artRef = useRef<HTMLImageElement>(null);
+  // read once per guarded screen, so the journal's morning or evening holds still
+  const w = useMemo(() => wallFor(screen), [screen]);
+  const isBell = screen === "reminders";
+
+  async function google() {
+    haptic(8);
+    setBusy("google"); setNote(null);
+    try {
+      await signInGoogle();  // full-page redirect
+    } catch (e) {
+      setBusy(false);
+      const detail = (e as Error)?.message?.slice(0, 140);
+      setNote(detail ? `Google sign-in failed: ${detail}` : "Couldn't start Google sign-in. Please try again.");
+    }
+  }
+
+  async function apple() {
+    haptic(8);
+    setBusy("apple"); setNote(null);
+    try {
+      await signInApple();   // native sheet; SIGNED_IN fires in-page
+    } catch (e) {
+      setBusy(false);
+      const detail = (e as Error)?.message?.slice(0, 140);
+      setNote(detail ? `Apple sign-in failed: ${detail}` : "Couldn't start Apple sign-in. Please try again.");
+    }
+  }
+
+  // the reminders bell rings when touched, the same bell the screen behind it plays
+  function ring() {
+    bell(700, 1.4, 0.2);
+    haptic([10, 30, 10]);
+    const b = artRef.current;
+    if (!b) return;
+    b.classList.remove(wall.ring);
+    void b.offsetWidth;
+    b.classList.add(wall.ring);
+  }
+
   return (
-    <div className="h-full overflow-y-auto no-scrollbar screen-bottom">
-      <ScreenHeader title={copy.title} onBack={back} />
-      <div className="gutter flex flex-col items-center px-8 pt-16 text-center">
-        <Logomark size={46} className="text-[var(--bhagwa)]" />
-        <p className="mt-5 max-w-[16rem] text-[14px] leading-relaxed text-ink">{copy.body}</p>
-        <button
-          onClick={() => go("signin")}
-          className="mt-6 w-full max-w-[16rem] rounded-2xl py-3.5 text-[13.5px] btn-saffron"
-        >
-          Sign in
-        </button>
-        <button onClick={back} className="mt-3 py-1 text-[11.5px] text-muted">
-          Keep looking around
-        </button>
+    <div className={cx(wall.root, wall[w.look])}>
+      <div className={wall.head}>
+        <button className={wall.ic} onClick={back} aria-label="Back"><CaretLeft size={20} weight="bold" /></button>
+        <h1 className={wall.headTitle}>{w.title}</h1>
+        <span className={wall.ic} />
+      </div>
+      <div className={wall.main}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={artRef}
+          className={cx(wall.art, w.artClass)}
+          src={w.art}
+          alt=""
+          onClick={isBell ? ring : undefined}
+        />
+        <p className={wall.line}>{w.line}</p>
+        <div className={wall.btns}>
+          {ios && (
+            <button className={cx(wall.btn, wall.apple)} onClick={apple} disabled={busy !== false}>
+              <WallAppleMark /> <span>{busy === "apple" ? "Connecting" : "Continue with Apple"}</span>
+            </button>
+          )}
+          <button className={cx(wall.btn, wall.google)} onClick={google} disabled={busy !== false}>
+            <WallGoogleMark /> <span>{busy === "google" ? "Connecting" : "Continue with Google"}</span>
+          </button>
+        </div>
+        {note && <p className={wall.note}>{note}</p>}
+        <button className={wall.later} onClick={() => { haptic(6); back(); }}>Not now</button>
       </div>
     </div>
+  );
+}
+
+// The login screen's marks (components/screens/login.tsx), kept here so the
+// wall does not pull the login screen's chunk into the app shell.
+function WallAppleMark() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden>
+      <path d="M17.05 12.54c-.03-2.92 2.39-4.32 2.5-4.39-1.36-1.99-3.48-2.26-4.23-2.29-1.8-.18-3.51 1.06-4.42 1.06-.9 0-2.32-1.03-3.81-1-1.96.03-3.77 1.14-4.78 2.9-2.04 3.54-.52 8.78 1.47 11.65.97 1.4 2.13 2.98 3.65 2.92 1.46-.06 2.01-.95 3.78-.95 1.77 0 2.26.95 3.81.92 1.58-.03 2.58-1.43 3.54-2.84 1.12-1.63 1.58-3.21 1.6-3.29-.03-.02-3.08-1.18-3.11-4.69zM14.14 3.96c.8-.97 1.34-2.32 1.19-3.66-1.15.05-2.55.77-3.38 1.74-.74.86-1.39 2.23-1.22 3.55 1.29.1 2.6-.65 3.41-1.63z" />
+    </svg>
+  );
+}
+function WallGoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.3l7.8 6.1C12.2 13.2 17.6 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.9 7.2l7.5 5.8C43.9 38 46.5 31.8 46.5 24.5z" />
+      <path fill="#FBBC05" d="M10.3 28.6c-.5-1.5-.8-3-.8-4.6s.3-3.1.8-4.6l-7.8-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.5 10.7l7.8-6.1z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.4 0-11.8-3.7-13.7-8.9l-7.8 6.1C6.4 42.6 14.6 48 24 48z" />
+    </svg>
   );
 }
 

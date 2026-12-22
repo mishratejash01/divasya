@@ -25,7 +25,8 @@ const EVENING_PROMPTS = [
 const MORNING_PROMPT = "What intention are you setting today?";
 
 function pickPrompt(now: Date): { prompt: string; morning: boolean } {
-  const morning = now.getHours() < 15;
+  // morning until noon, evening from noon on
+  const morning = now.getHours() < 12;
   if (morning) return { prompt: MORNING_PROMPT, morning: true };
   // Cycle the evening prompts by day-of-month so it feels gently rotating.
   return { prompt: EVENING_PROMPTS[now.getDate() % EVENING_PROMPTS.length], morning: false };

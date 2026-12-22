@@ -128,7 +128,6 @@ function WheelCol({ items, start, onPick, label }: { items: string[]; start: num
     const pos = el.scrollTop / ROW;
     el.querySelectorAll<HTMLElement>("[data-cell]").forEach((c, j) => {
       const d = Math.abs(j - pos);
-      c.style.opacity = String(Math.max(0.18, 1 - d * 0.34));
       c.style.transform = `scale(${1 - Math.min(d, 2) * 0.1})`;
     });
     const k = Math.round(pos);
