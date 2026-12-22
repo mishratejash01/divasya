@@ -272,7 +272,7 @@ export function CheckoutScreen() {
           {stage === "paying" ? "Opening payment…" : `Pay ${money(useWallet ? Math.max(0, total - walletBal) : total)}`}
         </button>
         <div className="mt-2 flex items-center justify-center gap-1.5 text-[10px] text-muted">
-          <ShieldCheck size={12} className="text-[var(--good)]" /> UPI · Cards · Netbanking · secured by Razorpay
+          <ShieldCheck size={12} className="text-[var(--good)]" /> UPI, cards and netbanking, secured by Razorpay
         </div>
       </div>
     </div>

@@ -29,7 +29,7 @@ const KEYWORDS: Record<string, string[]> = {
   "ai:jyotishi": ["astrologer", "ask", "chat", "question", "jyotish", "ai"],
   "ai:deity": ["god", "bhagwan", "pray", "talk", "devta", "chat"],
   panchang: ["tithi", "nakshatra", "rahu kaal", "choghadiya", "today", "muhurat", "sunrise"],
-  naamkaran: ["baby name", "names", "child name", "naming"],
+  naamkaran: ["naamkaran", "namkaran", "baby name", "names", "child name", "naming"],
   rashifal: ["horoscope", "rashi phal", "rashiphal", "zodiac", "weekly", "monthly", "yearly", "prediction"],
   calendar: ["calendar", "month", "ekadashi", "purnima", "amavasya", "vrat", "festival dates", "date", "pradosh"],
   transits: ["gochar", "transit", "planets", "graha", "yuti", "conjunction", "retrograde", "sade sati"],

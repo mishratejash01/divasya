@@ -11,6 +11,8 @@
 //  should it read in this language — or null, meaning leave it exactly alone.
 // ============================================================================
 
+import { MONTHS, MONTHS_SHORT, WEEKDAYS, WEEKDAYS_SHORT } from "./vocab";
+
 export type RawDict = Record<string, string>;
 
 interface Pattern { re: RegExp; out: string; slots: number }
@@ -49,6 +51,42 @@ export function compileDict(raw: RawDict): CompiledDict {
   return { exact, patterns };
 }
 
+/**
+ * A template's filled-in value, translated when it is itself a whole entry:
+ * "{0} until {1}" with "Udveg" gives the language's own name for Udveg. Only
+ * exact entries (and English dates) are used, never patterns, so there is no
+ * recursion; values with no letters (times, numbers) or with no entry stay
+ * exactly as they are.
+ */
+function translateSlot(d: CompiledDict, v: string): string {
+  if (!/[A-Za-z]/.test(v)) return v;
+  const k = normKey(v);
+  return d.exact.get(k) ?? translateDate(d, k) ?? v;
+}
+
+// A date written out in English, as the engines, APIs and screens print it
+// ("22 December 2026", "Tuesday, 22 December", "Tue, 22 Dec", "December 2026").
+// Its month and weekday names are swapped through the dictionary one by one;
+// the digits and the order stay as they are, which is also how the Indian
+// languages write such a date.
+const alt = (xs: string[]) => [...xs].sort((a, b) => b.length - a.length).join("|");
+const WD = alt([...WEEKDAYS, ...WEEKDAYS_SHORT]);
+const MO = alt([...MONTHS, ...MONTHS_SHORT]);
+const DATE_RE = new RegExp(
+  `^(?:(?:${WD}),? )?(?:\\d{1,2} (?:${MO})\\.?|(?:${MO})\\.? \\d{1,2})(?:,? \\d{4})?$|^(?:${MO}),? \\d{4}$`,
+);
+
+function translateDate(d: CompiledDict, key: string): string | null {
+  if (!DATE_RE.test(key)) return null;
+  let missing = false;
+  const out = key.replace(/[A-Za-z]+/g, (w) => {
+    const t = d.exact.get(w);
+    if (t == null) missing = true;
+    return t ?? w;
+  });
+  return missing ? null : out;
+}
+
 /** The translated text, keeping the original's leading/trailing spaces; null to leave it. */
 export function translateText(d: CompiledDict, text: string): string | null {
   const key = normKey(text);
@@ -58,10 +96,11 @@ export function translateText(d: CompiledDict, text: string): string | null {
     for (const p of d.patterns) {
       const m = p.re.exec(key);
       if (!m) continue;
-      out = p.out.replace(PLACEHOLDER, (_, n) => m[Number(n) + 1] ?? "");
+      out = p.out.replace(PLACEHOLDER, (_, n) => translateSlot(d, m[Number(n) + 1] ?? ""));
       break;
     }
   }
+  if (out == null) out = translateDate(d, key) ?? undefined;
   if (out == null) return null;
   const lead = text.match(/^\s*/)?.[0] ?? "";
   const trail = text.match(/\s*$/)?.[0] ?? "";

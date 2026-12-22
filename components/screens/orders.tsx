@@ -24,13 +24,13 @@ type Tone = "ok" | "go" | "bad";
 /** What the card says, its colour, and where it stands on its tracker (-1: no tracker). */
 type Standing = { label: string; tone: Tone; step: number; retry?: boolean };
 
-const PUJA_STEPS = ["Booked", "Sankalp", "Timing", "Puja", "Video"];
+const PUJA_STEPS = ["Booked", "Prayer", "Timing", "Puja", "Video"];
 const STORE_STEPS = ["Confirmed", "Packed", "On its way", "Delivered"];
 
 // The ritual's journey on DevPunya's side, in the devotee's words, and the
 // step of the tracker it has reached.
 const RITUAL: Record<string, [string, number]> = {
-  pending: ["Sankalp received", 1],
+  pending: ["Prayer received", 1],
   timing_shared: ["Timing shared", 2],
   started: ["Puja started", 3],
   conducted: ["Puja done", 4],

@@ -52,7 +52,7 @@ test("festival: name, Devanagari name, date, short description, muhurat", () => 
     "",
     "The festival of lights. Lamps are lit to welcome Maa Lakshmi into every home.",
     "",
-    "Muhurat: 6:10 PM to 8:05 PM",
+    "Auspicious time: 6:10 PM to 8:05 PM",
   ].join("\n"));
   noJunk(s);
 });
@@ -93,11 +93,11 @@ test("panchang: date, place, the limbs with end times, sun and Rahu Kaal", () =>
     "Panchang, 2 December 2026, Wednesday",
     "Hyderabad",
     "",
-    "Tithi: Krishna Navami till 10:52 PM",
-    "Nakshatra: Purva Phalguni till 8:55 AM",
-    "Yoga: Vishkambha till 10:31 AM",
+    "Lunar day: Krishna Navami until 10:52 PM",
+    "Star: Purva Phalguni until 8:55 AM",
+    "Yoga: Vishkambha until 10:31 AM",
     "Sunrise 6:27 AM, Sunset 5:07 PM",
-    "Rahu Kaal: 11:47 AM to 1:07 PM",
+    "Shadow time: 11:47 AM to 1:07 PM",
   ].join("\n"));
   noJunk(s);
 });
@@ -122,10 +122,10 @@ test("mala rounds count only completed malas of 108", () => {
 test("japa progress: today, rounds, streak, lifetime in Indian digit grouping", () => {
   const s = japaText({ today: 216, streak: 12, lifetime: 108000, mantra: "Om Namah Shivaya", lang: "en" });
   assert.equal(s, [
-    "My japa today: 216 (2 malas)",
+    "My chanting today: 216 (2 rounds)",
     "Mantra: Om Namah Shivaya",
     "Streak: 12 days",
-    "Lifetime: 1,08,000 japa",
+    "Lifetime: 1,08,000 chants",
   ].join("\n"));
   noJunk(s);
 });
@@ -133,11 +133,11 @@ test("japa progress: today, rounds, streak, lifetime in Indian digit grouping", 
 test("japa progress: singular forms, and nothing below a full mala", () => {
   assert.equal(
     japaText({ today: 108, streak: 1, lifetime: 108, lang: "en" }),
-    "My japa today: 108 (1 mala)\nStreak: 1 day\nLifetime: 108 japa",
+    "My chanting today: 108 (1 round)\nStreak: 1 day\nLifetime: 108 chants",
   );
   assert.equal(
     japaText({ today: 40, streak: 0, lifetime: 40, lang: "en" }),
-    "My japa today: 40\nLifetime: 40 japa",
+    "My chanting today: 40\nLifetime: 40 chants",
   );
 });
 

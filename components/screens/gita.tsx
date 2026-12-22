@@ -33,7 +33,7 @@ type Modern = { area: string; line: string };
 
 type Verse = {
   id: string;          // "2.47"
-  ref: string;         // "Chapter 2 · Verse 47"
+  ref: string;         // "Chapter 2, Verse 47"
   theme: string;       // one-line theme
   deva: string[];      // Sanskrit lines (Devanagari)
   translit: string[];  // transliteration lines
@@ -47,7 +47,7 @@ type Verse = {
 const VERSES: Verse[] = [
   {
     id: "2.47",
-    ref: "Chapter 2 · Verse 47",
+    ref: "Chapter 2, Verse 47",
     theme: "Do your work; release the fruit",
     deva: [
       "कर्मण्येवाधिकारस्ते मा फलेषु कदाचन।",
@@ -76,7 +76,7 @@ const VERSES: Verse[] = [
   },
   {
     id: "2.48",
-    ref: "Chapter 2 · Verse 48",
+    ref: "Chapter 2, Verse 48",
     theme: "Steadiness is the real yoga",
     deva: [
       "योगस्थः कुरु कर्माणि सङ्गं त्यक्त्वा धनञ्जय।",
@@ -105,7 +105,7 @@ const VERSES: Verse[] = [
   },
   {
     id: "4.7",
-    ref: "Chapter 4 · Verse 7",
+    ref: "Chapter 4, Verse 7",
     theme: "When goodness fades, the Divine returns",
     deva: [
       "यदा यदा हि धर्मस्य ग्लानिर्भवति भारत।",
@@ -134,7 +134,7 @@ const VERSES: Verse[] = [
   },
   {
     id: "18.66",
-    ref: "Chapter 18 · Verse 66",
+    ref: "Chapter 18, Verse 66",
     theme: "Let go, take refuge, do not grieve",
     deva: [
       "सर्वधर्मान्परित्यज्य मामेकं शरणं व्रज।",

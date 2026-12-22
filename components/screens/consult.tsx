@@ -41,7 +41,7 @@ export function ConsultScreen() {
     <div className="flex h-full flex-col">
       <PageHeader
         title="Consult Astrologers"
-        subtitle="Verified jyotishis, on call"
+        subtitle="Verified astrologers, on call"
         onBack={back}
         gradient="linear-gradient(135deg, #153C6B 0%, #0A1F3B 100%)"
         shadow="rgba(10,31,59,0.30)"

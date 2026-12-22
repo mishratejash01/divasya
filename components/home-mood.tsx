@@ -58,13 +58,13 @@ const MOODS: Mood[] = [
     id: "anxious",
     name: { en: "Anxious", hi: "बेचैन" },
     line: {
-      en: "Fear loosens when the breath slows. Sit with Hanuman ji, chant slowly, and let each bead carry a worry away.",
+      en: "Fear loosens when the breath slows. Sit with Hanuman, chant slowly, and let each bead carry a worry away.",
       hi: "साँस धीमी हो तो भय ढीला पड़ता है। हनुमान जी के साथ बैठिए, धीरे जपिए, हर मनका एक चिंता ले जाए।",
     },
     tint: ["#B4461C", "#6E1F0C"],
     actions: [
       { label: { en: "Chant the Hanuman mantra", hi: "हनुमान मंत्र जपें" }, to: "mala", params: { mantraId: "hanuman" } },
-      { label: { en: "Talk to Hanuman ji", hi: "हनुमान जी से बात करें" }, to: "ai", params: { mode: "deity" }, deity: "hanuman" },
+      { label: { en: "Talk to Hanuman", hi: "हनुमान जी से बात करें" }, to: "ai", params: { mode: "deity" }, deity: "hanuman" },
     ],
   },
   {
@@ -84,12 +84,12 @@ const MOODS: Mood[] = [
     id: "grateful",
     name: { en: "Grateful", hi: "कृतज्ञ" },
     line: {
-      en: "Gratitude is the first offering. Light a diya, say thank you, and let Maa Lakshmi's grace stay in your home.",
+      en: "Gratitude is the first offering. Light a lamp, say thank you, and let Goddess Lakshmi's grace stay in your home.",
       hi: "कृतज्ञता ही पहला अर्पण है। एक दीया जलाइए, धन्यवाद कहिए, माँ लक्ष्मी की कृपा घर में बनी रहे।",
     },
     tint: ["#A87A1E", "#5E3F08"],
     actions: [
-      { label: { en: "Light a diya in My Mandir", hi: "मेरा मंदिर में दीया जलाएँ" }, to: "mandir" },
+      { label: { en: "Light a lamp in My Mandir", hi: "मेरा मंदिर में दीया जलाएँ" }, to: "mandir" },
       { label: { en: "Chant the Lakshmi mantra", hi: "लक्ष्मी मंत्र जपें" }, to: "mala", params: { mantraId: "lakshmi" } },
     ],
   },

@@ -220,7 +220,7 @@ export function tithiLong(num: number, lang: Lang): string {
   }
   if (num === 15) return "Full moon day";
   if (num === 30) return "New moon day";
-  return `${ord(p)} day of the ${waxing ? "waxing" : "waning"} moon`;
+  return waxing ? `${ord(p)} day of the waxing moon` : `${ord(p)} day of the waning moon`;
 }
 
 /** What the lunar day turns into next: "the 7th day" / "सप्तमी". */
@@ -312,7 +312,7 @@ export function masaWord(name: string | null | undefined, adhika: boolean, lang:
 export function masaWordAt(i: number, adhika: boolean, lang: Lang): string {
   if (i < 0 || i > 11) return "";
   if (lang === "hi") return `${adhika ? "अधिक " : ""}${MASA_HI[i]}`;
-  return `${ORDINAL_WORD[i]} month${adhika ? " (extra month)" : ""}`;
+  return adhika ? `${ORDINAL_WORD[i]} month (extra month)` : `${ORDINAL_WORD[i]} month`;
 }
 
 export const RITU: Record<Lang, string[]> = {

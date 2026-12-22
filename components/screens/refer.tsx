@@ -26,7 +26,7 @@ import s from "./refer.module.css";
 
 /** The Punya at which the lotus is fully open. */
 const LOTUS_GOAL = 2000;
-const INVITE_TEXT = "Join me on Divasya: panchang, kundli and daily darshan in one place.";
+const INVITE_TEXT = "Join me on Divasya: Panchang, Kundli and daily darshan in one place.";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 

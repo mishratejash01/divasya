@@ -109,13 +109,13 @@ export function JyotishiScreen() {
   const started = messages.length > 0;
 
   // The chart in one quiet line under the title: rashi · nakshatra.
-  const chart = [profile?.rashi?.split(/[\s(]/)[0], profile?.nakshatra?.split(" (")[0]].filter(Boolean).join(" · ");
+  const chart = [profile?.rashi?.split(/[\s(]/)[0], profile?.nakshatra?.split(" (")[0]].filter(Boolean).join(", ");
   const title = mode === "jyotishi" ? (lang === "hi" ? "AI ज्योतिषी" : "AI Jyotishi") : (lang === "hi" ? `${deityName} से बात करें` : `Talk to ${deity.name}`);
   const subtitle = streaming
     ? (lang === "hi" ? "लिख रहे हैं…" : "Writing…")
     : mode === "jyotishi"
       ? (user && chart ? chart : (lang === "hi" ? "अपनी कुंडली के बारे में पूछें" : "Ask about your kundli"))
-      : (lang === "hi" ? "अपने देवता के साथ बैठें" : "Sit with your devta");
+      : (lang === "hi" ? "अपने देवता के साथ बैठें" : "Sit with your deity");
   const avatar = (size: number) => (mode === "deity" ? <DeityGlyph deity={deity} size={size} /> : <GuruAvatar size={size} />);
 
   useEffect(() => {

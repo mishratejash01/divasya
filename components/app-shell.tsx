@@ -584,7 +584,7 @@ function wallFor(screen: ScreenName): Wall {
     case "reminders":
       return { title: "Reminders", line: "Sign in to set your temple bell reminders.", art: "/spot/reminders.webp", look: "warm", artClass: wall.artBell };
     case "account":
-      return { title: "Account", line: "Sign in to keep your chart, your japa and your orders in one place.", art: "/spot/onb-name.webp", look: "cream" };
+      return { title: "Account", line: "Sign in to keep your chart, your chanting and your orders in one place.", art: "/spot/onb-name.webp", look: "cream" };
     case "profile":
       return { title: "Your details", line: "Sign in to keep your birth details and your chart.", art: "/spot/onb-dob.webp", look: "cream" };
     case "wallet":

@@ -148,7 +148,7 @@ function KidsHome() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/home/tools/my-mandir.webp" alt="" />
               <b>My Mandir</b>
-              <span>Light a diya, ring the bell</span>
+              <span>Light a lamp, ring the bell</span>
             </button>
             <button className={s.tile} onClick={() => countOnMala()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}

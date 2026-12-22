@@ -25,7 +25,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // ---- which files -----------------------------------------------------------
 const INCLUDE_DIRS = ["components", "app", "lib"];
 const EXCLUDE = [
-  /^lib\/i18n\//, /^lib\/icon-bundle\.ts$/,
+  // lib/i18n is the machinery, except vocab.ts: the panchang names the engines
+  // and APIs return, listed there so they become keys
+  /^lib\/i18n\/(?!vocab\.ts$)/, /^lib\/icon-bundle\.ts$/,
   // server plumbing and AI prompts: never shown as interface text
   /^lib\/(ai|prompts|supabase|razorpay|wallet|devpunya|db|premium-server|geocode|explain|chat|platform|premium|premium-client|user-coords|kids)\.ts$/,
   /^lib\/kundli\/(grounding|summary)\.ts$/, /^lib\/reports\//, /^lib\/astro\/(?!constants\.ts$)/,
@@ -104,6 +106,10 @@ function looksLikeText(s) {
   return true;
 }
 
+const ENTITIES = { amp: "&", apos: "'", quot: '"', lt: "<", gt: ">", nbsp: "\u00a0", rsquo: "\u2019", lsquo: "\u2018", rdquo: "\u201d", ldquo: "\u201c", hellip: "\u2026", middot: "\u00b7", ndash: "\u2013", mdash: "\u2014", rarr: "\u2192", larr: "\u2190", times: "\u00d7", rupee: "\u20b9" };
+const decodeEntities = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) =>
+  e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITIES[e] ?? m);
+
 function templateKey(parts) {
   return norm(parts.map((p, i) => (i < parts.length - 1 ? `${p}{${i}}` : p)).join(""));
 }
@@ -148,7 +154,8 @@ function collect(file, sink) {
   const add = (k) => { if (!sink.has(k)) sink.set(k, new Set()); sink.get(k).add(file); };
   const visit = (node) => {
     if (ts.isJsxText(node)) {
-      const t = norm(node.text);
+      // JSX text is raw source: "Today&apos;s" renders as "Today's"
+      const t = norm(decodeEntities(node.text));
       if (t && /[A-Za-z]{2}/.test(t) && !/[\u0900-\u0DFF]/.test(t)) add(t);
     } else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       if (!contextBlocks(node) && looksLikeText(node.text)) add(norm(node.text));
@@ -157,7 +164,12 @@ function collect(file, sink) {
         const parts = [node.head.text, ...node.templateSpans.map((s) => s.literal.text)];
         const statics = parts.join(" ");
         const key = templateKey(parts);
-        if (looksLikeText(statics) && looksLikeText(key) && /[A-Za-z]{3}/.test(statics)) add(key);
+        // judge the key with its slots as plain digits: the braces of "{0}"
+        // would otherwise read as code and drop every all-lower-case line
+        // ("{0} until {1}", "{0} days left"), while CSS built from templates
+        // ("{0}px solid", "{0}s ease") still reads as CSS
+        const probe = key.replace(/\{\d+\}/g, "0");
+        if (looksLikeText(probe) && /[A-Za-z]{3}/.test(statics) && !/\w=/.test(key) && !/\}(px|rem|em|ms|s|deg|%|vh|vw)\b/.test(key)) add(key);
       }
     }
     ts.forEachChild(node, visit);

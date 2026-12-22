@@ -55,7 +55,7 @@ const JOURNEYS: Journey[] = [
       "Naming Your Fear",
       "The Strength You Forgot",
       "Rising Before the Sun",
-      "Seva Without Reward",
+      "Service Without Reward",
       "Crossing the Ocean",
       "Facing the Mountain",
       "The Calm in the Storm",
@@ -99,9 +99,9 @@ const JOURNEYS: Journey[] = [
         { label: "Action", text: "Wake fifteen minutes earlier and sit in silence before the day claims you." },
       ],
       5: [
-        { label: "Story", text: "Hanuman crossed the ocean, found Sita, and asked for nothing. His strength was never for himself — it was seva, service offered as worship." },
+        { label: "Story", text: "Hanuman crossed the ocean, found Sita, and asked for nothing. His strength was never for himself — it was service, offered as worship." },
         { label: "Reflection", text: "Courage grown for your own sake tires quickly. Courage grown to serve never runs dry. Whom does yours serve?" },
-        { label: "Meditation", text: "Sit ten minutes. On each breath, silently offer your day's effort: 'This is for you, Prabhu.'" },
+        { label: "Meditation", text: "Sit ten minutes. On each breath, silently offer your day's effort: 'This is for you, Lord.'" },
         { label: "Action", text: "Help one person today without letting them know it was you." },
       ],
       6: [
@@ -416,8 +416,8 @@ const JOURNEYS: Journey[] = [
   },
   {
     id: "shiva",
-    title: "40-Day Shiva Sadhana",
-    name: "Shiva Sadhana",
+    title: "40-Day Shiva Practice",
+    name: "Shiva Practice",
     mantra: "Om Namah Shivaya",
     tint: "#EFEEF7",
     line: "#D6D3E8",

@@ -33,7 +33,7 @@ const PREMIUM = process.env.NEXT_PUBLIC_VASTU_PREMIUM === "1";
 
 const ROOM_TYPES = Object.keys(ROOM_INFO) as RoomType[];
 const ROOM_NAME: Record<RoomType, string> = {
-  entrance: "Main entrance", pooja: "Pooja room", kitchen: "Kitchen", master_bedroom: "Master bedroom",
+  entrance: "Main entrance", pooja: "Prayer room", kitchen: "Kitchen", master_bedroom: "Master bedroom",
   bedroom: "Bedroom", kids_bedroom: "Children's room", living: "Living room", dining: "Dining",
   study: "Study", toilet: "Toilet", bathroom: "Bathroom", store: "Store room", staircase: "Staircase",
   water_tank: "Overhead tank", borewell: "Borewell", septic_tank: "Septic tank", safe: "Cash locker",
@@ -747,7 +747,7 @@ const SUGGEST: { icon: ReactNode; tint: string; q: string }[] = [
   { icon: <CookingPot size={26} weight="bold" />, tint: s.tBlush, q: "My kitchen faces north-east. What should I do?" },
   { icon: <Bed size={26} weight="bold" />, tint: s.tLilac, q: "Which way should I sleep?" },
   { icon: <DoorOpen size={26} weight="bold" />, tint: s.tGold, q: "Is a south-west main door bad?" },
-  { icon: <FlowerLotus size={26} weight="bold" />, tint: s.tMint, q: "Where should the pooja room be?" },
+  { icon: <FlowerLotus size={26} weight="bold" />, tint: s.tMint, q: "Where should the prayer room be?" },
 ];
 
 function Av({ size }: { size: number }) {

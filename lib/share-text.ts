@@ -90,7 +90,7 @@ export function festivalText(f: {
     about ? "" : null,
     about || null,
     muhurat ? "" : null,
-    muhurat ? `${f.lang === "hi" ? "मुहूर्त" : "Muhurat"}: ${muhurat}` : null,
+    muhurat ? `${f.lang === "hi" ? "मुहूर्त" : "Auspicious time"}: ${muhurat}` : null,
   ]);
 }
 
@@ -111,7 +111,7 @@ export function panchangText(p: {
   const hi = p.lang === "hi";
   const L = hi
     ? { title: "पंचांग", tithi: "तिथि", nak: "नक्षत्र", yoga: "योग", rise: "सूर्योदय", set: "सूर्यास्त", rahu: "राहुकाल", till: "तक", to: "से" }
-    : { title: "Panchang", tithi: "Tithi", nak: "Nakshatra", yoga: "Yoga", rise: "Sunrise", set: "Sunset", rahu: "Rahu Kaal", till: "till", to: "to" };
+    : { title: "Panchang", tithi: "Lunar day", nak: "Star", yoga: "Yoga", rise: "Sunrise", set: "Sunset", rahu: "Shadow time", till: "until", to: "to" };
   const paksha = p.tithi.paksha === "shukla" ? (hi ? "शुक्ल" : "Shukla") : (hi ? "कृष्ण" : "Krishna");
   const limb = (label: string, value: string, endsAt: string | null) =>
     `${label}: ${value}${endsAt ? ` ${L.till} ${endsAt}` : ""}`;
@@ -154,9 +154,9 @@ export function japaText(j: {
     ]);
   }
   return lines([
-    `My japa today: ${inr(j.today)}${rounds ? ` (${rounds} ${rounds === 1 ? "mala" : "malas"})` : ""}`,
+    `My chanting today: ${inr(j.today)}${rounds ? ` (${rounds} ${rounds === 1 ? "round" : "rounds"})` : ""}`,
     mantra ? `Mantra: ${mantra}` : null,
     j.streak > 0 && `Streak: ${j.streak} ${j.streak === 1 ? "day" : "days"}`,
-    `Lifetime: ${inr(j.lifetime)} japa`,
+    `Lifetime: ${inr(j.lifetime)} chants`,
   ]);
 }

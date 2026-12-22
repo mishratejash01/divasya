@@ -25,7 +25,7 @@ const STEP_ART: Record<StepKey, string> = {
 // leads to on home ("Picked for you"), so the choice already looks like the app.
 const INTERESTS: Record<InterestKey, { label: string; art: string }> = {
   kundli: { label: "Kundli & astrology", art: "/home/tools/my-kundli.webp" },
-  mantra: { label: "Mantra & japa", art: "/home/tools/mala-jaap.webp" },
+  mantra: { label: "Mantras and chanting", art: "/home/tools/mala-jaap.webp" },
   temples: { label: "Temples & darshan", art: "/home/tools/darshan.webp" },
   panchang: { label: "Panchang & festivals", art: "/home/tools/panchang.webp" },
   gita: { label: "Gita & wisdom", art: "/illustrations/flute.png" },
@@ -149,7 +149,7 @@ export function OnboardingScreen() {
     },
     tob: {
       title: "What time were you born?",
-      hint: "Optional — but it sharpens your Kundli, lagna and dasha timings.",
+      hint: "Optional — but it sharpens your Kundli, rising sign and planetary periods.",
       node: (
         <input ref={inputRef} type="time" value={tob} onChange={(e) => setTob(e.target.value)} onKeyDown={onKey}
           className={fieldCls} style={fieldStyle} />
@@ -165,7 +165,7 @@ export function OnboardingScreen() {
     },
     loc: {
       title: "Where do you live now?",
-      hint: "Optional — for accurate local Panchang, sunrise and muhurat.",
+      hint: "Optional — for accurate local Panchang, sunrise and auspicious times.",
       node: (
         <input ref={inputRef} value={loc} onChange={(e) => setLoc(e.target.value)} onKeyDown={onKey}
           placeholder="City you live in" className={fieldCls} style={fieldStyle} />
@@ -202,7 +202,7 @@ export function OnboardingScreen() {
       ),
     },
     deity: {
-      title: "Choose your Ishta Devta",
+      title: "Choose your deity",
       hint: "The deity you feel closest to — your companion through the app.",
       node: (
         <DeityCarousel deities={deities} value={deity}

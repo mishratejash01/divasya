@@ -194,7 +194,7 @@ export function PujaScreen() {
           <div className={s.msg}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={tab === "puja" ? THALI : MARIGOLD} alt="" />
-            <b>{tab === "puja" ? "No upcoming pujas right now" : "No chadhava offerings right now"}</b>
+            <b>{tab === "puja" ? "No upcoming pujas right now" : "No Chadhava offerings right now"}</b>
             <p>Temple events are added through the year. Check back soon, or look at {tab === "puja" ? "Chadhava" : "Pujas"}.</p>
           </div>
         )}
@@ -395,7 +395,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
     if (!ready) {
       setErr(needsPick && picked.size === 0
         ? "Choose at least one offering to make."
-        : "Add the sankalp name and a 10 digit WhatsApp number.");
+        : "Add the name for the prayer and a 10 digit WhatsApp number.");
       return;
     }
     haptic(10);
@@ -478,7 +478,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
     }
   }
 
-  const pkgLabel = pkg ? pkg.name + (picked.size ? " and offerings" : "") : picked.size ? `${picked.size} offering${picked.size > 1 ? "s" : ""}` : "Choose offerings";
+  const pkgLabel = pkg ? pkg.name + (picked.size ? " and offerings" : "") : picked.size ? (picked.size > 1 ? `${picked.size} offerings` : `${picked.size} offering`) : "Choose offerings";
 
   return (
     <motion.div className={s.bk} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }}
@@ -533,7 +533,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
                       const on = pkg?.id === x.id;
                       const sub = x.description?.trim()
                         ? x.description.trim().split(/\n|\. /)[0]
-                        : z.known ? (z.max === 1 ? "1 name in sankalp" : `Up to ${z.max} names`) : null;
+                        : z.known ? (z.max === 1 ? "1 name in the prayer" : `Up to ${z.max} names`) : null;
                       return (
                         <button key={x.id} onClick={() => choosePkg(x)} className={cx(s.pkg, on && s.pkgOn)}>
                           <span className={s.pkgTick}>{on && <Check size={11} weight="bold" />}</span>
@@ -575,8 +575,8 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
               )}
 
               {/* sankalp members */}
-              <h2 className={s.h2}>Sankalp details</h2>
-              <p className={s.help}>The pandit takes these names during the {kind === "puja" ? "puja" : "offering"}.</p>
+              <h2 className={s.h2}>Names for the prayer</h2>
+              <p className={s.help}>The priest says these names during the {kind === "puja" ? "puja" : "offering"}.</p>
               <div className={s.sk}>
                 {members.map((m, i) => (
                   <div key={i} className={s.skCard}>
@@ -624,7 +624,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
               </div>
               <div className={s.group}>
                 <div className={s.row}>
-                  <input value={wish} placeholder="Your wish for the sankalp (optional)" onChange={(e) => setWish(e.target.value)} />
+                  <input value={wish} placeholder="Your wish for the prayer (optional)" onChange={(e) => setWish(e.target.value)} />
                 </div>
               </div>
 
@@ -663,7 +663,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
       {step === "paying" && (
         <div className={s.center}>
           <div className={s.spin} />
-          <h2>Placing your sankalp</h2>
+          <h2>Placing your prayer</h2>
           <p>Opening secure payment of {money(payable)}</p>
         </div>
       )}

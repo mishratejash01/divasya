@@ -33,8 +33,8 @@ const INITIAL: Reminder[] = [
   { id: "morning-aarti", nid: 1, title: "Morning Aarti", subtitle: "Begin the day at the deity's feet", art: "/mandir/aarti-thali.webp", time: "6:00 AM", on: true },
   { id: "daily-wisdom", nid: 2, title: "Daily Wisdom", subtitle: "A verse and its meaning for today", art: "/guides/sandesh.webp", time: "8:30 AM", on: true },
   { id: "midday-meditation", nid: 3, title: "Midday Meditation", subtitle: "A quiet pause to gather the mind", art: "/mandir/flowers/lotus.webp", time: "1:00 PM", on: false },
-  { id: "jap-reminder", nid: 4, title: "Mala Jaap", subtitle: "Turn the mala, take the name", art: "/home/tools/mala-jaap.webp", time: "6:30 PM", on: true },
-  { id: "evening-aarti", nid: 5, title: "Evening Aarti", subtitle: "Close the day with a lit diya", art: "/mandir/bell.webp", time: "7:00 PM", on: true },
+  { id: "jap-reminder", nid: 4, title: "Mala Jaap", subtitle: "Turn the beads, chant the name", art: "/home/tools/mala-jaap.webp", time: "6:30 PM", on: true },
+  { id: "evening-aarti", nid: 5, title: "Evening Aarti", subtitle: "Close the day with a lit lamp", art: "/mandir/bell.webp", time: "7:00 PM", on: true },
 ];
 
 const STORAGE_KEY = "divasya:reminders";

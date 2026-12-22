@@ -125,7 +125,7 @@ const PATHS: Path[] = [
     tint: "#FBECF0",
     essence: "The Mother’s grace: compassion that protects and provides.",
     intro:
-      "The living power of the divine feminine. Walk with Maa to soften into compassion, open the hand in gratitude, and stand under Her protection.",
+      "The living power of the divine feminine. Walk with the Mother to soften into compassion, open the hand in gratitude, and stand under Her protection.",
     focus: [
       { icon: HandHeart, title: "Compassion", blurb: "Meet yourself and others with a mother’s unhurried patience." },
       { icon: Plant, title: "Abundance", blurb: "Gratitude opens the hand, and what is shared comes back many times over." },

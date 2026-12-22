@@ -273,7 +273,7 @@ export function MalaScreen() {
       )}
 
       <BottomSheet open={sheet} onClose={() => setSheet(false)} style={sheetStyle} className={s.sheetbox}
-        title={<span className={hi ? "font-deva" : undefined}>{t("Your jaap", "आपका जाप")}</span>}>
+        title={<span className={hi ? "font-deva" : undefined}>{t("Your chanting", "आपका जाप")}</span>}>
         <div className={s.malas}>
           {MALAS.map((m) => (
             <button key={m.key} className={`${s.mpick} ${m.key === mala ? s.on : ""}`} onClick={() => pickMala(m.key)}>

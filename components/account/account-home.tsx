@@ -71,7 +71,7 @@ export function AccountHome({ title }: { title: string }) {
   async function share() {
     haptic(8);
     const url = typeof window !== "undefined" ? window.location.origin : "";
-    const text = "Divasya: panchang, kundli and daily darshan in one place.";
+    const text = "Divasya: Panchang, Kundli and daily darshan in one place.";
     try {
       if (navigator.share) {
         await navigator.share({ title: "Divasya", text, url });

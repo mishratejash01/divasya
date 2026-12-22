@@ -16,6 +16,7 @@ import { ScreenParked } from "../reveal-text";
 import { StateCard } from "./hidden-sacred";
 import { SACRED_STATES } from "@/lib/hidden-sacred";
 import { usePanchang } from "@/lib/use-panchang";
+import { chogWord, vratWord } from "../panchang/core";
 import {
   useCatalog, getUpcomingFestivals, getLibrary, getShlokaOfDay, getDailyHoroscope,
   Festival, Article, Shloka,
@@ -26,6 +27,7 @@ import { HomeStories, type Story } from "../home-stories";
 import { HomeBands, type Band } from "../home-bands";
 import { Typewriter } from "../typewriter";
 import { LibraryImage } from "../library-image";
+import { formatDate } from "@/lib/i18n/dates";
 
 let firedOnce = false;
 
@@ -35,7 +37,7 @@ const DEVATA_BY_DAY: { name: string; deva: string; image: string; line: string }
   { name: "Mahadev", deva: "महादेव", image: "/spot/deity-shiva.webp", line: "Monday belongs to Lord Shiva." },
   { name: "Hanuman Ji", deva: "हनुमान जी", image: "/spot/deity-hanuman.webp", line: "Tuesday for strength and courage." },
   { name: "Shri Ganesha", deva: "श्री गणेश", image: "/spot/deity-ganesha.webp", line: "Wednesday is Ganesha's day." },
-  { name: "Shri Vishnu", deva: "श्री विष्णु", image: "/spot/deity-vishnu.webp", line: "Thursday is the best day for Vishnu puja." },
+  { name: "Shri Vishnu", deva: "श्री विष्णु", image: "/spot/deity-vishnu.webp", line: "Thursday is the best day to worship Vishnu." },
   { name: "Maa Lakshmi", deva: "माँ लक्ष्मी", image: "/spot/deity-lakshmi.webp", line: "Friday is devoted to the Devi." },
   { name: "Shani Dev", deva: "शनि देव", image: "/spot/deity-shani.webp", line: "Saturday is for Shani Dev." },
 ];
@@ -127,7 +129,7 @@ const HOME_DARSHAN = [
 
 
 export function HomeScreen() {
-  const { go, haptic, sendPush, profile, lang, user } = useApp();
+  const { go, haptic, sendPush, profile, lang, user, uiLang } = useApp();
   const ios = isIosApp();   // see the note in app-shell Screen()
   const bellRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -212,6 +214,10 @@ export function HomeScreen() {
   // fetched via /api/panchang and refreshed every 2 min.
   const { panchang: pg } = usePanchang();
   const chog = pg?.active ?? null;
+  // the engine names the period and the fast in Sanskrit; show them in the reader's language
+  const pl = lang === "hi" ? "hi" : "en";
+  const chogName = chog ? chogWord(chog.name, pl) : "";
+  const vratName = vratWord(pg?.vrat, pl);
   // re-render each minute so the greeting stays current
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -298,10 +304,10 @@ export function HomeScreen() {
     firedOnce = true;
     const id = setTimeout(() => {
       sendPush({
-        title: chog.good ? `${chog.name} Choghadiya is on` : `${chog.name} Choghadiya · pause new beginnings`,
+        title: chog.good ? `${chogName} period is on` : `${chogName} period, pause new beginnings`,
         body: chog.good
-          ? `An auspicious window until ${chog.to}.${pg?.vrat ? ` Aaj ${pg.vrat} hai.` : ""}`
-          : `A better window opens at ${chog.to}.${pg?.vrat ? ` Aaj ${pg.vrat} hai.` : ""}`,
+          ? `An auspicious window until ${chog.to}.${vratName ? ` Today: ${vratName}.` : ""}`
+          : `A better window opens at ${chog.to}.${vratName ? ` Today: ${vratName}.` : ""}`,
         tone: "auspicious",
       });
     }, 4200);
@@ -415,7 +421,7 @@ export function HomeScreen() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[12px] font-medium text-ink">{t.name}</div>
-                <div className="truncate text-[10.5px] text-muted">{t.deity} · {t.location}</div>
+                <div className="truncate text-[10.5px] text-muted">{t.deity}, {t.location}</div>
               </div>
             </button>
           );
@@ -433,8 +439,8 @@ export function HomeScreen() {
       id: "devata",
       bubble: devata.image,
       ring: "linear-gradient(135deg, #F2B705, #C1440E)",
-      label: "Devata of the day",
-      kicker: "Devata of the day",
+      label: "Deity of the day",
+      kicker: "Deity of the day",
       title: lang === "hi" ? devata.deva : devata.name,
       subtitle: devata.line,
       image: devata.image,
@@ -449,7 +455,7 @@ export function HomeScreen() {
       ring: "linear-gradient(135deg, #E7A93E, #7A1D2E)",
       label: "Verse of the day",
       kicker: "Verse of the day",
-      title: "Aaj ka Shlok",
+      title: "Verse of the day",
       subtitle: shloka ? (lang === "hi" ? (shloka.meaning_hi ?? shloka.meaning) : shloka.meaning) : "Today's wisdom from the scriptures.",
       image: "/spot/deity-ganesha.webp",
       fit: "contain",
@@ -475,10 +481,10 @@ export function HomeScreen() {
       id: "panchang",
       bubble: "/home/quick/panchang.webp",
       ring: "linear-gradient(135deg, #6FBFA6, #0F4F49)",
-      label: "Aaj ka Panchang",
-      kicker: "Aaj ka Panchang",
-      title: chog ? chog.name : (pg?.tithiDisplay ?? "Panchang"),
-      subtitle: pg ? `${pg.weekdayShort} · ${pg.dateLabel}  ·  Sunrise ${pg.sunrise ?? "…"}` : "Today's timings and muhurat.",
+      label: "Today's Panchang",
+      kicker: "Today's Panchang",
+      title: chog ? chogName : (pg?.tithiDisplay ?? "Panchang"),
+      subtitle: pg ? `${pg.weekday}, ${pg.dateLabel}, sunrise ${pg.sunrise ?? "…"}` : "Today's timings and auspicious hours.",
       image: "/home/quick/panchang.webp",
       fit: "contain",
       ground: STORY_GROUND.teal,
@@ -490,32 +496,32 @@ export function HomeScreen() {
   // Grouped category bands — deep jewel headers over a tray of tools.
   const bands: Band[] = [
     {
-      title: "Panchang & Muhurat",
-      subtitle: "Tithi, choghadiya and shubh timings for your day.",
+      title: "Panchang and Auspicious Times",
+      subtitle: "Lunar day, day periods and auspicious times for your day.",
       art: "/home/quick/panchang.webp",
       grad: "linear-gradient(135deg, #0F4F49 0%, #08302C 100%)",
       onOpen: () => go("panchang"),
       tools: [
         { label: "Panchang", img: "/home/tools/panchang.webp", onClick: () => go("panchang") },
-        { label: "Muhurat", img: "/home/tools/muhurat.png", onClick: () => go("panchang") },
+        { label: "Auspicious Times", img: "/home/tools/muhurat.png", onClick: () => go("panchang") },
         { label: "Festivals", img: "/home/tools/festivals.webp", onClick: () => go("festivals") },
       ],
     },
     {
-      title: "Jyotish & Rashifal",
-      subtitle: "Your chart, daily reading and expert jyotishis.",
+      title: "Astrology and Horoscope",
+      subtitle: "Your chart, daily reading and expert astrologers.",
       art: "/home/quick/ai.webp",
       grad: "linear-gradient(135deg, #153C6B 0%, #0A1F3B 100%)",
       onOpen: () => go("category", { id: "astro" }),
       tools: [
         { label: "AI Jyotishi", img: "/home/tools/ai-jyotishi.webp", onClick: () => go("ai", { mode: "jyotishi" }) },
         { label: "My Kundli", img: "/home/tools/my-kundli.webp", onClick: () => go("kundli") },
-        { label: "Talk to Jyotishi", img: "/home/tools/talk-jyotishi.webp", onClick: () => go("consult") },
+        { label: "Talk to an Astrologer", img: "/home/tools/talk-jyotishi.webp", onClick: () => go("consult") },
       ],
     },
     {
       title: "Devotion & Puja",
-      subtitle: "Mandir, mala jaap and online puja.",
+      subtitle: "My Mandir, Mala Jaap and online puja.",
       art: "/spot/deity-durga.webp",
       grad: "linear-gradient(135deg, #5B2160 0%, #2E0F32 100%)",
       onOpen: () => go("category", { id: "devotion" }),
@@ -529,7 +535,7 @@ export function HomeScreen() {
     },
     {
       title: "The Store",
-      subtitle: "Rudraksha, malas and puja samagri, delivered home.",
+      subtitle: "Rudraksha, prayer beads and puja items, delivered home.",
       art: "/home/quick/mala.webp",
       grad: "linear-gradient(135deg, #8A3B08 0%, #4E1F03 100%)",
       onOpen: () => go("shop"),
@@ -596,8 +602,8 @@ export function HomeScreen() {
               onClick={() =>
                 chog &&
                 sendPush({
-                  title: `${chog.name} Choghadiya ${chog.good ? "· shubh samay" : "chal raha hai"}`,
-                  body: `Till ${chog.to}.${pg?.vrat ? ` Aaj ${pg.vrat}.` : ""}`,
+                  title: chog.good ? `${chogName} period is on, an auspicious time` : `${chogName} period is on`,
+                  body: `Until ${chog.to}.${vratName ? ` Today: ${vratName}.` : ""}`,
                   tone: "auspicious",
                 })
               }
@@ -637,13 +643,13 @@ export function HomeScreen() {
             {[0, 1].map((rep) => (
               <span key={rep} className="inline-flex">
                 {[
-                  ["tithi", "Tithi", pg?.tithiDisplay],
-                  ["nakshatra", "Nakshatra", pg?.nakshatra],
-                  ["choghadiya", "Choghadiya", chog ? `${chog.name} till ${chog.to}` : null],
+                  ["tithi", "Lunar day", pg?.tithiDisplay],
+                  ["nakshatra", "Star", pg?.nakshatra],
+                  ["choghadiya", "Day period", chog ? `${chogName} until ${chog.to}` : null],
                   ["sunrise", "Sunrise", pg?.sunrise],
                   ["sunset", "Sunset", pg?.sunset],
-                  ["rahu-kaal", "Rahu Kaal", pg?.rahuKaal],
-                  ["vrat", "Vrat", pg?.vrat],
+                  ["rahu-kaal", "Shadow time", pg?.rahuKaal],
+                  ["vrat", "Fast", vratName],
                 ]
                   .filter(([, , v]) => v)
                   .map(([slug, k, v]) => (
@@ -693,7 +699,7 @@ export function HomeScreen() {
         <section className="home-darshan-shelf">
           <div className="home-darshan-heading">
             <div>
-              <span className="home-darshan-kicker">Aaj ka darshan</span>
+              <span className="home-darshan-kicker">Darshan today</span>
             </div>
             <button onClick={() => go("temple")} className="home-shelf-link flex items-center gap-0.5 text-[11px] text-ink">
               See all <CaretRight size={11} weight="bold" />
@@ -743,7 +749,7 @@ export function HomeScreen() {
         >
           <button
             onClick={() => go("sandesh")}
-            aria-label="Share today's shloka"
+            aria-label="Share today's verse"
             className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full"
             style={{ border: "1px solid var(--line)", color: "var(--bhagwa-deep)" }}
           >
@@ -800,12 +806,12 @@ export function HomeScreen() {
                 <span className="truncate font-display text-[19px] leading-tight text-ink">{name}</span>
                 {/* A vrat changes what someone does today, so it keeps the
                     accent instead of joining the muted run. */}
-                {pg?.vrat && (
+                {vratName && (
                   <span
                     className="shrink-0 rounded-[4px] px-1.5 py-0.5 text-[10px] text-white"
                     style={{ background: "var(--bhagwa)" }}
                   >
-                    {pg.vrat}
+                    {vratName}
                   </span>
                 )}
               </div>
@@ -923,7 +929,7 @@ export function HomeScreen() {
                       <span className="absolute inset-x-0 bottom-0 p-2.5">
                         <span className="block truncate text-[12.5px] font-medium text-white">{t.name}</span>
                         <span className="mt-0.5 block truncate text-[10px] text-white/75">
-                          {t.deity} · {t.location}
+                          {t.deity}, {t.location}
                         </span>
                       </span>
                     </button>
@@ -945,11 +951,11 @@ export function HomeScreen() {
             </div>
             <div className="flex-1">
               <div className="eyebrow text-muted">
-                {new Date(nextFestival.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long" })}
+                {formatDate(new Date(nextFestival.date + "T00:00:00"), { day: "numeric", month: "long" }, uiLang)}
               </div>
               <div className="font-display text-[15.5px] text-ink">{nextFestival.name}</div>
               <div className="text-[11px] text-muted">
-                {nextFestival.muhurat || nextFestival.about || "View pooja vidhi"}
+                {nextFestival.muhurat || nextFestival.about || "See how to do the puja"}
               </div>
             </div>
             <CaretRight size={16} className="text-muted" />

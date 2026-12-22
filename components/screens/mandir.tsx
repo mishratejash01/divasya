@@ -293,7 +293,7 @@ export function MandirScreen() {
     // audio plays there (see startSong), so there is nothing to show or pause.
     line = null;
   } else {
-    line = <p className={hi ? "font-deva" : undefined}>{lit ? t("Now begin the aarti", "अब आरती शुरू कीजिए") : t("Light the diya, then begin the aarti", "दीया जलाइए, फिर आरती शुरू कीजिए")}</p>;
+    line = <p className={hi ? "font-deva" : undefined}>{lit ? t("Now begin the aarti", "अब आरती शुरू कीजिए") : t("Light the lamp, then begin the aarti", "दीया जलाइए, फिर आरती शुरू कीजिए")}</p>;
   }
 
   const sheetStyle = { "--sheet-bg": "#FFFBF4", "--sheet-grab": "#EAD9BD", "--sheet-scrim": "rgba(40,18,8,.45)" } as CSSProperties;
@@ -378,8 +378,8 @@ export function MandirScreen() {
             </span>
           )}
 
-          <ShrineDiya side="l" onTap={() => light(true)} label={t("Light the diya", "दीया जलाइए")} />
-          <ShrineDiya side="r" onTap={() => light(true)} label={t("Light the diya", "दीया जलाइए")} />
+          <ShrineDiya side="l" onTap={() => light(true)} label={t("Light the lamp", "दीया जलाइए")} />
+          <ShrineDiya side="r" onTap={() => light(true)} label={t("Light the lamp", "दीया जलाइए")} />
         </div>
       </div>
 
@@ -395,7 +395,7 @@ export function MandirScreen() {
               <ellipse cx="30" cy="26" rx="26" ry="3.5" fill="#6E4416" />
             </svg>
           </i>
-          <span>{t("Diya", "दीया")}</span>
+          <span>{t("Lamp", "दीया")}</span>
         </button>
         <button onClick={() => ringBell()}>
           {/* eslint-disable-next-line @next/next/no-img-element */}

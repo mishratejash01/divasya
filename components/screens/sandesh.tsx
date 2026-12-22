@@ -30,7 +30,7 @@ const T = {
     yourDay: "Your day", lunarDay: "Lunar day", moonSign: "Your moon sign", birthStar: "Your birth star",
     dayFallback: "May your day be calm and your mind clear.",
     fullMoon: "Full moon", newMoon: "New moon",
-    lunar: (n: number, waxing: boolean) => `${ORD_EN[n]} day of the ${waxing ? "bright" : "dark"} fortnight`,
+    lunar: (n: number, waxing: boolean) => (waxing ? `${ORD_EN[n]} day of the bright fortnight` : `${ORD_EN[n]} day of the dark fortnight`),
     shareHead: (date: string) => `Today's message, ${date}`, shareFoot: "Shared from Divasya",
   },
   hi: {

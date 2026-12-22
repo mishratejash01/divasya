@@ -83,7 +83,7 @@ const HUBS: Record<string, Hub> = {
     art: {
       "My Kundli": "/home/tools/my-kundli.webp",
       "AI Jyotishi": "/home/tools/ai-jyotishi.webp",
-      "Talk to Devta": "/home/tools/talk-jyotishi.webp",
+      "Talk to a Deity": "/home/tools/talk-jyotishi.webp",
       "Panchang": "/home/tools/panchang.webp",
       "Good Day Finder": "/home/tools/muhurat.webp",
       "Hindu Calendar": "/cosmic/moon-full.webp",

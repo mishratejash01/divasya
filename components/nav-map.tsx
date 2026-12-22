@@ -62,7 +62,7 @@ export const NAV: Record<string, NavGroup> = {
     entries: [
       { label: "My Kundli", hint: "Your birth chart, cast and read", icon: "solar:star-bold-duotone", art: "star", to: "kundli" },
       { label: "AI Jyotishi", hint: "Ask anything about your chart", icon: "solar:eye-scan-bold-duotone", art: "eye", to: "ai", params: { mode: "jyotishi" } },
-      { label: "Talk to Devta", hint: "Sit with your chosen deity", icon: "mdi:temple-hindu", art: "om", to: "ai", params: { mode: "deity" } },
+      { label: "Talk to a Deity", hint: "Sit with your chosen deity", icon: "mdi:temple-hindu", art: "om", to: "ai", params: { mode: "deity" } },
       { label: "Panchang", hint: "The lunar day, birth star and good times today", icon: "solar:calendar-bold-duotone", art: "panchang", to: "panchang" },
       { label: "Hindu Calendar", hint: "Fasts, festivals and every lunar day", icon: "solar:calendar-date-bold-duotone", art: "sun", to: "calendar" },
       { label: "Horoscope", hint: "Today, this week, this month and this year, for every sign", icon: "solar:stars-bold-duotone", art: "sitara", to: "rashifal" },
@@ -71,7 +71,7 @@ export const NAV: Record<string, NavGroup> = {
       { label: "Good Day Finder", hint: "Good dates chosen from your own chart", icon: "solar:calendar-mark-bold-duotone", art: "diya", to: "muhurta" },
       // Consult (talk to a real astrologer) is hidden for now — the screen and
       // route stay; re-add this entry to bring it back.
-      { label: "Naamkaran", hint: "Name a child by its birth star", icon: "solar:smile-circle-bold-duotone", art: "time", to: "naamkaran" },
+      { label: "Baby Names", hint: "Name a child by their birth star", icon: "solar:smile-circle-bold-duotone", art: "time", to: "naamkaran" },
     ],
   },
   devotion: {
@@ -81,12 +81,12 @@ export const NAV: Record<string, NavGroup> = {
     layout: "grid",
     entries: [
       { label: "Mala Jaap", hint: "Count your rounds, hands-free if you like", icon: "game-icons:prayer-beads", art: "rudraksha", to: "mala" },
-      { label: "My Mandir", hint: "Your own shrine, aarti and all", icon: "material-symbols:temple-hindu-rounded", art: "trishul", to: "mandir" },
+      { label: "My Mandir", hint: "Your own shrine, with lamp, flowers and prayer", icon: "material-symbols:temple-hindu-rounded", art: "trishul", to: "mandir" },
       { label: "Online Puja", hint: "Book a puja at a temple", icon: "game-icons:lotus", art: "lotus", to: "puja" },
-      { label: "Live Darshan", hint: "Watch the aarti as it happens", icon: "solar:eye-bold-duotone", art: "sun", to: "temple" },
+      { label: "Live Darshan", hint: "Watch temple worship as it happens", icon: "solar:eye-bold-duotone", art: "sun", to: "temple" },
       { label: "Chadhava", hint: "Send an offering", icon: "game-icons:flowers", art: "hibiscus", to: "puja", params: { tab: "chadhava" } },
       { label: "Festivals", hint: "What is coming, and how it is kept", icon: "solar:fire-bold-duotone", art: "diya", to: "festivals" },
-      { label: "Journeys", hint: "21, 28 & 40-day guided sadhana", icon: "solar:flag-2-bold-duotone", art: "swastik", to: "journeys" },
+      { label: "Journeys", hint: "Guided practice for 21, 28 or 40 days", icon: "solar:flag-2-bold-duotone", art: "swastik", to: "journeys" },
       { label: "Divine Paths", hint: "A deity-led path to walk", icon: "solar:map-point-wave-bold-duotone", art: "feather", to: "paths" },
       { label: "Jyotirlingas and Shakti Peethas", hint: "The twelve and the fifty-one, with directions", icon: "mdi:temple-hindu", art: "nandi", to: "sites" },
     ],
@@ -100,8 +100,8 @@ export const NAV: Record<string, NavGroup> = {
       { label: "My Orders", hint: "", icon: "solar:box-bold-duotone", art: "conch", to: "orders" },
       { label: "Everything", hint: "", icon: "solar:shop-2-bold-duotone", art: "sitara", to: "shop" },
       { label: "Rudraksha", hint: "", icon: "game-icons:prayer-beads", art: "rudraksha", to: "shop", params: { cat: "rudraksha" } },
-      { label: "Rashi Bands", hint: "", icon: "solar:star-circle-bold-duotone", art: "chakra", to: "shop", params: { cat: "rashi" } },
-      { label: "Mulank Bands", hint: "", icon: "solar:calculator-bold-duotone", art: "time", to: "shop", params: { cat: "mulank" } },
+      { label: "Zodiac Bands", hint: "", icon: "solar:star-circle-bold-duotone", art: "chakra", to: "shop", params: { cat: "rashi" } },
+      { label: "Birth Number Bands", hint: "", icon: "solar:calculator-bold-duotone", art: "time", to: "shop", params: { cat: "mulank" } },
       { label: "Bracelets", hint: "", icon: "game-icons:linked-rings", art: "namamVaishnav", to: "shop", params: { cat: "bracelets" } },
       { label: "Malas", hint: "", icon: "game-icons:prayer-beads", art: "tulsi", to: "shop", params: { cat: "malas" } },
       { label: "Anklets", hint: "", icon: "game-icons:gem-pendant", art: "namamVishnu", to: "shop", params: { cat: "anklets" } },

@@ -131,7 +131,7 @@ export function SacredSitesScreen() {
           enterKeyHint="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={isL ? "Search by name, place, state or form" : "Search by name, place, country or Devi"}
+          placeholder={isL ? "Search by name, place, state or form" : "Search by name, place, country or goddess"}
           aria-label="Search sacred sites"
         />
         {q ? (
@@ -200,7 +200,7 @@ function PeethaGo({ p, more }: { p: ShaktiPeetha; more?: boolean }) {
 function PeethaFacts({ p, full }: { p: ShaktiPeetha; full?: boolean }) {
   return (
     <dl className={s.facts}>
-      <dt>Devi</dt><dd translate="no">{say(p.devi) || "Not given"}</dd>
+      <dt>Goddess</dt><dd translate="no">{say(p.devi) || "Not given"}</dd>
       <dt>Bhairava</dt><dd translate="no">{say(p.bhairava) || "Not given"}</dd>
       <dt>Body part</dt><dd>{say(p.bodyPart) || "Not given"}</dd>
       {full ? (

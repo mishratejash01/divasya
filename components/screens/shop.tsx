@@ -144,7 +144,7 @@ function matches(p: Product, f: Filters): boolean {
   return true;
 }
 const activeCount = (f: Filters) => f.cat.length + (f.price ? 1 : 0) + (f.off ? 1 : 0) + (f.best ? 1 : 0);
-const productsLabel = (n: number) => `${n} product${n === 1 ? "" : "s"}`;
+const productsLabel = (n: number) => (n === 1 ? `${n} product` : `${n} products`);
 
 const SHEET_STYLE = { "--sheet-bg": "#FFFFFF", "--sheet-grab": "#D1D1D6", "--sheet-scrim": "rgba(0,0,0,.32)" } as CSSProperties;
 
@@ -209,7 +209,7 @@ export function ShopScreen() {
         <div className={s.title}>Store</div>
         <button
           onClick={() => { haptic(6); go("cart"); }}
-          aria-label={cart.count > 0 ? `Cart, ${cart.count} item${cart.count === 1 ? "" : "s"}` : "Cart"}
+          aria-label={cart.count > 0 ? (cart.count === 1 ? `Cart, ${cart.count} item` : `Cart, ${cart.count} items`) : "Cart"}
           className={s.cart}
         >
           <Iconify icon="solar:cart-large-2-linear" width={24} />
@@ -454,7 +454,7 @@ function ProductView({ p, products, cfg, cart }: {
         <button onClick={share} aria-label="Share on WhatsApp"><Iconify icon="solar:share-linear" width={20} /></button>
         <button
           onClick={() => { haptic(6); go("cart"); }}
-          aria-label={cart.count > 0 ? `Cart, ${cart.count} item${cart.count === 1 ? "" : "s"}` : "Cart"}
+          aria-label={cart.count > 0 ? (cart.count === 1 ? `Cart, ${cart.count} item` : `Cart, ${cart.count} items`) : "Cart"}
         >
           <Iconify icon="solar:cart-large-2-linear" width={20} />
           {cart.count > 0 && <i className={s.count}>{countLabel(cart.count)}</i>}
@@ -708,9 +708,9 @@ export function CartScreen() {
               onClick={() => { haptic(10); go("checkout"); }}
               className="flex w-full items-center justify-center gap-1.5 rounded-2xl py-3 text-[12.5px] btn-saffron"
             >
-              Checkout · {money(total)} <CaretRight size={13} weight="bold" />
+              Checkout, {money(total)} <CaretRight size={13} weight="bold" />
             </button>
-            <div className="mt-2 text-center text-[10px] text-muted">UPI · Cards · Netbanking · secured by Razorpay</div>
+            <div className="mt-2 text-center text-[10px] text-muted">UPI, cards and netbanking, secured by Razorpay</div>
           </div>
         </>
       )}

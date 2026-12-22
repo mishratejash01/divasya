@@ -77,7 +77,7 @@ export function HomeHorizon() {
           style={{ color: SOFT, opacity: 0.75, fontFamily: hi ? undefined : "var(--font-lexend)" }}
           {...rise(1)}
         >
-          {hi ? "बृहदारण्यक उपनिषद् · 1.3.28" : "Brihadaranyaka Upanishad · 1.3.28"}
+          {hi ? "बृहदारण्यक उपनिषद् · 1.3.28" : "Brihadaranyaka Upanishad, 1.3.28"}
         </motion.p>
       </div>
 

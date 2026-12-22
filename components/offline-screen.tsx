@@ -109,8 +109,7 @@ export function OfflineScreen({ checking, onRetry }: { checking: boolean; onRetr
 
       <div className="mt-9 flex items-center gap-1.5 text-[11px] text-[var(--muted-2)]">
         <span className="font-display font-medium">Divasya</span>
-        <span aria-hidden>·</span>
-        <span>waiting for the network</span>
+        <span>is waiting for the network</span>
       </div>
     </motion.div>
   );

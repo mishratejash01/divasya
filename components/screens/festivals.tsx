@@ -16,7 +16,7 @@ import s from "./festivals.module.css";
 
 type L = "en" | "hi";
 
-const SAMAGRI = ["Fresh fruits", "Flowers", "Milk", "Incense sticks", "Curd", "Diya (lamp)", "Honey", "Sweets", "Rice"];
+const SAMAGRI = ["Fresh fruits", "Flowers", "Milk", "Incense sticks", "Curd", "Oil lamp", "Honey", "Sweets", "Rice"];
 const SAMAGRI_HI = ["ताज़े फल", "फूल", "दूध", "अगरबत्ती", "दही", "दीया", "शहद", "मिठाई", "चावल"];
 
 /** Content is written by people: keep the dot separator out of the screen. */
@@ -180,7 +180,7 @@ export function FestivalsScreen() {
             <b className={hc}>{t("No festival dates loaded", "अभी कोई तिथि उपलब्ध नहीं")}</b>
             <p className={hc}>
               {t(
-                "Upcoming festivals will appear here soon. Open Panchang for today's tithi and muhurat in the meantime.",
+                "Upcoming festivals will appear here soon. Open Panchang for today's lunar day and auspicious times in the meantime.",
                 "आगामी पर्व यहाँ जल्द ही दिखेंगे। तब तक आज की तिथि और मुहूर्त के लिए पंचांग देखें।",
               )}
             </p>
@@ -240,10 +240,10 @@ export function FestivalsScreen() {
 
             <div className={s.seg}>
               <button className={cx(seg === "sam" && s.on, hc)} onClick={() => { haptic(5); setSeg("sam"); }}>
-                {t("Samagri", "सामग्री")}
+                {t("What you need", "सामग्री")}
               </button>
               <button className={cx(seg === "vid" && s.on, hc)} onClick={() => { haptic(5); setSeg("vid"); }}>
-                {t("Puja vidhi", "पूजा विधि")}
+                {t("How to do the puja", "पूजा विधि")}
               </button>
             </div>
 
@@ -302,7 +302,7 @@ export function FestivalsScreen() {
                   </ol>
                 ) : (
                   <p className={cx(s.emptyPane, hc)}>
-                    {t("The puja vidhi for this festival is being written.", "इस पर्व की पूजा विधि जल्द ही यहाँ होगी।")}
+                    {t("The steps of the puja for this festival are being written.", "इस पर्व की पूजा विधि जल्द ही यहाँ होगी।")}
                   </p>
                 )}
               </div>
