@@ -35,7 +35,7 @@ const ITEMS: NavItem[] = [
  * in the top bar. Haldi yellow, kumkum marks. Desktop only.
  */
 export function SideNav() {
-  const { screen, go, haptic, logout } = useApp();
+  const { screen, go, haptic, logout, user } = useApp();
   // The rail items carry no background chip — the ground stays haldi throughout.
   // Selection reads from a kumkum accent bar and a solid mark instead, and the
   // unselected marks sit back at reduced strength. Only the footer rows take a
@@ -100,8 +100,8 @@ export function SideNav() {
         })}
       </nav>
 
-      {/* the way out — the account itself lives under the Menu item above */}
-      <div className="mt-2 shrink-0" style={{ borderTop: "1px solid rgba(0,0,0,0.12)", paddingTop: 8 }}>
+      {/* the way out — only for someone who is signed in */}
+      {user && <div className="mt-2 shrink-0" style={{ borderTop: "1px solid rgba(0,0,0,0.12)", paddingTop: 8 }}>
         <button
           onClick={logout}
           title="Sign out"
@@ -116,7 +116,7 @@ export function SideNav() {
             Sign out
           </span>
         </button>
-      </div>
+      </div>}
     </aside>
   );
 }

@@ -451,6 +451,9 @@ function RoutedApp() {
   useEffect(() => {
     setMounted(true);
     preloadOpening();
+    window.setTimeout(() => {
+      for (const src of WALL_ART) { const i = new Image(); i.decoding = "async"; i.src = src; }
+    }, 2500);
     preloadChandra();
   }, []);
   useLayoutEffect(() => {
@@ -659,6 +662,8 @@ function SignInWall({ screen }: { screen: ScreenName }) {
           className={cx(wall.art, w.artClass)}
           src={w.art}
           alt=""
+          decoding="sync"
+          fetchPriority="high"
           onClick={isBell ? ring : undefined}
         />
         <p className={wall.line}>{w.line}</p>
@@ -721,6 +726,8 @@ function Splash() {
  * guideline 5.1.1(v) requires: an app may not demand registration to reach
  * content that is not account based.
  */
+const WALL_ART = ["/cosmic/moon-full.webp", "/home/ticker/sunrise.webp", "/spot/cart.webp", "/spot/onb-dob.webp", "/spot/onb-name.webp", "/spot/onb-time.webp", "/spot/orders.webp", "/spot/punya.webp", "/spot/reminders.webp"];
+
 const AUTH_REQUIRED: ScreenName[] = [
   "account", "profile", "orders", "wallet", "checkout",
   "consult", "consultChat", "ai", "journal", "reminders",

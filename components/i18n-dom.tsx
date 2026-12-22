@@ -135,7 +135,9 @@ export function I18nDom() {
 
     const start = (dict: CompiledDict) => {
       if (cancelled) return;
-      const m: Mode = { dict, scoped: uiLang === "hi" };
+      // Every language, Hindi included, translates the whole page: text that is
+      // already Hindi has no English entry, so it is left exactly as it is.
+      const m: Mode = { dict, scoped: false };
       walk(document.body, m);
       // Mutation callbacks run before the browser paints, so a freshly
       // rendered screen never shows its English for a frame.
