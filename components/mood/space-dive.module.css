@@ -1,0 +1,22 @@
+/* Set my mood: the button opens into real space (the only place the app is not plain black). */
+.root { position: fixed; inset: 0; z-index: 160; overflow: hidden; touch-action: none; }
+.dim { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.space { position: absolute; inset: 0; background: #000; opacity: 0; will-change: transform, clip-path; }
+.space canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* the city: one white point and a single ripple, no label */
+.pin { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; }
+.pin i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(0, 0, 0, .35); }
+.pin b { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #fff; opacity: 0; }
+.on b { animation: ripple 1.4s cubic-bezier(.22, .61, .36, 1) 1 both; }
+@keyframes ripple { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(4.2); opacity: 0; } }
+
+/* the flat dive (no WebGL, or reduced motion): India's lights, zooming in from a small globe */
+.stars { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.globeDisc { position: absolute; border-radius: 50%; overflow: hidden; background: #02030A;
+  box-shadow: 0 0 0 1px rgba(110, 150, 255, .10), 0 0 28px rgba(90, 130, 240, .16); }
+.globeDisc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.vignette { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, .55) 100%); }
+
+@media (prefers-reduced-motion: reduce) { .on b { animation: none; } }

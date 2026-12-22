@@ -73,6 +73,8 @@ const NON_TEXT_CALLS = new Set([
 function looksLikeText(s) {
   // markup (icon SVG bodies, HTML snippets) is drawing code, never interface text
   if (/^\s*</.test(s)) return false;
+  // font family names and WebGL extension names are code, not interface text
+  if (/^Noto (Sans|Serif)\b/.test(s) || /^[A-Z0-9]+_[a-z0-9_]+$/.test(s)) return false;
   const t = norm(s);
   if (t.length < 2 || t.length > 2000) return false;
   if (!/[A-Za-z]{2}/.test(t)) return false;

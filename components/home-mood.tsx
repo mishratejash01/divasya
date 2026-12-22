@@ -1,12 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { portalRoot } from "./portal-root";
 import { motion, AnimatePresence } from "framer-motion";
 import { CaretRight } from "@phosphor-icons/react";
 import { useApp, type ScreenName } from "./app-context";
 import { RevealText } from "./reveal-text";
+import { reduced } from "@/lib/motion";
+import { useUserCoords } from "@/lib/user-coords";
+import dynamic from "next/dynamic";
+import { SpaceDiveFlat } from "./mood/space-dive-flat";
+import { MoodAnalysis } from "./mood/mood-analysis";
+import { webglOk } from "./mood/app-open";
+import { logCheckIn } from "./mood/signals";
+
+// three.js loads only when Set my mood is pressed (fetched on the press, before the tap ends)
+const loadDive = () => import("./mood/space-dive");
+const SpaceDive = dynamic(() => loadDive().then((m) => m.SpaceDive), { ssr: false });
 
 /**
  * "How is your mind today?" — a mood check-in on home that turns the app
@@ -14,6 +25,10 @@ import { RevealText } from "./reveal-text";
  * and the section answers with a line of guidance and the practices that fit
  * it: a mantra on the mala, a devta to talk to, a reading, an aarti. The
  * choice holds for the day and asks again tomorrow.
+ *
+ * Set my mood opens into space (components/mood/space-dive, or the flat dive
+ * without WebGL or with reduced motion), lands on Mood Analysis (the signals
+ * kept with each check-in), and then asks for the mood.
  */
 type Lang = "en" | "hi";
 type Action = { label: Record<Lang, string>; to: ScreenName; params?: Record<string, string>; deity?: string };
@@ -117,6 +132,12 @@ export function HomeMood() {
   const [moodId, setMoodId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  // the Set my mood flow: the dive into space, then Mood Analysis, then the mood sheet
+  const [stage, setStage] = useState<"idle" | "dive" | "analysis">("idle");
+  const [flat, setFlat] = useState(false);
+  const [from, setFrom] = useState<DOMRect | null>(null);
+  const setBtn = useRef<HTMLButtonElement>(null);
+  const coords = useUserCoords();
 
   useEffect(() => {
     setMounted(true);
@@ -131,6 +152,14 @@ export function HomeMood() {
     setMoodId(id);
     setOpen(false);
     try { localStorage.setItem(KEY, JSON.stringify({ id, date: today() })); } catch {}
+    void logCheckIn(id, today(), coords);
+  }
+
+  function startFlow() {
+    haptic("light");
+    setFrom(setBtn.current?.getBoundingClientRect() ?? null);
+    setFlat(!webglOk() || reduced());
+    setStage("dive");
   }
 
   const mood = MOODS.find((m) => m.id === moodId);
@@ -140,7 +169,7 @@ export function HomeMood() {
     <div className="reveal gutter pt-4">
       <section
         className="relative overflow-hidden rounded-2xl p-4 text-[#FDEFD6]"
-        style={{ background: `linear-gradient(140deg, ${(mood?.tint ?? ["#153C6B", "#0A1F3B"])[0]} 0%, ${(mood?.tint ?? ["#153C6B", "#0A1F3B"])[1]} 100%)`, transition: "background 0.6s" }}
+        style={{ background: `linear-gradient(140deg, ${(mood?.tint ?? ["#161618", "#0A0A0B"])[0]} 0%, ${(mood?.tint ?? ["#161618", "#0A0A0B"])[1]} 100%)`, transition: "background 0.6s" }}
       >
         {/* a quiet moon in the corner, waxing with the card */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -185,13 +214,12 @@ export function HomeMood() {
               <h3 className={lang === "hi" ? "font-deva text-[22px] leading-tight" : "font-display text-[22px] leading-tight"}>
                 {t("How is your mind today?", "आज आपका मन कैसा है?")}
               </h3>
-              <p className="mt-1.5 text-[12px] leading-relaxed text-[#FDEFD6]/85">
-                {t("Tell us how you feel and Divasya will shape today's practice around it.", "बताइए आप कैसा महसूस कर रहे हैं, दिव्यस्य आज की साधना उसी के अनुसार सजाएगा।")}
-              </p>
               <button
-                onClick={() => { haptic(6); setOpen(true); }}
+                ref={setBtn}
+                onPointerDown={() => { void loadDive(); }}
+                onClick={startFlow}
                 className="mt-3.5 rounded-full px-4 py-2 text-[12.5px] font-medium"
-                style={{ background: "#FDEFD6", color: "#0A1F3B" }}
+                style={{ background: "#FFFFFF", color: "#0B0B0F" }}
               >
                 {t("Set my mood", "मेरा मन चुनें")}
               </button>
@@ -199,6 +227,21 @@ export function HomeMood() {
           )}
         </AnimatePresence>
       </section>
+
+      {/* Set my mood: the dive into space, then Mood Analysis */}
+      {mounted && stage !== "idle" &&
+        createPortal(
+          stage === "dive" ? (
+            flat ? (
+              <SpaceDiveFlat key="flat" from={from} onDone={() => setStage("analysis")} />
+            ) : (
+              <SpaceDive key="gl" from={from} onDone={() => setStage("analysis")} onFail={() => setFlat(true)} />
+            )
+          ) : (
+            <MoodAnalysis onDone={() => { setStage("idle"); setOpen(true); }} />
+          ),
+          portalRoot()
+        )}
 
       {/* the picker — a bottom sheet over everything */}
       {mounted &&

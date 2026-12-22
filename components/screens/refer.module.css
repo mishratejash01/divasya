@@ -1,0 +1,147 @@
+/* Refer and earn, on the night system (design-preview/incoming/refer-punya-v2.html).
+   Premium black ground, white ink, one white button, colour only for meaning:
+   green for earned, amber for waiting. No gold anywhere. The hero is the
+   painted ghat that closes Home, in layers for parallax; at night the sky
+   goes black and the moon rises where the sun would. */
+
+.page {
+  --sky-top: #000000;
+  --sky-bottom: #0A0A0B;
+  --surface: #141416;
+  --surface-2: #1F1F22;
+  --hairline: rgba(255, 255, 255, .08);
+  --ink: #F2F2F4;
+  --ink-strong: #FFFFFF;
+  --done: #34C77B;
+  --pending: #F2B84B;
+  --ui: var(--font-inter), -apple-system, "Segoe UI", sans-serif;
+  position: relative; display: flex; flex-direction: column; height: 100%;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 100%);
+  color: var(--ink); font: 400 15px/1.45 var(--ui);
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+.page *, .page *::before, .page *::after { box-sizing: border-box; }
+.page button { border: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 110px); }
+.wrap { max-width: 560px; margin: 0 auto; }
+
+/* type scale */
+.tLarge { font: 700 32px/1.12 var(--ui); letter-spacing: -.02em; color: var(--ink-strong); }
+.tTitle { font: 600 22px/1.2 var(--ui); letter-spacing: -.01em; color: var(--ink-strong); }
+.tHead  { font: 600 17px/1.3 var(--ui); color: var(--ink-strong); }
+.tBody  { font: 400 15px/1.5 var(--ui); color: var(--ink); }
+.tSmall { font: 500 13px/1.4 var(--ui); color: var(--ink); }
+
+/* the one button system: white primary, tonal secondary */
+.btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px; padding: 0;
+  border-radius: 16px; font: 600 16px/1 var(--ui); letter-spacing: -.01em; transition: background-color .2s cubic-bezier(.22, .61, .36, 1); }
+.page .btnPrimary { background: #FFFFFF; color: #0B0B0F; }
+.page .btnPrimary:active { background: #E6E6EA; }
+.page .btnTonal { background: var(--surface-2); color: var(--ink-strong); }
+.btnSmall { width: auto; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 13.5px; }
+
+.card { background: var(--surface); border-radius: 20px; }
+
+/* ── hero: the ghat in layers ─────────────────────────────────────────── */
+.hero { position: relative; height: calc(360px + env(safe-area-inset-top, 0px)); overflow: hidden;
+  border-radius: 0 0 28px 28px; background: #0A0A0B; isolation: isolate; }
+.stage { position: absolute; left: 50%; bottom: 0; width: 430px; height: 360px; margin-left: -215px; }
+.layer { position: absolute; will-change: transform; }
+.layer img { display: block; width: 100%; height: 100%; }
+.sky { left: 0; right: 0; bottom: 0; height: calc(360px + env(safe-area-inset-top, 0px) + 40px); }
+.sky img { object-fit: cover; object-position: 50% 30%; }
+.nightSky { position: absolute; inset: 0; background: #0A0A0B; opacity: 0; }
+.stars { position: absolute; inset: 0; opacity: 0; }
+.stars i { position: absolute; width: 2px; height: 2px; border-radius: 1px; background: #FFFFFF; }
+.sun { left: 95px; top: 138px; width: 150px; height: 150px; }
+.moon { left: 128px; top: 174px; width: 84px; height: 84px; }
+.moon img { object-fit: cover; clip-path: circle(43.5% at 50% 50%); }
+.kailash { left: 135px; top: 86px; width: 290px; height: 193px; }
+.hills { left: -65px; top: 123px; width: 560px; height: 187px; }
+.ghat { left: 0; bottom: 0; width: 430px; height: 215px; }
+.night .nightSky { opacity: .84; }
+.night .stars { opacity: 1; }
+.night .kailash img, .night .hills img, .night .ghat img { filter: brightness(.5) saturate(.75); }
+/* keeps the white title readable on the dawn sky */
+.scrim { position: absolute; left: 0; right: 0; top: 0; height: calc(170px + env(safe-area-inset-top, 0px));
+  background: linear-gradient(180deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, 0)); pointer-events: none; }
+.back { position: absolute; z-index: 2; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px); width: 40px; height: 40px;
+  display: grid; place-items: center; border-radius: 20px; padding: 0; background: rgba(0, 0, 0, .4); color: #FFFFFF; }
+.hero h1 { position: absolute; z-index: 2; left: 20px; right: 20px; top: calc(env(safe-area-inset-top, 0px) + 66px); margin: 0; }
+
+/* ── sections ─────────────────────────────────────────────────────────── */
+.sec { padding: 0 16px; margin-top: 36px; }
+.sec:first-child { margin-top: 20px; }
+.sec > h2 { margin: 0 4px 14px; }
+.tag { display: block; color: var(--ink-strong); }
+
+/* balance and the lotus */
+.balance { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 20px; }
+.balance .n { display: block; margin-top: 4px; font: 700 52px/1.02 var(--ui); letter-spacing: -.03em; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+.balance p { margin: 10px 0 0; }
+.balance p.full { color: var(--done); font-weight: 500; }
+.lotus { position: relative; width: 112px; height: 97px; flex: none; }
+.lotus img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.lotus .base { filter: grayscale(1) brightness(.42); }
+.lotus .bloom { clip-path: inset(100% 0 0 0); }
+
+/* today's gift: a silver scratch card */
+.gift { position: relative; height: 128px; overflow: hidden; }
+.prize { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.prize b { display: block; font: 700 34px/1.1 var(--ui); color: var(--done); letter-spacing: -.02em; }
+.prize span { display: block; margin-top: 4px; color: var(--ink); opacity: 0; }
+.prize.claimed span { opacity: 1; }
+.gift canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; border-radius: 20px; }
+.foil { position: absolute; inset: 0; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  color: #1C1D20; font: 600 17px/1 var(--ui);
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, .32) 0 1px, transparent 1px 6px),
+    linear-gradient(135deg, #B8BCC4 0%, #ECEEF1 50%, #A9ADB6 100%); }
+
+/* invite link */
+.code { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 16px 18px 20px; }
+.code > div { min-width: 0; flex: 1; }
+.link { display: block; margin-top: 4px; font: 600 15px/1.35 var(--ui); color: var(--ink-strong);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.copy { position: relative; min-width: 104px; height: 40px; display: grid; place-items: center; flex: none; }
+.copy .st { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 7px; }
+.copy .done { color: var(--done); opacity: 0; }
+.actions { display: flex; gap: 10px; margin-top: 12px; }
+.actions .btn:first-child { flex: 1; }
+.shareIc { width: 54px; flex: none; }
+
+/* how it works */
+.steps { list-style: none; margin: 0; padding: 6px 20px; }
+.steps li { display: grid; grid-template-columns: 52px 1fr; gap: 16px; align-items: center; padding: 16px 0; }
+.steps li + li { border-top: 1px solid var(--hairline); }
+.art { width: 52px; height: 52px; object-fit: contain; display: block; }
+.steps b { display: block; }
+.steps b em { font-style: normal; color: var(--ink-strong); margin-right: 6px; }
+
+/* rewards */
+.rewards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rc { display: flex; flex-direction: column; padding: 18px 16px 16px; min-height: 204px; }
+.rc .art { width: 56px; height: 56px; }
+.rc b { display: block; margin-top: 14px; }
+.rc .cost { display: block; margin-top: 4px; color: var(--ink-strong); font-weight: 600; }
+.rc .foot { margin-top: auto; padding-top: 14px; display: grid; }
+.rc .redeem { width: 100%; height: 40px; }
+.rc .need, .rc .got { height: 40px; display: flex; align-items: center; }
+.rc .got { gap: 6px; color: var(--done); font-weight: 600; }
+
+/* your circle: names straight on the page, no box, no lines */
+.circle { padding: 4px 0; }
+.row { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+.av { width: 46px; height: 46px; border-radius: 23px; flex: none; display: grid; place-items: center; background: var(--surface-2);
+  font: 600 18px/1 var(--ui); color: var(--ink-strong); }
+.who { flex: 1; min-width: 0; }
+.who b { display: block; }
+.earned { color: var(--done); font: 600 17px/1 var(--ui); }
+.pending { color: var(--pending); font: 600 15px/1 var(--ui); }
+.empty { margin: 0 4px; }
+
+/* toast */
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); z-index: 60; transform: translateX(-50%);
+  background: var(--surface-2); color: var(--ink-strong); border: 1px solid var(--hairline); font: 500 15px/1 var(--ui);
+  padding: 14px 20px; border-radius: 22px; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; pointer-events: none; }

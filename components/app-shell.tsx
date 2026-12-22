@@ -22,8 +22,8 @@ import { OfflineGate } from "./offline-screen";
 import { BrandWordmark, cx } from "./ui";
 import { Iconify } from "./iconify";
 import { InstantEntry, ScreenParked } from "./reveal-text";
-import { MoonLoader, COSMIC_INTRO_MS, cosmicReady, preloadCosmic, introPending } from "./moon-loader";
-import { ConstellationLoader, PAGE_SWAP_MS, PAGE_HOLD_MS, nextFigure } from "./constellation-loader";
+import { Opening, OPENING_MS, openingReady, preloadOpening, openingPending, OpeningSplash } from "./opening";
+import { ChandraLoader, PAGE_SWAP_MS, PAGE_HOLD_MS, preloadChandra } from "./chandra-loader";
 
 import { HomeScreen } from "./screens/home";
 import dynamic from "next/dynamic";
@@ -65,6 +65,7 @@ const SCREEN_LOADERS = {
   calendar: () => import("./screens/calendar"),
   kids: () => import("./screens/kids"),
   sandesh: () => import("./screens/sandesh"),
+  refer: () => import("./screens/refer"),
   sites: () => import("./screens/sacred-sites"),
 };
 
@@ -99,6 +100,7 @@ const PanchangScreen = lazyScreen(SCREEN_LOADERS.panchang, (m) => m.PanchangScre
 const FestivalsScreen = lazyScreen(SCREEN_LOADERS.festivals, (m) => m.FestivalsScreen);
 const LibraryScreen = lazyScreen(SCREEN_LOADERS.library, (m) => m.LibraryScreen);
 const SandeshScreen = lazyScreen(SCREEN_LOADERS.sandesh, (m) => m.SandeshScreen);
+const ReferScreen = lazyScreen(SCREEN_LOADERS.refer, (m) => m.ReferScreen);
 const HiddenSacredScreen = lazyScreen(SCREEN_LOADERS.sacred, (m) => m.HiddenSacredScreen);
 const VastuScreen = lazyScreen(SCREEN_LOADERS.vastu, (m) => m.VastuScreen);
 const NaamkaranScreen = lazyScreen(SCREEN_LOADERS.naamkaran, (m) => m.NaamkaranScreen);
@@ -192,6 +194,7 @@ function Screen() {
     case "puja": return <PujaScreen />;
     case "temple": return <TempleScreen />;
     case "sandesh": return <SandeshScreen />;
+    case "refer": return <ReferScreen />;
     case "signin": return <LoginScreen />;
     case "search": return <SearchScreen />;
     case "rashifal": return <RashifalScreen />;
@@ -266,11 +269,11 @@ function DailyNamastePopup() {
       try { localStorage.setItem("divasya:namaste-seen", today); } catch {}
       setVisible(true);
       haptic(8);
-    }, COSMIC_INTRO_MS + 900);
+    }, OPENING_MS + 900);
 
     // Full-screen greeting: appears just after the opening curtain lifts and
     // holds for about five seconds. A tap dismisses it early.
-    const hideTimer = window.setTimeout(() => setVisible(false), COSMIC_INTRO_MS + 6200);
+    const hideTimer = window.setTimeout(() => setVisible(false), OPENING_MS + 6200);
 
     return () => {
       window.clearTimeout(showTimer);
@@ -418,10 +421,9 @@ function RoutedApp() {
   // the first curtain is the app opening — it starts closed and holds longer
   // The opening plays once per session — not again if the app remounts or the
   // page reloads on a back navigation.
-  const [intro, setIntro] = useState(introPending);
+  const [intro, setIntro] = useState(openingPending);
   const [mounted, setMounted] = useState(false);
   // which constellation the next screen change shows — never the same twice running
-  const [figure, setFigure] = useState(0);
   const [animateIn, setAnimateIn] = useState(true);
   // Screens stay mounted once visited (the most recent few, home always),
   // parked out of sight while another is open. Coming back to any of them in
@@ -448,7 +450,8 @@ function RoutedApp() {
   }, [settling]);
   useEffect(() => {
     setMounted(true);
-    preloadCosmic();
+    preloadOpening();
+    preloadChandra();
   }, []);
   useLayoutEffect(() => {
     if (reduce) { setShown(screen); setShownKey(key); setIntro(false); return; }
@@ -470,7 +473,7 @@ function RoutedApp() {
       // lift only once the opening has fully played AND the first screen's
       // visible pictures are in (capped, so a slow network can't trap us)
       // the opening timeline only starts once its art is decoded, so count from there
-      Promise.all([cosmicReady().then(() => wait(COSMIC_INTRO_MS)), wait(400).then(() => imagesReady(activeScreen(), 4000))]).then(() => {
+      Promise.all([openingReady().then(() => wait(OPENING_MS)), wait(400).then(() => imagesReady(activeScreen(), 4000))]).then(() => {
         if (cancelled) return;
         setLoading(false); setIntro(false);
         try { sessionStorage.setItem("divasya:intro-played", "1"); } catch {}
@@ -480,7 +483,6 @@ function RoutedApp() {
     // A tab switch: the constellation sky fades over the old screen,
     // the new one is swapped in behind it, and the sky lifts once the
     // constellation has formed.
-    setFigure((f) => nextFigure(f));
     const swap = window.setTimeout(() => { setShown(screen); setShownKey(key); }, PAGE_SWAP_MS);
     // lift once the constellation has fully formed AND the new screen's
     // visible pictures have loaded (capped)
@@ -546,7 +548,7 @@ function RoutedApp() {
           <I18nDom />
           {/* The daily Namaste greeting is switched off — render <DailyNamastePopup /> here to bring it back. */}
           {/* over everything — tab bar included — so it lives on the body */}
-          {mounted && createPortal(<AnimatePresence>{loading && (intro ? <MoonLoader key="intro" intro /> : <ConstellationLoader key="page" figure={figure} />)}</AnimatePresence>, portalRoot())}
+          {mounted && createPortal(<AnimatePresence>{loading && (intro ? <Opening key="intro" /> : <ChandraLoader key="page" />)}</AnimatePresence>, portalRoot())}
         </div>
       </main>
     </div>
@@ -709,16 +711,7 @@ function Stage({ children, scroll }: { children: React.ReactNode; scroll?: boole
 // on — no white page, no logo — so the app opens straight into the cosmic
 // intro without a flash in between.
 function Splash() {
-  // fetch the opening's art while the session loads
-  useEffect(() => { preloadCosmic(); }, []);
-  return (
-    <div className="fixed inset-0 z-[200]" style={{ background: "#070A1C" }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/cosmic/sky-min.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-bottom" />
-      {/* the same vignette the opening curtain lays over the sky — no jump at the hand-off */}
-      <div className="absolute inset-0" style={{ background: "radial-gradient(70% 45% at 50% 40%, rgba(7,10,28,0) 0%, rgba(7,10,28,0.55) 100%)" }} />
-    </div>
-  );
+  return <OpeningSplash />;
 }
 
 /**

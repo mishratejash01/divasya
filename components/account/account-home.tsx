@@ -158,7 +158,7 @@ export function AccountHome({ title }: { title: string }) {
           <div className={s.rows}>
             {row("details", <span className={s.rowIc}><UserCircle size={26} /></span>, "Your details", "Name, birth details and your deity", () => { haptic(6); go("profile"); })}
             {row("lang", <span className={s.rowIc}><Translate size={26} /></span>, "Language", langInfo(uiLang).native, () => { haptic(6); setLangOpen(true); })}
-            {row("share", <span className={s.rowIc}><ShareNetwork size={26} /></span>, "Share Divasya", "Send the app to someone you love", share)}
+            {row("refer", <span className={s.rowIc}><ShareNetwork size={26} /></span>, "Refer and earn", "Invite friends and family to Divasya", () => { haptic(6); go("refer"); })}
           </div>
         </section>
 

@@ -68,7 +68,7 @@ export type ScreenName =
   // Kundli matching, Kundli-based muhurta, the month calendar, kids corner,
   // and the 12 Jyotirlinga / 51 Shakti Peetha lists.
   | "search" | "rashifal" | "transits" | "matching" | "muhurta"
-  | "calendar" | "kids" | "sites"
+  | "calendar" | "kids" | "sites" | "refer"
   // Reached only when a guest taps "Sign in" on a walled screen. Popping back
   // from here returns them to exactly what they were trying to open.
   | "signin";
