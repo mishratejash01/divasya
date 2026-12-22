@@ -1,6 +1,7 @@
 // Sacred Sites (The Hidden Sacred), served from the backend.
 //   GET /api/sacred               every state with its temples' names, places and one-line essences
 //   GET /api/sacred?state=<id>    one state in full: intro, temples with their essays and photos, closing thread
+import { photosFor } from "@/lib/temple-photos";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -41,7 +42,7 @@ export async function GET(req: Request) {
   return Response.json({
     id: st.id, name: st.name, tagline: st.tagline ?? "", intro: st.intro ?? [], thread: st.thread ?? [],
     temples: ((temples ?? []) as TempleRow[]).map((t) => ({
-      id: t.id, name: t.name, place: t.place ?? "", essence: t.essence ?? "", tags: t.tags ?? [], body: t.body ?? [], images: t.images ?? [],
+      id: t.id, name: t.name, place: t.place ?? "", essence: t.essence ?? "", tags: t.tags ?? [], body: t.body ?? [], images: photosFor(t.id, t.images),
     })),
   }, { headers: cacheHeaders });
 }

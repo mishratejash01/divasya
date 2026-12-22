@@ -174,6 +174,20 @@ type Lang = "en" | "hi";
 
 const DEEP: Record<string, Verse> = Object.fromEntries(VERSES.map((v) => [v.id, v]));
 
+// Go deeper for every verse: one file per chapter (public/gita-deep/ch<N>.json), fetched
+// once when the chapter opens and kept for the session. The four verses above stay as written.
+type DeepVerse = Pick<Verse, "theme" | "translation" | "simple" | "today" | "acharyas" | "modern">;
+const DEEP_BY_CH: Record<number, Record<string, DeepVerse>> = {};
+const DEEP_LOADING: Record<number, Promise<void> | undefined> = {};
+function loadDeep(ch: number): Promise<void> {
+  if (DEEP_BY_CH[ch]) return Promise.resolve();
+  return (DEEP_LOADING[ch] ??= fetch(`/gita-deep/ch${ch}.json`)
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((d: Record<string, DeepVerse>) => { DEEP_BY_CH[ch] = d; })
+    .catch(() => { DEEP_LOADING[ch] = undefined; }));
+}
+const deepOf = (key: string): DeepVerse | null => DEEP[key] ?? DEEP_BY_CH[Number(key.split(".")[0])]?.[key] ?? null;
+
 const WHO: Record<Speaker, Record<Lang, string>> = {
   krishna: { en: "Sri Krishna says", hi: "श्रीकृष्ण कहते हैं" },
   arjuna: { en: "Arjuna says", hi: "अर्जुन कहते हैं" },
@@ -267,13 +281,19 @@ export function GitaScreen() {
   }, []);
 
   const speakers = useMemo(() => (data ? speakersOf(data) : {}), [data]);
+  const [, setDeepReady] = useState(0);
+  useEffect(() => {
+    let on = true;
+    loadDeep(pos.ch).then(() => { if (on) setDeepReady((n) => n + 1); });
+    return () => { on = false; };
+  }, [pos.ch]);
   const { ch, vn } = pos;
   const key = `${ch}.${vn}`;
   const gv = data?.verses[key] ?? null;
   const chapter = data?.chapters.find((c) => c.n === ch) ?? null;
-  const deep = L === "en" ? DEEP[key] ?? null : null;
+  const deep = L === "en" ? deepOf(key) : null;
   const who: Speaker = speakers[key] ?? "krishna";
-  const text = !gv ? "" : L === "hi" ? hindi(gv.h) || english(gv.e) : DEEP[key]?.translation ?? english(gv.e);
+  const text = !gv ? "" : L === "hi" ? hindi(gv.h) || english(gv.e) : deepOf(key)?.translation ?? english(gv.e);
   const words = text.split(" ").filter(Boolean);
   const deva = gv ? sanskritLines(gv.s) : [];
   const atStart = ch === 1 && vn === 1;
@@ -558,7 +578,7 @@ function VerseDial({ chapter, start, L, haptic, onBack, onGo }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const deepHere = L === "en" && !!DEEP[`${chapter.n}.${cur}`];
+  const deepHere = L === "en" && !!deepOf(`${chapter.n}.${cur}`);
 
   return (
     <>

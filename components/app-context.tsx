@@ -8,6 +8,7 @@ import { Profile, UserState, EMPTY_STATE } from "@/lib/types";
 import { rashiLabel } from "@/lib/astro";
 import { logEvent } from "@/lib/chat";
 import { AppLang, contentLang, isAppLang, langInfo } from "@/lib/i18n/langs";
+import { haptic as playHaptic, type HapticInput } from "@/lib/haptics";
 
 // ---------------------------------------------------------------------------
 // Offline copies. Japa done in a tunnel must never vanish, and an offline
@@ -110,7 +111,8 @@ type Ctx = {
   push: PushPayload | null;
   sendPush: (p: PushPayload) => void;
   clearPush: () => void;
-  haptic: (pattern?: number | number[]) => void;
+  /** iOS-style haptics on iPhone and Android (lib/haptics.ts): a kind such as "light" or "success", a weight, or a pattern */
+  haptic: (pattern?: HapticInput) => void;
   // language
   /** content language: "hi" only when Hindi is picked, otherwise "en" */
   lang: Lang;
@@ -510,18 +512,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { removed = true; handle?.remove(); };
   }, [popApp]);
 
-  // Callers pass an intent as a small number (a tap, ~4–14) or an array (a
-  // celebratory rhythm). A raw 6ms buzz is barely felt, so single taps are
-  // scaled up to a perceptible light/medium/heavy duration; arrays play as
-  // given. navigator.vibrate fires on the web and inside the Android WebView
-  // (the app declares the VIBRATE permission in its manifest).
-  const haptic = useCallback((pattern: number | number[] = 14) => {
-    try {
-      if (Array.isArray(pattern)) { navigator.vibrate?.(pattern); return; }
-      const ms = pattern <= 6 ? 12 : pattern <= 11 ? 20 : 32;
-      navigator.vibrate?.(ms);
-    } catch {}
-  }, []);
+  // Callers pass a kind ("light", "selection", "success"…), a weight (a small
+  // number, ~4–14) or a rhythm (an array). In the app this is the native
+  // haptic engine on iPhone and Android; in a browser, navigator.vibrate.
+  const haptic = useCallback((pattern: HapticInput = 14) => { playHaptic(pattern); }, []);
 
   // Language preference (seven languages) — remembered across sessions. Read
   // after mount so server and first client render agree; localStorage is not
@@ -611,7 +605,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const sendPush = useCallback((p: PushPayload) => {
     setPush(p);
-    try { navigator.vibrate?.([12, 40, 12]); } catch {}
+    playHaptic("success");
   }, []);
 
   const deityId = profile?.deity_id || "krishna";

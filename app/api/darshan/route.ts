@@ -3,6 +3,7 @@
 // embeddability) — never the flaky channel alias. Stale proofs re-verify
 // lazily inside a strict time budget, so the screen is always fast and the
 // Live badge is never older than ~10 minutes.
+import { photosFor } from "@/lib/temple-photos";
 import { supabaseAdmin } from "@/lib/supabase";
 import { refreshStaleStreams, type StreamRow } from "@/lib/darshan";
 
@@ -46,7 +47,7 @@ export async function GET(req: Request) {
     return {
       id: t.id, name: t.name, deity: t.deity, deityGroup: t.deity_group ?? "other",
       location: t.location, timing: t.timing, about: t.about, tint: t.tint ?? "#4A2472",
-      story: t.story ?? [], facts: t.facts ?? [], images: t.images ?? [],
+      story: t.story ?? [], facts: t.facts ?? [], images: photosFor(t.id, t.images),
       live: best
         ? {
             videoId: best.live_video_id!,
