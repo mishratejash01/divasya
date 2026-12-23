@@ -102,3 +102,6 @@
   .card, .one { animation: none; }
   .deity img, .thumb { transition: none; }
 }
+
+.story p { margin: 0 0 16px; font-size: 16.5px; line-height: 1.7; color: #1C1C1E; }
+.story p:last-child { margin-bottom: 0; }

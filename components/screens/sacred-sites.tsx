@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowRight, CaretLeft, CaretRight, MagnifyingGlass, MapPin, X } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { openDirections, type MapsPlace } from "@/lib/maps";
@@ -78,9 +78,9 @@ export function SacredSitesScreen() {
           {isL ? <LingaHero j={t as Jyotirlinga} onBack={() => { haptic(6); setOpenId(null); }} />
                : <PeethaHero p={t as ShaktiPeetha} onBack={() => { haptic(6); setOpenId(null); }} />}
           <div className={s.body}>
-            {t.note ? <p>{say(t.note)}</p> : null}
-            <h3 className={s.h}>{isL ? "The temple" : "The Peetha"}</h3>
-            {isL ? <LingaFacts j={t as Jyotirlinga} /> : <PeethaFacts p={t as ShaktiPeetha} full />}
+            <SiteStory kind={isL ? "jyotirlingas" : "peethas"} id={t.id} note={t.note}>
+              {isL ? <LingaFacts j={t as Jyotirlinga} /> : <PeethaFacts p={t as ShaktiPeetha} full />}
+            </SiteStory>
             {next ? (
               <button className={s.next} onClick={() => { haptic(8); setOpenId(next.id); }}>
                 <img src={ART[tab].leaf} alt="" />
@@ -292,5 +292,42 @@ function PeethaHero({ p, onBack }: { p: ShaktiPeetha; onBack: () => void }) {
       <p className={s.at}><MapPin size={15} weight="bold" /><span>{say(p.place)}</span></p>
       <PeethaGo p={p} />
     </div>
+  );
+}
+
+/* Full stories and extra facts, written by the Divasya team. Loaded per list
+   (public/sacred-stories), so the long text never weighs on the list itself. */
+type StoryEntry = { story: string[]; facts?: { label: string; value: string }[] };
+const STORY_CACHE: Partial<Record<string, Record<string, StoryEntry>>> = {};
+const SHOWN = new Set(["Deity", "Goddess", "Bhairava", "Part of Sati", "Where"]);
+
+function SiteStory({ kind, id, note, children }: { kind: "jyotirlingas" | "peethas"; id: string; note?: string; children: ReactNode }) {
+  const [all, setAll] = useState<Record<string, StoryEntry> | undefined>(STORY_CACHE[kind]);
+  useEffect(() => {
+    if (STORY_CACHE[kind]) { setAll(STORY_CACHE[kind]); return; }
+    let on = true;
+    fetch(`/sacred-stories/${kind}.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) { STORY_CACHE[kind] = d; if (on) setAll(d); } })
+      .catch(() => {});
+    return () => { on = false; };
+  }, [kind]);
+  const e = all?.[id];
+  const extra = (e?.facts ?? []).filter((f) => !SHOWN.has(f.label));
+  return (
+    <>
+      {e?.story?.length ? (
+        <div className={s.story}>{e.story.map((para, i) => <p key={i}>{para}</p>)}</div>
+      ) : note ? <p>{say(note)}</p> : null}
+      <h3 className={s.h}>{kind === "jyotirlingas" ? "The temple" : "The Peetha"}</h3>
+      {children}
+      {extra.length ? (
+        <dl className={s.facts} style={{ marginTop: 0 }}>
+          {extra.map((f) => (
+            <span key={f.label} style={{ display: "contents" }}><dt>{f.label}</dt><dd>{f.value}</dd></span>
+          ))}
+        </dl>
+      ) : null}
+    </>
   );
 }
