@@ -99,6 +99,7 @@ export const getMantras = () =>
     return r.map((m) => ({
       id: m["id"], name: m["name"], deva: m["deva"], translit: m["translit"],
       deity: m["deity"], defaultTarget: m["default_target"] ?? 108,
+      meaning: m["meaning"] ?? undefined, meaning_hi: m["meaning_hi"] ?? undefined,
     }));
   }, MANTRAS);
 

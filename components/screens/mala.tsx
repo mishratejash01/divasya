@@ -292,6 +292,9 @@ export function MalaScreen() {
                 <span>
                   <b className={hi ? "font-deva" : undefined}>{mantraText(m)}</b>
                   {sub && <small className={hi ? "font-deva" : undefined}>{sub}</small>}
+                  {on && (hi ? m.meaning_hi : m.meaning) && (
+                    <small className={hi ? "font-deva" : undefined} style={{ display: "block", marginTop: 4, lineHeight: 1.45, color: "#1C1C1E" }}>{hi ? m.meaning_hi : m.meaning}</small>
+                  )}
                 </span>
                 <Check size={18} weight="bold" className={s.tick} />
               </button>

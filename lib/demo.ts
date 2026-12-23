@@ -25,6 +25,9 @@ export type Mantra = {
   translit: string;
   deity: string;
   defaultTarget: number;
+  /** what the mantra means, in plain English and in Hindi */
+  meaning?: string;
+  meaning_hi?: string;
 };
 
 export type Astrologer = {
