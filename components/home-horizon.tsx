@@ -18,9 +18,8 @@ import { useApp } from "./app-context";
  * time it comes back into view it plays again.
  */
 const OUT = [0.16, 1, 0.3, 1] as const;
-const DAY_INK = "#5A1F2E";
-/** After dark the same ghat sits under the moon (design-preview/home2.css). */
-const isNight = () => { const h = new Date().getHours(); return h >= 18 || h < 5; };
+const INK = "#5A1F2E";
+const SOFT = "#8A4A42";
 
 export function HomeHorizon() {
   const { lang } = useApp();
@@ -29,8 +28,6 @@ export function HomeHorizon() {
   const reduce = useReducedMotion();
   const seen = useInView(ref, { amount: 0.3 });
   const on = reduce || seen;
-  const night = isNight();
-  const INK = night ? "#FFFFFF" : DAY_INK;
   const rise = (delay: number) => ({
     initial: reduce ? false : { y: 14, opacity: 0 },
     animate: on ? { y: 0, opacity: 1 } : { y: 14, opacity: 0 },
@@ -42,9 +39,7 @@ export function HomeHorizon() {
       {/* dawn sky — opens out of the white page, warming towards the river */}
       <motion.div
         className="absolute inset-0"
-        style={{ background: night
-          ? "linear-gradient(180deg, rgba(255,255,255,0) 0%, #2B2F5C 18%, #1B1E40 46%, #12142B 72%)"
-          : "linear-gradient(180deg, rgba(255,250,245,0) 0%, #FFF3E8 16%, #FDE6D3 34%, #F9D0B0 54%, #F3B48A 72%)" }}
+        style={{ background: "linear-gradient(180deg, rgba(255,250,245,0) 0%, #FFF3E8 16%, #FDE6D3 34%, #F9D0B0 54%, #F3B48A 72%)" }}
         initial={reduce ? false : { opacity: 0 }}
         animate={on ? { opacity: 1 } : { opacity: 0 }}
         transition={{ duration: 1.6 }}
@@ -67,19 +62,19 @@ export function HomeHorizon() {
           <span className="h-px flex-1" style={{ background: "linear-gradient(90deg, #B8783C, rgba(184,120,60,0))" }} />
         </motion.div>
 
-        <motion.p className="text-[26px] leading-[1.3]" style={{ color: INK, fontFamily: "var(--font-tiro), var(--font-deva), serif" }} {...rise(0.6)}>
+        <motion.p className="font-deva text-[25px] leading-tight" style={{ color: INK }} {...rise(0.6)}>
           तमसो मा ज्योतिर्गमय
         </motion.p>
         <motion.p
-          className={hi ? "mt-1.5 font-deva text-[16px]" : "mt-1.5 text-[17px] italic"}
-          style={{ color: INK, fontFamily: hi ? undefined : "var(--font-newsreader), Georgia, serif" }}
+          className={hi ? "mt-1.5 font-deva text-[14px]" : "mt-1.5 text-[13.5px] font-light"}
+          style={{ color: SOFT, fontFamily: hi ? undefined : "var(--font-lexend)" }}
           {...rise(0.8)}
         >
           {hi ? "अंधकार से मुझे प्रकाश की ओर ले चलो" : "From darkness, lead me to light"}
         </motion.p>
         <motion.p
-          className={hi ? "mt-2.5 font-deva text-[13px] font-semibold" : "mt-2.5 text-[12.5px] font-semibold"}
-          style={{ color: INK }}
+          className={hi ? "mt-2.5 font-deva text-[11px]" : "mt-2.5 text-[9.5px] uppercase tracking-[0.2em]"}
+          style={{ color: SOFT, opacity: 0.75, fontFamily: hi ? undefined : "var(--font-lexend)" }}
           {...rise(1)}
         >
           {hi ? "बृहदारण्यक उपनिषद्, 1.3.28" : "Brihadaranyaka Upanishad, 1.3.28"}
@@ -93,19 +88,13 @@ export function HomeHorizon() {
         animate={on ? { y: 0, opacity: 1 } : { y: 50, opacity: 0 }}
         transition={{ duration: 1.6, delay: 0.2, ease: OUT }}
       >
-        {/* the moon over the river at night */}
-        {night && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src="/chandra/moon.webp" alt="" className="absolute"
-            style={{ left: "62%", top: "6%", width: 78, height: 78, objectFit: "contain" }} />
-        )}
         {/* the sun, just risen behind the peaks */}
-        {!night && <span
+        <span
           className={reduce ? "absolute" : "hz-sun absolute"}
           style={{ left: "58%", top: "22%", width: 240, height: 240, marginLeft: -120, marginTop: -120, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,240,214,0.95) 0%, rgba(255,214,160,0.55) 30%, rgba(255,200,140,0) 68%)" }}
-        />}
+        />
         {/* birds crossing the dawn, in the open sky between the line and the peaks */}
-        {!reduce && !night && (
+        {!reduce && (
           <svg viewBox="0 0 402 60" className="pointer-events-none absolute inset-x-0 top-[4%] w-full" aria-hidden>
             <g className="hz-birds" fill="none" stroke="#6A2E34" strokeWidth="1.3" strokeLinecap="round" opacity="0.75">
               <path d="M0 0 q4 -4 8 0 q4 -4 8 0" transform="translate(0 30)" />
@@ -115,8 +104,7 @@ export function HomeHorizon() {
           </svg>
         )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img loading="lazy" decoding="async" src="/horizon/ghat-ext.webp" alt="" className="relative block w-full"
-          style={night ? { filter: "brightness(.5) saturate(.8) hue-rotate(-8deg)" } : undefined} />
+        <img loading="lazy" decoding="async" src="/horizon/ghat-ext.webp" alt="" className="relative block w-full" />
         {/* the diya's glow (the diya sits at 92.6% / 57.7% of the extended picture) */}
         <span
           className={reduce ? "absolute" : "hz-diya absolute"}
