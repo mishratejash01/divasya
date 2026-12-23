@@ -9,6 +9,7 @@ import { rashiLabel } from "@/lib/astro";
 import { logEvent } from "@/lib/chat";
 import { AppLang, contentLang, isAppLang, langInfo } from "@/lib/i18n/langs";
 import { haptic as playHaptic, type HapticInput } from "@/lib/haptics";
+import { captureInvite, claimInvite } from "@/lib/referral";
 
 // ---------------------------------------------------------------------------
 // Offline copies. Japa done in a tunnel must never vanish, and an offline
@@ -241,6 +242,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       sessionStorage.setItem("divasya:nav", JSON.stringify({ screen, history }));
     } catch { /* storage full or blocked — navigation still works */ }
   }, [screen, history]);
+
+  // an invite link (?ref=<user id>) is kept from the first visit until onboarding
+  useEffect(() => { captureInvite(); }, []);
 
   const statsRef = useRef<UserState>(EMPTY_STATE);
   const userRef = useRef<User | null>(null);
@@ -569,6 +573,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const completeOnboarding = useCallback(async (fields: Partial<Profile>) => {
     if (!userRef.current) return;
+    const uid = userRef.current.id;
     // Real Vedic identity: sidereal moon rashi + janma nakshatra from the
     // jyotish-grade engine (/api/kundli, Swiss Ephemeris). Falls back to the
     // sun-sign label if the birth date is unusable or the call fails.
@@ -596,6 +601,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       console.error("saveProfile failed", e);
     }
     logEvent("onboarded");
+    // joined with someone's invite link: credit them (the server checks it)
+    void claimInvite(uid);
   }, []);
 
   const logout = useCallback(async () => {

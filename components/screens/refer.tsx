@@ -8,11 +8,11 @@
 //  silver scratch card, their own invite link with Copy, WhatsApp and the
 //  share sheet, how it works, rewards and the friends who joined.
 //
-//  What is real today: the invite link (it carries the user id), Copy, the
-//  shares, and the Punya balance (earned in the app, from useApp). Who joined,
-//  the per-friend reward, the daily gift and the rewards come from
-//  useReferral (lib/referral.ts), which returns an empty, locked state until a
-//  referral backend exists. Nothing here is made up.
+//  The invite link carries the user id. Who joined, the per-friend reward,
+//  the Punya balance, the daily gift and the rewards come from useReferral
+//  (lib/referral.ts, backed by /api/referral/*). Until it answers, the lotus
+//  shows the Punya earned in the app (useApp) and the rest stays locked.
+//  Nothing here is made up.
 // ============================================================================
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
@@ -64,8 +64,10 @@ function ago(iso: string): string {
 }
 
 export function ReferScreen() {
-  const { back, user, profile, punya } = useApp();
+  const { back, user, profile, punya: appPunya } = useApp();
   const ref = useReferral(user?.id ?? profile?.id ?? null);
+  // once the referral server answers, its ledger is the balance that can be redeemed
+  const punya = ref.live && ref.balance != null ? ref.balance : appPunya;
   const [night] = useState(() => { const h = new Date().getHours(); return h < 6 || h >= 18; });
 
   const rootRef = useRef<HTMLDivElement>(null);

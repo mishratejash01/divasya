@@ -25,6 +25,7 @@ const KIND_LABEL: Record<string, string> = {
   release: "Returned to wallet",
   refund: "Refund",
   adjust: "Adjustment",
+  reward: "From your Punya",
 };
 
 const TOPUP_CHIPS = [251, 500, 1000, 2100];
