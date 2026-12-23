@@ -1,0 +1,273 @@
+/* ═══════════ Home (design-preview/home2.html + home2.css, approved) ═══════════
+
+   TYPE, one system: Figtree for everything read and tapped; Newsreader only for
+   the words of scripture (Today's message) and Tiro Devanagari Sanskrit for the
+   Sanskrit line. Scale (px): 22 banner headline / 19 section header / 16 card
+   title / 14.5 body / 13 tile label / 12 small tags. 500 and 600 for text, 700
+   for headlines only.
+
+   COLOUR: black ink on white. Colour comes from the art or from meaning:
+   violet #5B2EA6 for the Kundli report, kumkum #8A1C2B for devotion actions,
+   white capsules on dark heroes, red only for Shadow time and Live. */
+
+.root {
+  --ink: #1C1C1E;
+  --paper: #FFFFFF;
+  --cream: #FBF7F1;
+  --sand: #F7EFE3;
+  --lilac: #F1EBFB;
+  --violet: #5B2EA6;
+  --kumkum: #8A1C2B;
+  --red: #B42318;
+  --rule: rgba(28, 28, 30, .08);
+  --gut: 22px;
+  --ui: var(--font-figtree), var(--font-deva), system-ui, sans-serif;
+  --verse: var(--font-newsreader), Georgia, serif;
+  --deva: var(--font-tiro), var(--font-newsreader), serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+/* resets at element weight (:where adds none), so every class below wins */
+:where(.root) :where(h1, h2, h3, p, figure, ol, blockquote) { margin: 0; padding: 0; }
+:where(.root) ol { list-style: none; }
+:where(.root) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; -webkit-tap-highlight-color: transparent; }
+:where(.root) img { display: block; }
+
+/* the app column: never wider than 560 (desktop reuses it), centred */
+.col { position: relative; width: 100%; max-width: 560px; margin: 0 auto; overflow-x: clip; }
+
+/* ───────── the navbar: deep saffron to maroon, cream marks, text-only tabs ───────── */
+.nav { position: sticky; top: 0; z-index: 30; padding-top: calc(14px + env(safe-area-inset-top, 0px)); padding-bottom: 6px;
+  background: linear-gradient(155deg, #C0440E 0%, #8A2B22 60%, #6E1D2E 100%); border-radius: 0 0 16px 16px; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 0 calc(var(--gut) - 8px); }
+.ic { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 999px; color: #FBE8C6; }
+.word { display: block; height: 30px; aspect-ratio: 985 / 355; margin-right: auto; background: #FDEFD6;
+  -webkit-mask: url(/brand/divasya-wordmark-ink.png) center / contain no-repeat; mask: url(/brand/divasya-wordmark-ink.png) center / contain no-repeat; }
+.wordBtn { margin-right: auto; }
+.wallet { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px 0 11px; border-radius: 999px;
+  background: rgba(255, 255, 255, .14); color: #FDEEDA; }
+.wallet b { font-size: 14.5px; font-weight: 700; letter-spacing: -.01em; color: #FDEEDA; }
+.bell { background: rgba(255, 255, 255, .14); }
+.bell i { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 999px; background: var(--red); box-shadow: 0 0 0 2px #fff; }
+.search { display: flex; align-items: center; gap: 10px; width: calc(100% - var(--gut) * 2); height: 46px; margin: 10px var(--gut) 0; padding: 0 16px;
+  border-radius: 999px; background: rgba(255, 255, 255, .14); color: #FFFFFF; text-align: left; }
+.search span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; color: #FFFFFF; }
+.tabs { display: flex; gap: 20px; margin-top: 12px; padding: 0 var(--gut) 8px; overflow-x: auto; }
+.tab { flex: none; display: flex; flex-direction: column; align-items: center; }
+.tab span { font-size: 13.5px; font-weight: 500; white-space: nowrap; color: #FDEEDA; }
+.tab:active span { opacity: .7; }
+
+/* ───────── the ticker: the day in one endless line ───────── */
+.ticker { position: relative; margin-top: 18px; overflow: hidden; white-space: nowrap;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.track { display: inline-flex; animation: tick 48s linear infinite; }
+.ticker:hover .track, .ticker:active .track, .parked .track { animation-play-state: paused; }
+@keyframes tick { to { transform: translateX(-50%); } }
+.run { display: inline-flex; }
+.tk { display: inline-flex; align-items: center; gap: 8px; padding: 10px 0 10px 28px; font-size: 14px; }
+.tk img { width: 30px; height: 30px; object-fit: contain; }
+.tk span { font-weight: 500; }
+.tk b { font-weight: 700; }
+.tk.warn b { color: var(--red); }
+
+/* ───────── my details ───────── */
+.meSec { padding: 0 var(--gut); margin-top: 18px; }
+.card { display: block; width: 100%; padding: 18px 18px 16px; border-radius: 22px; background: var(--cream); text-align: left; }
+.who { display: flex; align-items: center; gap: 14px; }
+.who > img { flex: none; width: 56px; height: 56px; border-radius: 999px; object-fit: cover; background: #FFE9CF; }
+.id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 500; }
+.nm { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; min-width: 0; }
+.nm b { font-size: 19px; font-weight: 700; letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm em { padding: 3px 9px; border-radius: 999px; background: var(--kumkum); color: #fff; font-style: normal; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.id strong { font-weight: 700; }
+.born { display: grid; grid-template-columns: 1.25fr .8fr 1fr; gap: 10px; margin-top: 16px; }
+.born small { display: block; font-size: 12.5px; font-weight: 500; }
+.born b { display: block; margin-top: 2px; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ───────── hero carousel ───────── */
+.hero { margin-top: 24px; }
+.rail { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--gut); padding: 0 var(--gut); }
+.ban { position: relative; flex: none; width: 100%; height: 196px; scroll-snap-align: start; overflow: hidden; border-radius: 22px;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 22px; text-align: left; }
+.lilac { background: var(--lilac); }
+.maroon { background: #5E1320; }
+.teal { background: #103C3A; }
+.night { background: #0A0A0B; }
+.ban h3 { position: relative; z-index: 2; max-width: 52%; font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.ban:not(.lilac) h3, .ban:not(.lilac) .tag { color: #fff; }
+.ban .cap { position: relative; z-index: 2; margin-top: 16px; }
+.tag { position: relative; z-index: 2; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.ban > img { position: absolute; z-index: 1; right: 12px; top: 50%; transform: translateY(-50%); width: 40%; max-height: 82%; object-fit: contain; }
+.night > img { right: 18px; width: 34%; max-height: 88%; }
+.maroon > img { width: 38%; }
+/* community: real photos, fanned like a feed */
+.fan { position: absolute; z-index: 1; right: 14px; top: 22px; bottom: 22px; width: 42%; }
+.fan img { position: absolute; width: 74px; height: 104px; object-fit: cover; border-radius: 12px; box-shadow: 0 0 0 3px #103C3A; }
+.fan img:nth-child(1) { right: 70px; top: 18px; rotate: -7deg; }
+.fan img:nth-child(2) { right: 0; top: 0; rotate: 6deg; }
+.fan img:nth-child(3) { right: 34px; bottom: -2px; rotate: -1deg; z-index: 2; }
+
+.dots { display: flex; justify-content: center; gap: 6px; margin-top: 14px; }
+.dots button { width: 6px; height: 6px; border-radius: 999px; background: rgba(28, 28, 30, .18); transition: width .3s, background .3s; }
+.dots button.on { width: 18px; background: var(--ink); }
+
+/* capsules: the only buttons on the page */
+.cap { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 20px; border-radius: 999px;
+  font-size: 14.5px; font-weight: 600; white-space: nowrap; transition: transform .15s; }
+.cap:active { transform: scale(.97); }
+.white { background: #fff; color: var(--ink); }
+.violet { background: var(--violet); color: #fff; }
+.kumkum { background: var(--kumkum); color: #fff; }
+
+/* ───────── sections ───────── */
+.sec { margin-top: 44px; padding: 0 var(--gut); }
+.sh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.sh h2 { font-size: 19px; font-weight: 700; letter-spacing: -.015em; }
+.shSub { margin-top: 30px; }
+.more { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin-right: -6px; padding: 0 6px; font-size: 14px; font-weight: 600; }
+
+/* Set my mood: the night sky, its own moon */
+.mood { position: relative; display: flex; width: 100%; min-height: 150px; padding: 24px 22px; overflow: hidden; border-radius: 22px; background: #0A0A0B; text-align: left; }
+.moodMoon { position: absolute; right: -34px; top: 50%; width: 170px; height: 170px; transform: translateY(-50%); object-fit: contain; pointer-events: none; }
+.moodBody { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 16px; max-width: 64%; }
+.moodBody b { font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; color: #fff; }
+
+/* the mood sheet: the night sky's moods, then the mood's guidance */
+.sheetBack { position: fixed; inset: 0; z-index: 150; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .5); }
+.sheet { width: 100%; max-width: 560px; padding: 26px var(--gut, 22px) calc(env(safe-area-inset-bottom, 0px) + 32px); border-radius: 26px 26px 0 0;
+  background: #0A0A0B; color: #fff; font-family: var(--font-figtree), system-ui, sans-serif; --gut: 22px; }
+.sheet h2 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.02em; color: #fff; }
+.sheet p { margin: 12px 0 0; font-size: 16px; line-height: 1.55; color: #fff; }
+.moods { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.moods button { height: 52px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .12); color: #fff; font: 600 15.5px var(--font-figtree), system-ui, sans-serif; text-align: center; cursor: pointer; transition: background .2s; }
+.moods button:active { background: rgba(255, 255, 255, .22); }
+.moods button.picked { background: #fff; color: #1C1C1E; }
+.acts2 { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 24px; }
+.acts2 button { height: 50px; border: 0; border-radius: 999px; font: 600 15px var(--font-figtree), system-ui, sans-serif; cursor: pointer; }
+.acts2 .actMain { background: #fff; color: #1C1C1E; }
+.acts2 .actGhost { background: rgba(255, 255, 255, .12); color: #fff; }
+
+/* Today's message: the only serif on the page */
+.verse { padding: 26px 22px 22px; border-radius: 22px; background: var(--sand); }
+.sa { font-family: var(--deva); font-size: 18px; line-height: 1.75; white-space: pre-line; }
+.en { margin-top: 16px; font-family: var(--verse); font-size: 18.5px; line-height: 1.5; font-weight: 400; letter-spacing: -.005em; }
+.sa + .en { margin-top: 16px; }
+.verse figcaption { margin-top: 16px; font-size: 13px; font-weight: 600; }
+.verse .cap { margin-top: 20px; }
+
+/* today's horoscope */
+.horo { display: flex; align-items: flex-start; gap: 16px; width: 100%; text-align: left; }
+.horo > img { flex: none; width: 76px; height: 76px; object-fit: contain; }
+.tx { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.tx b { font-size: 18px; font-weight: 700; letter-spacing: -.015em; }
+.tx > span { margin-top: 4px; font-size: 14.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tx em { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; font-style: normal; font-size: 14px; font-weight: 600; }
+
+/* Free Kundli, with the report */
+.kundli { position: relative; padding: 22px 22px 20px; border-radius: 22px; background: var(--lilac); overflow: hidden; }
+.kundli > img { position: absolute; top: 12px; right: 12px; width: 108px; }
+.kundli > b { display: flex; align-items: center; max-width: calc(100% - 120px); min-height: 84px; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+.link { display: inline-flex; align-items: center; gap: 4px; min-height: 42px; font-size: 14.5px; font-weight: 600; }
+
+/* ───────── category bands (flat colour top, a white tray of tools) ───────── */
+.band { border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(28, 28, 30, .06), 0 12px 28px -18px rgba(60, 40, 20, .35); }
+.bandTop { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 104px; padding: 18px 18px 30px 22px; background: var(--band); text-align: left; }
+.solo .bandTop { padding-bottom: 18px; }
+.bandTop h2 { flex: 1; min-width: 0; font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; color: #fff; }
+.bandTop img { flex: none; width: 70px; height: 70px; object-fit: contain; animation: float 5.5s ease-in-out infinite; }
+.parked .bandTop img { animation-play-state: paused; }
+@keyframes float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-6px) rotate(3deg); } }
+.tools { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 6px; padding: 14px 10px 20px; background: #fff; }
+/* the shikhara toran: a row of white temple spires biting into the colour */
+.toran { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 22px; background-repeat: repeat-x; background-position: bottom left; background-size: 30px 22px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 22'%3E%3Cpath d='M0,22 C4,17 11,9 15,4 C19,9 26,17 30,22 Z' fill='%23ffffff'/%3E%3Ccircle cx='15' cy='2.6' r='1.3' fill='%23ffffff'/%3E%3Crect x='14.5' y='3' width='1' height='2' fill='%23ffffff'/%3E%3C/svg%3E"); }
+/* every tile identical: fixed square, art centred and scaled per piece (--s) */
+.tool { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-width: 0; text-align: center; }
+.tool i { display: grid; place-items: center; width: 64px; height: 64px; flex: none; border-radius: 18px; background: var(--tint); overflow: hidden; transition: transform .15s; color: var(--ink); }
+.tool:active i { transform: scale(.94); }
+.tool img { width: 44px; height: 44px; object-fit: contain; object-position: center; transform: scale(var(--s, 1)); }
+.tool b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; width: 100%; min-height: calc(12.5px * 1.25 * 2); margin-top: 8px; font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.tool em { margin-top: 3px; font-style: normal; font-size: 11px; font-weight: 700; }
+.tool em.soon { color: var(--violet); }
+.tool em.live { display: inline-flex; align-items: center; gap: 4px; color: var(--red); }
+.tool em.live::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--red); }
+/* More: the last tile of every band, a bold caret in the band's colour, no tile behind it */
+.moreTile i { background: transparent; color: var(--band); }
+/* a band of four tools keeps More beside them, in one row of five */
+.five { grid-template-columns: repeat(5, 1fr); gap: 18px 2px; padding-left: 6px; padding-right: 6px; }
+.five .tool i { width: 56px; height: 56px; }
+.five .tool b { font-size: 11.5px; letter-spacing: -.01em; }
+
+/* ───────── Festivals: a light card, dates as calendar leaves ───────── */
+.leaf { flex: none; display: flex; flex-direction: column; align-items: center; width: 58px; overflow: hidden; border-radius: 12px; background: #fff;
+  box-shadow: 0 0 0 1px rgba(28, 28, 30, .1); text-align: center; }
+.leaf small { display: block; width: 100%; padding: 3px 0; background: var(--kumkum); color: #fff; font-size: 10.5px; font-weight: 600; }
+.leaf b { margin-top: 4px; font-size: 22px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.leaf span { margin: 3px 0 6px; font-size: 11px; font-weight: 600; }
+.big { width: 78px; border-radius: 14px; }
+.big small { padding: 5px 0; font-size: 12px; }
+.big b { margin-top: 6px; font-size: 34px; }
+.big span { margin: 4px 0 9px; font-size: 12.5px; }
+.fest { position: relative; display: flex; align-items: center; gap: 16px; width: 100%; min-height: 150px; padding: 20px 112px 20px 18px; border-radius: 22px; background: var(--sand); overflow: hidden; text-align: left; }
+.fest > img { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); height: 128px; width: auto; max-width: 100px; object-fit: contain; }
+.festBody { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.festBody b { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.festBody > span { margin-top: 4px; font-size: 13.5px; font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.festBody em { display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; font-style: normal; font-size: 14px; font-weight: 600; color: var(--kumkum); }
+.fests { margin-top: 8px; }
+.fests button { display: flex; align-items: center; gap: 16px; width: 100%; padding: 12px 0; text-align: left; }
+.fests .n { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.fests img { flex: none; width: 52px; height: 52px; object-fit: contain; }
+
+/* ───────── Community: two recent posts, as they appear in the feed ───────── */
+.prompt { display: flex; align-items: center; gap: 12px; width: 100%; height: 52px; padding: 0 16px 0 6px; border-radius: 999px; background: var(--cream); font-size: 15px; font-weight: 500; text-align: left; }
+.prompt img { width: 40px; height: 40px; border-radius: 999px; background: #FFF1DC; object-fit: contain; padding: 3px; }
+.prompt span { flex: 1; }
+.post { margin-top: 28px; }
+.post + .post { padding-top: 26px; border-top: 1px solid var(--rule); }
+.postBy { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.postBy img { width: 42px; height: 42px; border-radius: 999px; object-fit: contain; padding: 3px; }
+.postBy b { display: block; font-size: 15px; font-weight: 600; }
+.postBy small { display: block; font-size: 13px; font-weight: 500; }
+.postText { display: block; width: 100%; margin-top: 12px; font-size: 15px; line-height: 1.5; text-align: left; white-space: pre-line;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.photos { display: grid; gap: 4px; width: 100%; margin-top: 14px; border-radius: 16px; overflow: hidden; }
+.photos img { width: 100%; height: 100%; object-fit: cover; }
+.n1 img { height: 220px; }
+.n2 { grid-template-columns: 1fr 1fr; grid-template-rows: 180px; }
+.n3 { grid-template-columns: 2fr 1fr; grid-template-rows: 108px 108px; }
+.n3 img:first-child { grid-row: 1 / 3; }
+.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 108px 108px; }
+.acts { display: flex; gap: 22px; margin-top: 10px; }
+.acts button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-size: 14px; font-weight: 500; }
+.acts button.liked { color: var(--kumkum); }
+
+/* ───────── Store: product cards two across ───────── */
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 14px; }
+.prod { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+.ph { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 18px; background: #F6F3EE; overflow: hidden; }
+.ph img { width: 82%; height: 82%; object-fit: contain; transition: transform .2s; }
+.prod:active .ph img { transform: scale(.97); }
+.ph em { position: absolute; left: 10px; top: 10px; padding: 4px 9px; border-radius: 999px; background: #fff; font-style: normal; font-size: 11px; font-weight: 600; }
+.prod > b { min-height: calc(14.5px * 1.4 * 2); margin-top: 12px; font-size: 14.5px; font-weight: 500; line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pr { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
+.pr strong { font-size: 18px; font-weight: 700; letter-spacing: -.02em; color: #15803D; }
+.pr s { font-size: 13px; font-weight: 500; color: var(--ink); }
+
+/* quiet footer */
+.foot { margin-top: 64px; padding: 0 var(--gut); text-align: center; }
+.foot img { width: 96px; height: auto; margin: 0 auto; }
+.foot nav { display: flex; justify-content: center; gap: 22px; margin-top: 16px; }
+.foot a { font-size: 13.5px; font-weight: 500; color: var(--ink); text-decoration: none; }
+.foot p { margin-top: 12px; font-size: 13px; font-weight: 500; }
+
+/* the close: the ghat (components/home-horizon.tsx) */
+.hz { margin-top: 40px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .track, .bandTop img { animation: none; }
+}

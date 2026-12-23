@@ -4,9 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { portalRoot } from "./portal-root";
 import { motion, AnimatePresence } from "framer-motion";
-import { CaretRight } from "@phosphor-icons/react";
 import { useApp, type ScreenName } from "./app-context";
-import { RevealText } from "./reveal-text";
 import { reduced } from "@/lib/motion";
 import { useUserCoords } from "@/lib/user-coords";
 import dynamic from "next/dynamic";
@@ -14,6 +12,8 @@ import { SpaceDiveFlat } from "./mood/space-dive-flat";
 import { MoodAnalysis } from "./mood/mood-analysis";
 import { webglOk } from "./mood/app-open";
 import { logCheckIn } from "./mood/signals";
+import { homeFonts } from "./fonts/home";
+import s from "./screens/home.module.css";
 
 // three.js loads only when Set my mood is pressed (fetched on the press, before the tap ends)
 const loadDive = () => import("./mood/space-dive");
@@ -131,6 +131,8 @@ export function HomeMood() {
   const { lang, go, haptic, setDeity } = useApp();
   const [moodId, setMoodId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  // the sheet's second step: the picked mood's guidance and its two practices
+  const [shown, setShown] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   // the Set my mood flow: the dive into space, then Mood Analysis, then the mood sheet
   const [stage, setStage] = useState<"idle" | "dive" | "analysis">("idle");
@@ -150,7 +152,7 @@ export function HomeMood() {
   function pick(id: string) {
     haptic(8);
     setMoodId(id);
-    setOpen(false);
+    setShown(id);
     try { localStorage.setItem(KEY, JSON.stringify({ id, date: today() })); } catch {}
     void logCheckIn(id, today(), coords);
   }
@@ -162,71 +164,33 @@ export function HomeMood() {
     setStage("dive");
   }
 
+  function close() { setOpen(false); setShown(null); }
+
   const mood = MOODS.find((m) => m.id === moodId);
+  const showing = MOODS.find((m) => m.id === shown);
   const t = (en: string, hi: string) => (lang === "hi" ? hi : en);
 
   return (
-    <div className="reveal gutter pt-4">
-      <section
-        className="relative overflow-hidden rounded-2xl p-4 text-[#FDEFD6]"
-        style={{ background: `linear-gradient(140deg, ${(mood?.tint ?? ["#161618", "#0A0A0B"])[0]} 0%, ${(mood?.tint ?? ["#161618", "#0A0A0B"])[1]} 100%)`, transition: "background 0.6s" }}
+    <section className={s.sec}>
+      {/* the whole card is the button: Set my mood opens into space; once a mood
+          is set it opens the moods again, to change it */}
+      <button
+        ref={setBtn}
+        className={s.mood}
+        onPointerDown={() => { if (!mood) void loadDive(); }}
+        onClick={() => { if (mood) { haptic(6); setOpen(true); } else startFlow(); }}
       >
-        {/* a quiet moon in the corner, waxing with the card */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/cosmic/phase-0.webp" alt="" className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 opacity-25" />
-
-        <AnimatePresence mode="wait">
-          {mood ? (
-            <motion.div
-              key={mood.id}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <RevealText
-                as="h3"
-                text={mood.name[lang]}
-                className={lang === "hi" ? "font-deva text-[24px] leading-tight" : "font-display text-[24px] leading-tight"}
-              />
-              <p className={lang === "hi" ? "mt-2 font-deva text-[13.5px] leading-relaxed text-[#FDEFD6]/90" : "mt-2 text-[12.5px] leading-relaxed text-[#FDEFD6]/90"}>
-                {mood.line[lang]}
-              </p>
-              <div className="mt-3 flex flex-col gap-1.5">
-                {mood.actions.map((a) => (
-                  <button
-                    key={a.label.en}
-                    onClick={() => { haptic(6); if (a.deity) setDeity(a.deity); go(a.to, a.params); }}
-                    className="flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-[12.5px]"
-                    style={{ background: "rgba(255,255,255,0.12)" }}
-                  >
-                    <span>{a.label[lang]}</span>
-                    <CaretRight size={14} weight="bold" />
-                  </button>
-                ))}
-              </div>
-              <button onClick={() => setOpen(true)} className="mt-3 text-[11px] text-[#F3D6B0] underline underline-offset-4">
-                {t("Change mood", "मन बदलें")}
-              </button>
-            </motion.div>
-          ) : (
-            <motion.div key="ask" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <h3 className={lang === "hi" ? "font-deva text-[22px] leading-tight" : "font-display text-[22px] leading-tight"}>
-                {t("How is your mind today?", "आज आपका मन कैसा है?")}
-              </h3>
-              <button
-                ref={setBtn}
-                onPointerDown={() => { void loadDive(); }}
-                onClick={startFlow}
-                className="mt-3.5 rounded-full px-4 py-2 text-[12.5px] font-medium"
-                style={{ background: "#FFFFFF", color: "#0B0B0F" }}
-              >
-                {t("Set my mood", "मेरा मन चुनें")}
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </section>
+        <img className={s.moodMoon} src="/cosmic/moon-full.webp" alt="" />
+        <span className={s.moodBody}>
+          <b>
+            {mood
+              ? t(`Feeling ${mood.name.en.toLowerCase()} today`, `आज मन ${mood.name.hi} है`)
+              : t("How is your mind today?", "आज आपका मन कैसा है?")}
+          </b>
+          <span className={`${s.cap} ${s.white}`}>{mood ? t("Change my mood", "मन बदलें") : t("Set my mood", "मेरा मन चुनें")}</span>
+        </span>
+      </button>
 
       {/* Set my mood: the dive into space, then Mood Analysis */}
       {mounted && stage !== "idle" &&
@@ -243,58 +207,61 @@ export function HomeMood() {
           portalRoot()
         )}
 
-      {/* the picker — a bottom sheet over everything */}
+      {/* the moods, then the picked mood's guidance: a night sheet over everything */}
       {mounted &&
         createPortal(
           <AnimatePresence>
             {open && (
               <motion.div
-                className="fixed inset-0 z-[150] flex items-end"
-                style={{ background: "rgba(10,10,20,0.45)" }}
+                className={`${s.sheetBack} ${homeFonts}`}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                onClick={() => setOpen(false)}
+                onClick={close}
+                data-i18n-new
               >
                 <motion.div
-                  className="w-full rounded-t-3xl px-4 pt-3"
-                  style={{ background: "var(--surface)", paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 20px)" }}
+                  className={s.sheet}
                   initial={{ y: "100%" }}
                   animate={{ y: 0 }}
                   exit={{ y: "100%" }}
                   transition={{ type: "spring", stiffness: 320, damping: 32 }}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="mx-auto mb-3 h-1 w-10 rounded-full" style={{ background: "var(--line-strong)" }} />
-                  <div className={lang === "hi" ? "font-deva text-[18px] text-ink" : "font-display text-[18px] text-ink"}>
-                    {t("How is your mind today?", "आज आपका मन कैसा है?")}
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    {MOODS.map((m, i) => (
-                      <motion.button
-                        key={m.id}
-                        onClick={() => pick(m.id)}
-                        className="flex h-[52px] items-center rounded-2xl px-3.5 text-left"
-                        style={{
-                          background: `linear-gradient(140deg, ${m.tint[0]}, ${m.tint[1]})`,
-                          outline: m.id === moodId ? "2px solid var(--bhagwa)" : "none",
-                          outlineOffset: 2,
-                        }}
-                        initial={{ opacity: 0, y: 14 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.05 + i * 0.04, duration: 0.35 }}
-                        whileTap={{ scale: 0.96 }}
-                      >
-                        <span className={lang === "hi" ? "font-deva text-[15px] text-[#FDEFD6]" : "text-[13.5px] font-medium text-[#FDEFD6]"}>{m.name[lang]}</span>
-                      </motion.button>
-                    ))}
-                  </div>
+                  {showing ? (
+                    <>
+                      <h2 className={lang === "hi" ? "font-deva" : undefined}>{showing.name[lang]}</h2>
+                      <p className={lang === "hi" ? "font-deva" : undefined}>{showing.line[lang]}</p>
+                      <div className={s.acts2}>
+                        {showing.actions.map((a, i) => (
+                          <button
+                            key={a.label.en}
+                            className={i === 0 ? s.actMain : s.actGhost}
+                            onClick={() => { haptic(6); close(); if (a.deity) setDeity(a.deity); go(a.to, a.params); }}
+                          >
+                            {a.label[lang]}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <h2 className={lang === "hi" ? "font-deva" : undefined}>{t("How is your mind today?", "आज आपका मन कैसा है?")}</h2>
+                      <div className={s.moods}>
+                        {MOODS.map((m) => (
+                          <button key={m.id} className={m.id === moodId ? s.picked : undefined} onClick={() => pick(m.id)}>
+                            {m.name[lang]}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </motion.div>
               </motion.div>
             )}
           </AnimatePresence>,
           portalRoot()
         )}
-    </div>
+    </section>
   );
 }

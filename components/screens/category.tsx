@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import { CaretLeft } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { DevotionalIllustration } from "../ui";
-import { NAV, navEntries, type NavEntry } from "../nav-map";
+import { NAV, navEntries, type NavEntry, type NavGroup } from "../nav-map";
 import { isIosApp } from "@/lib/platform";
 import s from "./category.module.css";
 
@@ -15,6 +15,44 @@ import s from "./category.module.css";
  */
 /** Kept for the sidebar's import; the map itself lives in nav-map. */
 export const CATEGORIES = NAV;
+
+/** The nav map's entry for a screen (and tab), so a group built here keeps its label and hint. */
+const entryFor = (to: string, label?: string): NavEntry => {
+  for (const g of Object.values(NAV)) {
+    const e = g.entries.find((x) => x.to === to && (!label || x.label === label));
+    if (e) return e;
+  }
+  throw new Error(`no nav entry for ${to}`);
+};
+
+/**
+ * Home's bands that are not groups of the shared nav map: Panchang and
+ * Auspicious Times (tools that live in Astrology and Devotion there), and
+ * Community and Rewards. Their "More" opens this screen, so every tool of the
+ * band is listed here. Kept local so the menu and search stay as they were.
+ */
+const HOME_GROUPS: Record<string, NavGroup> = {
+  panchang: {
+    id: "panchang",
+    title: "Panchang and Auspicious Times",
+    note: "",
+    layout: "grid",
+    entries: [entryFor("panchang"), entryFor("muhurta"), entryFor("festivals"), entryFor("calendar")],
+  },
+  community: {
+    id: "community",
+    title: "Community and Rewards",
+    note: "",
+    layout: "grid",
+    entries: [
+      { label: "Refer and earn", hint: "Invite friends and earn Punya", icon: "solar:gift-bold-duotone", art: "lotus", to: "refer" },
+      { label: "Community", hint: "Posts, prayers and darshan photos from devotees", icon: "solar:users-group-rounded-bold-duotone", art: "om", to: "community" },
+      { label: "Daily gift", hint: "Your Punya for today", icon: "solar:gift-bold-duotone", art: "diya", to: "refer" },
+      { label: "Write a post", hint: "Share a thought or a darshan", icon: "solar:pen-new-square-bold-duotone", art: "journal", to: "community", params: { compose: true } },
+    ],
+  },
+};
+const GROUPS: Record<string, NavGroup> = { ...NAV, ...HOME_GROUPS };
 
 /**
  * Hub card family: one soft wash per hub, full-colour artwork rising out of the
@@ -83,12 +121,34 @@ const HUBS: Record<string, Hub> = {
     art: {
       "My Kundli": "/home/tools/my-kundli.webp",
       "AI Jyotishi": "/home/tools/ai-jyotishi.webp",
-      "Talk to a Deity": "/home/tools/talk-jyotishi.webp",
+      "Talk to a Deity": "/spot/deity-ganesha.webp",
+      "Talk to an Astrologer": "/home/tools/talk-jyotishi.webp",
       "Panchang": "/home/tools/panchang.webp",
       "Good Day Finder": "/home/tools/muhurat.webp",
       "Hindu Calendar": "/cosmic/moon-full.webp",
       "Horoscope": "/cosmic/zodiac.webp",
       "Transits": "/home/ticker/nakshatra.webp",
+    },
+    // the screen is a Coming soon page until consultations open
+    extra: [
+      { label: "Talk to an Astrologer", hint: "Coming soon", icon: "solar:chat-round-call-bold-duotone", to: "consult" },
+    ],
+  },
+  panchang: {
+    wash: ["#EEF7F5", "#DCEDEA"],
+    art: {
+      "Panchang": "/home/tools/panchang.webp",
+      "Good Day Finder": "/home/tools/muhurat.webp",
+      "Festivals": "/home/tools/festivals.webp",
+      "Hindu Calendar": "/cosmic/moon-full.webp",
+    },
+  },
+  community: {
+    wash: ["#FCF0F2", "#F6E2E6"],
+    art: {
+      "Refer and earn": "/spot/punya.webp",
+      "Community": "/spot/deity-ganesha.webp",
+      "Write a post": "/spot/journal.webp",
     },
   },
 };
@@ -98,7 +158,7 @@ export function CategoryScreen() {
   const { screen, back, go, haptic } = useApp();
   const ios = isIosApp();
   const id = (screen.params?.id as string) || "astro";
-  const cat = CATEGORIES[id] ?? CATEGORIES.astro;
+  const cat = GROUPS[id] ?? GROUPS.astro;
   const hub = HUBS[cat.id] ?? FALLBACK_HUB;
 
   let entries: (NavEntry & { wide?: boolean })[] = [...navEntries(cat, ios), ...(hub.extra ?? [])];

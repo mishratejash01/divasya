@@ -128,6 +128,16 @@ export function CommunityScreen() {
     setComposing(true);
   };
 
+  // "Write a post" (Home's Community band, and its prompt) opens the composer
+  const wantsCompose = screen.params?.compose === true;
+  const composeAsked = useRef(false);
+  useEffect(() => {
+    if (!wantsCompose || composeAsked.current) return;
+    composeAsked.current = true;
+    openCompose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsCompose]);
+
   // ── what a card can do ──
   const act: CardActions = {
     like: async (p) => {

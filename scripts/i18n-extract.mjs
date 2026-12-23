@@ -78,6 +78,7 @@ function looksLikeText(s) {
   // font family names and WebGL extension names are code, not interface text
   if (/^Noto (Sans|Serif)\b/.test(s) || /^[A-Z0-9]+_[a-z0-9_]+$/.test(s)) return false;
   // locale tags and SVG path data are code
+  if (/^[\d.]+fr( [\d.]+fr)*$/.test(s)) return false;
   if (/^[a-z]{2,3}(-[A-Za-z0-9]{1,8})+$/.test(s) || /^M[-\d. ]/.test(s)) return false;
   const t = norm(s);
   if (t.length < 2 || t.length > 2000) return false;
