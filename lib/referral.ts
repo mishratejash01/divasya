@@ -49,6 +49,9 @@ export type Reward = {
 /** Today's scratch gift. null means locked (no gift today, or no backend). */
 export type Gift = { amount: number; claimed: boolean };
 
+/** What revealing today's gift gave: the amount, and the ledger balance after it. */
+export type GiftResult = { amount: number; balance: number };
+
 export type ReferralData = {
   /** false until a referral backend answers; the screen then shows the locked state */
   live: boolean;
@@ -60,8 +63,16 @@ export type ReferralData = {
   circle: CircleFriend[];
   rewards: Reward[];
   gift: Gift | null;
-  /** credit today's gift; resolves to the amount credited, or null if refused */
-  claimGift: () => Promise<number | null>;
+  /**
+   * Reveal and credit today's gift. Resolves to the amount and the new ledger
+   * balance, or null if the server did not answer. The server credits once a
+   * day; asking again returns the same amount and credits nothing more. This
+   * does not move the balance yet: the card calls credit() at the beat where
+   * the meter should fill.
+   */
+  claimGift: () => Promise<GiftResult | null>;
+  /** show a ledger balance the server returned, then reload the summary */
+  credit: (balance: number) => void;
   /** spend Punya on a reward; resolves true once the server granted it */
   redeem: (rewardId: string) => Promise<boolean>;
 };
@@ -122,12 +133,16 @@ export function useReferral(userId: string | null | undefined): ReferralData {
     void load();
   }, [userId, load]);
 
-  const claimGift = useCallback(async () => {
+  const claimGift = useCallback(async (): Promise<GiftResult | null> => {
     const r = await call<{ ok: boolean; amount: number; balance: number }>("/api/referral/gift", { method: "POST", body: {} });
-    if (!r?.ok) return null;
-    setBalance(r.balance);
-    return r.amount;
+    if (!r?.ok || typeof r.amount !== "number" || typeof r.balance !== "number") return null;
+    return { amount: r.amount, balance: r.balance };
   }, []);
+
+  const credit = useCallback((b: number) => {
+    setBalance(b);
+    void load();
+  }, [load]);
 
   const redeem = useCallback(async (rewardId: string) => {
     const r = await call<{ ok: boolean; balance: number }>("/api/referral/redeem", { method: "POST", body: { rewardId } });
@@ -155,8 +170,19 @@ export function useReferral(userId: string | null | undefined): ReferralData {
     rewards: sum?.rewards ?? EMPTY,
     gift,
     claimGift,
+    credit,
     redeem,
-  }), [sum, link, balance, circle, gift, claimGift, redeem]);
+  }), [sum, link, balance, circle, gift, claimGift, credit, redeem]);
+}
+
+/**
+ * The person's server Punya ledger balance (referrals, daily gifts, minus
+ * redeemed rewards), or null for a guest or when the server does not answer.
+ * The app-wide Punya adds this to the Punya earned in the app.
+ */
+export async function fetchPunyaBalance(): Promise<number | null> {
+  const r = await call<{ balance: number }>("/api/referral/balance");
+  return r && typeof r.balance === "number" && Number.isFinite(r.balance) ? r.balance : null;
 }
 
 // ── the invite, from first visit to finished onboarding ─────────────────────

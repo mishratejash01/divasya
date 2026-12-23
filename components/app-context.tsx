@@ -9,7 +9,7 @@ import { rashiLabel } from "@/lib/astro";
 import { logEvent } from "@/lib/chat";
 import { AppLang, contentLang, isAppLang, langInfo } from "@/lib/i18n/langs";
 import { haptic as playHaptic, type HapticInput } from "@/lib/haptics";
-import { captureInvite, claimInvite } from "@/lib/referral";
+import { captureInvite, claimInvite, fetchPunyaBalance } from "@/lib/referral";
 
 // ---------------------------------------------------------------------------
 // Offline copies. Japa done in a tunnel must never vanish, and an offline
@@ -102,10 +102,19 @@ type Ctx = {
   japaToday: number;
   japaLifetime: number;
   streak: number;
+  /**
+   * All the person's Punya: what the app counts on this device (user_state)
+   * plus the server ledger (referrals, daily gifts, minus redeemed rewards).
+   */
   punya: number;
   wallet: number;
   addJapa: (n?: number) => void;
   addPunya: (n: number, reason?: string) => void;
+  /**
+   * Set the server ledger part of punya to a balance the server returned
+   * (Refer and earn). It replaces, never adds, so a gift is counted once.
+   */
+  syncPunyaLedger: (balance: number) => void;
   addWallet: (n: number) => void;
   spendWallet: (n: number) => void;
   // push / haptic
@@ -197,6 +206,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [stats, setStats] = useState<UserState>(EMPTY_STATE);
+  // the server Punya ledger balance; added to stats.punya for the app-wide Punya
+  const [ledgerPunya, setLedgerPunya] = useState(0);
 
   const [screen, setScreen] = useState<ScreenState>({ name: "home" });
   const [history, setHistory] = useState<ScreenState[]>([]);
@@ -307,6 +318,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // push the recovered progress up; the mirror stays dirty until it lands
         db.patchState(u.id, st).then((ok) => { if (ok) saveLocalState(u.id, statsRef.current, false); });
       }
+      // the server ledger part of the Punya, in the background
+      setLedgerPunya(0);
+      void fetchPunyaBalance().then((b) => {
+        if (b != null && userRef.current?.id === u.id) setLedgerPunya(Math.max(0, Math.round(b)));
+      });
     } catch (e) {
       // Never strand the user on the splash — fall through with what we have.
       console.error("loadUserData failed", e);
@@ -349,7 +365,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       if (!u) {
         userRef.current = null; setUser(null);
-        setProfile(null); markProfileLoaded(false);
+        setProfile(null); markProfileLoaded(false); setLedgerPunya(0);
         setLoading(false);
         return;
       }
@@ -568,6 +584,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (reason) logEvent("punya", { n, reason });
   }, [apply]);
 
+  const syncPunyaLedger = useCallback((b: number) => {
+    if (Number.isFinite(b)) setLedgerPunya(Math.max(0, Math.round(b)));
+  }, []);
   const addWallet = useCallback((n: number) => apply((s) => ({ ...s, wallet: s.wallet + n })), [apply]);
   const spendWallet = useCallback((n: number) => apply((s) => ({ ...s, wallet: Math.max(0, s.wallet - n) })), [apply]);
 
@@ -622,7 +641,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await db.signOut();
-    setUser(null); userRef.current = null; setProfile(null); markProfileLoaded(false);
+    setUser(null); userRef.current = null; setProfile(null); markProfileLoaded(false); setLedgerPunya(0);
   }, [markProfileLoaded]);
 
   const sendPush = useCallback((p: PushPayload) => {
@@ -641,8 +660,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         screen, go, back,
         deityId, setDeity,
         japaToday: stats.japa_today, japaLifetime: stats.japa_lifetime, streak: stats.streak,
-        punya: stats.punya, wallet: stats.wallet,
-        addJapa, addPunya, addWallet, spendWallet,
+        punya: stats.punya + ledgerPunya, wallet: stats.wallet,
+        addJapa, addPunya, syncPunyaLedger, addWallet, spendWallet,
         push, sendPush, clearPush: () => setPush(null), haptic,
         lang, uiLang, setLang,
       }}

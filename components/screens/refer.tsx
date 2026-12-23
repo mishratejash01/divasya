@@ -10,9 +10,11 @@
 //
 //  The invite link carries the user id. Who joined, the per-friend reward,
 //  the Punya balance, the daily gift and the rewards come from useReferral
-//  (lib/referral.ts, backed by /api/referral/*). Until it answers, the lotus
-//  shows the Punya earned in the app (useApp) and the rest stays locked.
-//  Nothing here is made up.
+//  (lib/referral.ts, backed by /api/referral/*). The lotus shows the app-wide
+//  Punya (useApp: the Punya earned in the app plus the server ledger), so it
+//  matches every other place Punya is shown; rewards are gated on the ledger
+//  alone, the only Punya the server can redeem. Until the summary answers the
+//  rest stays locked. Nothing here is made up.
 // ============================================================================
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
@@ -21,7 +23,7 @@ import { useApp } from "../app-context";
 import { cx } from "../ui";
 import { play, press, reduced, springValue, type PlayOptions } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
-import { useReferral, type CircleFriend, type Gift, type Reward } from "@/lib/referral";
+import { useReferral, type CircleFriend, type Gift, type GiftResult, type Reward } from "@/lib/referral";
 import s from "./refer.module.css";
 
 /** The Punya at which the lotus is fully open. */
@@ -64,10 +66,13 @@ function ago(iso: string): string {
 }
 
 export function ReferScreen() {
-  const { back, user, profile, punya: appPunya } = useApp();
+  const { back, user, profile, punya, syncPunyaLedger } = useApp();
   const ref = useReferral(user?.id ?? profile?.id ?? null);
-  // once the referral server answers, its ledger is the balance that can be redeemed
-  const punya = ref.live && ref.balance != null ? ref.balance : appPunya;
+  // every ledger balance the server returns here (summary, gift, redeem) becomes
+  // the ledger part of the app-wide Punya: set, never added, so nothing counts twice
+  useEffect(() => { if (ref.balance != null) syncPunyaLedger(ref.balance); }, [ref.balance, syncPunyaLedger]);
+  // only the ledger can be spent on rewards
+  const spendable = ref.balance ?? 0;
   const [night] = useState(() => { const h = new Date().getHours(); return h < 6 || h >= 18; });
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -279,7 +284,7 @@ export function ReferScreen() {
 
           <section className={s.sec} data-seq>
             <h2 className={s.tTitle}>Today&apos;s gift</h2>
-            <GiftCard gift={ref.gift} claim={ref.claimGift} />
+            <GiftCard gift={ref.gift} claim={ref.claimGift} onCredited={ref.credit} />
           </section>
 
           <section className={s.sec} data-seq>
@@ -329,7 +334,7 @@ export function ReferScreen() {
               <h2 className={s.tTitle}>Redeem rewards</h2>
               <div className={s.rewards}>
                 {ref.rewards.map((r) => (
-                  <RewardCard key={r.id} r={r} punya={punya} redeem={ref.redeem} say={say} />
+                  <RewardCard key={r.id} r={r} punya={spendable} redeem={ref.redeem} say={say} />
                 ))}
               </div>
             </section>
@@ -416,24 +421,97 @@ function RewardCard({ r, punya, redeem, say }: {
   );
 }
 
-/** Today's gift: a silver scratch card. Locked (no gift, or no backend yet) it is plain foil. */
-function GiftCard({ gift, claim }: { gift: Gift | null; claim: () => Promise<number | null> }) {
+/** Share of the foil that, once scratched away, finishes the card. */
+const SCRATCH_DONE = 0.4;
+/** White and soft saffron petals for the burst (no gold). */
+const PETALS = ["#FFFFFF", "#FFFFFF", "#FFE2C6", "#FFC896"];
+
+type Phase = "idle" | "checking" | "revealing" | "done";
+
+const ctx2d = (cv: HTMLCanvasElement) => cv.getContext("2d", { willReadFrequently: true });
+
+/** The share of the foil already scratched away, sampled on a coarse grid of its alpha. */
+function clearedShare(cv: HTMLCanvasElement): number {
+  const ctx = ctx2d(cv);
+  const w = cv.width, h = cv.height;
+  if (!ctx || !w || !h) return 0;
+  const d = ctx.getImageData(0, 0, w, h).data;
+  const step = Math.max(6, Math.round(Math.min(w, h) / 14));
+  let all = 0, clear = 0;
+  for (let y = step >> 1; y < h; y += step) {
+    for (let x = step >> 1; x < w; x += step) {
+      all++;
+      if (d[(y * w + x) * 4 + 3] < 40) clear++;
+    }
+  }
+  return all ? clear / all : 0;
+}
+
+/**
+ * Today's gift: a silver scratch card. Locked (no gift, or no backend yet) it
+ * is plain foil. At 40 % scratched the server reveals and credits the gift;
+ * only then does the rest of the foil dissolve and the reward play: the card
+ * lifts and settles, the amount counts up and springs in, a short burst of
+ * petals, "Added to your Punya" with its check, and the lotus meter fills.
+ * If the server does not answer, the foil comes back with a line to retry.
+ * A gift already revealed today shows its end state, without the show.
+ */
+function GiftCard({ gift, claim, onCredited }: {
+  gift: Gift | null;
+  claim: () => Promise<GiftResult | null>;
+  onCredited: (balance: number) => void;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
   const cvRef = useRef<HTMLCanvasElement>(null);
+  const fxRef = useRef<HTMLCanvasElement>(null);
   const prizeRef = useRef<HTMLElement>(null);
-  const noteRef = useRef<HTMLSpanElement>(null);
-  const [claimed, setClaimed] = useState(!!gift?.claimed);
-  const st = useRef({ down: false, done: !!gift?.claimed, moves: 0, last: null as { x: number; y: number } | null });
-  const live = !!gift && !gift.claimed && !claimed;
+  const countRef = useRef<HTMLSpanElement>(null);
+  const addedRef = useRef<HTMLSpanElement>(null);
+  const tickRef = useRef<SVGPathElement>(null);
+  const laterRef = useRef<HTMLSpanElement>(null);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [amount, setAmount] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const st = useRef({ down: false, done: false, last: null as { x: number; y: number } | null, checkedAt: 0 });
+  const paintRef = useRef<() => void>(() => {});
+  // everything the reveal schedules, cancelled if the screen closes mid-show
+  const live = useRef({ alive: true, timers: [] as number[], rafs: new Set<number>() });
+
+  useEffect(() => {
+    const L = live.current;
+    L.alive = true;
+    return () => {
+      L.alive = false;
+      L.timers.forEach((t) => window.clearTimeout(t));
+      L.rafs.forEach((r) => cancelAnimationFrame(r));
+      L.rafs.clear();
+    };
+  }, []);
+  const later = (ms: number, fn: () => void) => { live.current.timers.push(window.setTimeout(() => { if (live.current.alive) fn(); }, ms)); };
+  const frames = (fn: (ts: number) => boolean) => {
+    const L = live.current;
+    const step = (ts: number) => {
+      L.rafs.delete(id);
+      if (!L.alive) return;
+      if (fn(ts)) { id = requestAnimationFrame(step); L.rafs.add(id); }
+    };
+    let id = requestAnimationFrame(step);
+    L.rafs.add(id);
+  };
+
+  const shownBefore = !!gift?.claimed && phase === "idle";   // revealed earlier today
+  const revealed = shownBefore || phase === "revealing" || phase === "done";
+  const foilOn = !!gift && !shownBefore && phase !== "done";
 
   useEffect(() => {
     const cv = cvRef.current;
-    if (!live || !cv) return;
+    if (!foilOn || !cv) return;
     const paint = () => {
       if (st.current.done) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const W = cv.clientWidth, H = cv.clientHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-      const ctx = cv.getContext("2d");
+      const ctx = ctx2d(cv);
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.globalCompositeOperation = "source-over";
@@ -447,29 +525,152 @@ function GiftCard({ gift, claim }: { gift: Gift | null; claim: () => Promise<num
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("Scratch to reveal", W / 2, H / 2);
     };
+    paintRef.current = () => { st.current.done = false; paint(); };
     paint();
     void document.fonts?.ready.then(paint);
     window.addEventListener("resize", paint);
     return () => window.removeEventListener("resize", paint);
-  }, [live]);
+  }, [foilOn]);
 
-  function reveal() {
-    const cv = cvRef.current;
-    st.current.done = true; st.current.down = false;
-    haptic("success");
-    if (cv) { cv.style.pointerEvents = "none"; play(cv, [{ opacity: 1 }, { opacity: 0 }], { then: true, dur: 260, ease: "out" }); }
-    const RM = reduced();
-    if (!RM && prizeRef.current) play(prizeRef.current, [{ transform: "scale(.86)" }, { transform: "scale(1)" }], { spring: [0.5, 0.5] });
-    if (noteRef.current) play(noteRef.current, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
-      RM ? { at: 100, dur: 150, then: true } : { at: 160, spring: [0.5, 0.85], then: true });
-    void claim();
-    window.setTimeout(() => setClaimed(true), 300);
+  async function complete() {
+    const S = st.current;
+    if (S.done || !gift || gift.claimed) return;
+    S.done = true; S.down = false; S.last = null;
+    setFailed(false);
+    setPhase("checking");
+    haptic("medium");
+    const r = await claim();
+    if (!live.current.alive) return;
+    if (!r) {
+      // not credited: the card stays unrevealed, whole again
+      haptic("error");
+      setFailed(true);
+      setPhase("idle");
+      paintRef.current();
+      return;
+    }
+    setAmount(r.amount);
+    setPhase("revealing");
+    celebrate(r);
   }
 
-  function scratch(e: RPointerEvent<HTMLCanvasElement>) {
+  function celebrate(r: GiftResult) {
+    const RM = reduced();
+    const cv = cvRef.current, card = cardRef.current, prize = prizeRef.current, count = countRef.current;
+    const added = addedRef.current, tick = tickRef.current, after = laterRef.current;
+    haptic("success");
+
+    // the rest of the foil dissolves
+    const dissolve = RM ? 200 : 360;
+    if (cv) {
+      cv.style.pointerEvents = "none";
+      play(cv, RM ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.06)" }],
+        { dur: dissolve, ease: "out", then: true });
+    }
+    later(dissolve, () => setPhase("done"));
+
+    if (RM) {
+      if (count) count.textContent = fmt(r.amount);
+      if (added) play(added, [{ opacity: 0 }, { opacity: 1 }], { at: 150, dur: 200 });
+      if (after) play(after, [{ opacity: 0 }, { opacity: 1 }], { at: 150, dur: 200 });
+      later(150, () => onCredited(r.balance));
+      return;
+    }
+
+    // the card lifts and settles
+    if (card) {
+      play(card, [{ transform: "translateY(0) scale(1)" }, { transform: "translateY(-6px) scale(1.02)" }], { dur: 200, ease: "out", then: true });
+      play(card, [{ transform: "translateY(-6px) scale(1.02)" }, { transform: "translateY(0) scale(1)" }], { at: 200, spring: [0.55, 0.62], then: true });
+    }
+
+    // the amount springs in and counts up from 0
+    const T0 = 140;
+    const D = Math.min(1000, 520 + r.amount * 18);
+    if (count) count.textContent = "0";
+    if (prize) play(prize, [{ opacity: 0, transform: "scale(.55)" }, { opacity: 1, transform: "scale(1)" }], { at: T0, spring: [0.5, 0.56] });
+    later(T0, () => {
+      let start: number | null = null, ticks = 0, lastStep = 0;
+      frames((ts) => {
+        if (start === null) start = ts;
+        const p = Math.min(1, (ts - start) / D);
+        const v = Math.round(r.amount * (1 - Math.pow(1 - p, 3)));
+        if (count) count.textContent = fmt(v);
+        const stepNo = Math.floor(v / 5);
+        if (stepNo > lastStep) { lastStep = stepNo; if (ticks < 6 && p < 1) { ticks++; haptic("light"); } }
+        if (p < 1) return true;
+        haptic("success");
+        return false;
+      });
+    });
+
+    // a short burst of petals from the number
+    later(T0 + 60, () => burst());
+
+    // "Added to your Punya", its check drawn, then the meter fills
+    const T1 = T0 + D + 40;
+    if (added) play(added, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "translateY(0)" }], { at: T1, spring: [0.5, 0.82] });
+    if (tick) play(tick, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { at: T1 + 90, dur: 320, ease: "out" });
+    if (after) play(after, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }], { at: T1 + 160, spring: [0.5, 0.86] });
+    later(T1 + 120, () => onCredited(r.balance));
+  }
+
+  function burst() {
+    const fx = fxRef.current, card = cardRef.current, from = countRef.current;
+    const ctx = fx?.getContext("2d");
+    if (!fx || !card || !from || !ctx) return;
+    const rc = card.getBoundingClientRect(), ro = from.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    fx.width = Math.round(rc.width * dpr); fx.height = Math.round(rc.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ox = ro.left + ro.width / 2 - rc.left, oy = ro.top + ro.height / 2 - rc.top;
+    const N = 26;
+    const ps = Array.from({ length: N }, (_, i) => {
+      const a = (i / N) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const sp = 150 + Math.random() * 190;
+      return {
+        x: ox + Math.cos(a) * 10, y: oy + Math.sin(a) * 6,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7 - 40,
+        rot: a, spin: (Math.random() - 0.5) * 7,
+        size: 3 + Math.random() * 3.5,
+        life: 600 + Math.random() * 300,
+        color: PETALS[i % PETALS.length],
+      };
+    });
+    let start: number | null = null, last = 0;
+    frames((ts) => {
+      if (start === null) { start = ts; last = ts; }
+      const t = ts - start, dt = Math.min(0.05, (ts - last) / 1000);
+      last = ts;
+      ctx.clearRect(0, 0, rc.width, rc.height);
+      const drag = Math.exp(-3.4 * dt);
+      for (const p of ps) {
+        if (t > p.life) continue;
+        p.vx *= drag; p.vy = p.vy * drag + 160 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
+        const k = t / p.life;
+        ctx.globalAlpha = Math.max(0, 1 - k * k);
+        ctx.fillStyle = p.color;
+        ctx.save();
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        // a lotus petal: pointed at both ends
+        ctx.beginPath();
+        ctx.moveTo(-p.size, 0);
+        ctx.quadraticCurveTo(0, -p.size * 0.62, p.size, 0);
+        ctx.quadraticCurveTo(0, p.size * 0.62, -p.size, 0);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      if (t < 920) return true;
+      ctx.clearRect(0, 0, rc.width, rc.height);
+      return false;
+    });
+  }
+
+  function scratchAt(e: RPointerEvent<HTMLCanvasElement>) {
     const cv = cvRef.current, S = st.current;
     if (!cv || !S.down || S.done) return;
-    const ctx = cv.getContext("2d");
+    const ctx = ctx2d(cv);
     if (!ctx) return;
     const r = cv.getBoundingClientRect(), p = { x: e.clientX - r.left, y: e.clientY - r.top };
     ctx.globalCompositeOperation = "destination-out";
@@ -477,12 +678,21 @@ function GiftCard({ gift, claim }: { gift: Gift | null; claim: () => Promise<num
     const from = S.last ?? p;
     ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(p.x + 0.01, p.y); ctx.stroke();
     S.last = p;
-    if (++S.moves % 5 === 0) {
-      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
-      let clear = 0, all = 0;
-      for (let i = 3; i < d.length; i += 4 * 23) { all++; if (d[i] === 0) clear++; }
-      if (all && clear / all > 0.45) reveal();
-    }
+    // measure at most every 120 ms while the finger moves
+    const now = performance.now();
+    if (now - S.checkedAt > 120) { S.checkedAt = now; check(); }
+  }
+
+  function check() {
+    const cv = cvRef.current;
+    if (cv && !st.current.done && clearedShare(cv) >= SCRATCH_DONE) void complete();
+  }
+
+  function lift() {
+    const S = st.current;
+    if (!S.down) return;
+    S.down = false; S.last = null;
+    check();
   }
 
   if (!gift) {
@@ -493,24 +703,47 @@ function GiftCard({ gift, claim }: { gift: Gift | null; claim: () => Promise<num
     );
   }
 
+  const value = amount ?? gift.amount;
   return (
-    <div className={cx(s.card, s.gift)}>
-      <div className={cx(s.prize, (gift.claimed || claimed) && s.claimed)}>
-        <div>
-          <b ref={prizeRef} translate="no">+{fmt(gift.amount)} Punya</b>
-          <span ref={noteRef} className={s.tBody}>Added to your balance</span>
+    <>
+      <div ref={cardRef} className={cx(s.card, s.gift)}>
+        <div className={cx(s.prize, revealed && s.claimed)} aria-live="polite">
+          <div>
+            <b ref={prizeRef} translate="no">+<span ref={countRef}>{fmt(value)}</span> Punya</b>
+            <span ref={addedRef} className={cx(s.added, s.tBody)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path ref={tickRef} d={CHECK_PATH} pathLength={1} strokeDasharray={1} />
+              </svg>
+              Added to your Punya
+            </span>
+            <span ref={laterRef} className={cx(s.later, s.tSmall)}>Come back tomorrow</span>
+          </div>
         </div>
+        <canvas ref={fxRef} className={s.fx} aria-hidden />
+        {foilOn && (
+          <canvas
+            ref={cvRef}
+            className={s.scratch}
+            role="button"
+            tabIndex={0}
+            aria-label="Scratch to reveal today's gift"
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void complete(); } }}
+            onPointerDown={(e) => {
+              if (st.current.done) return;
+              setFailed(false);
+              st.current.down = true; st.current.last = null;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              scratchAt(e);
+            }}
+            onPointerMove={scratchAt}
+            onPointerUp={lift}
+            onPointerCancel={lift}
+          />
+        )}
       </div>
-      {live && (
-        <canvas
-          ref={cvRef}
-          aria-label="Scratch to reveal today's gift"
-          onPointerDown={(e) => { st.current.down = true; st.current.last = null; e.currentTarget.setPointerCapture(e.pointerId); scratch(e); }}
-          onPointerMove={scratch}
-          onPointerUp={() => { st.current.down = false; st.current.last = null; }}
-          onPointerCancel={() => { st.current.down = false; st.current.last = null; }}
-        />
+      {failed && (
+        <p className={cx(s.giftRetry, s.tBody)} role="status">Could not add your gift just now. Scratch again to try once more.</p>
       )}
-    </div>
+    </>
   );
 }

@@ -86,12 +86,17 @@
 .lotus .bloom { clip-path: inset(100% 0 0 0); }
 
 /* today's gift: a silver scratch card */
-.gift { position: relative; height: 128px; overflow: hidden; }
+.gift { position: relative; height: 140px; overflow: hidden; }
 .prize { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-.prize b { display: block; font: 700 34px/1.1 var(--ui); color: var(--done); letter-spacing: -.02em; }
-.prize span { display: block; margin-top: 4px; color: var(--ink); opacity: 0; }
-.prize.claimed span { opacity: 1; }
-.gift canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; border-radius: 20px; }
+.prize b { display: block; font: 700 34px/1.1 var(--ui); color: var(--done); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.prize .added { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; color: var(--ink-strong); font-weight: 500; opacity: 0; }
+.prize .added svg { flex: none; color: var(--done); }
+.prize .later { display: block; margin-top: 2px; opacity: 0; }
+.prize.claimed .added, .prize.claimed .later { opacity: 1; }
+.gift .scratch { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; border-radius: 20px; }
+/* the petal burst, drawn above the dissolving foil */
+.gift .fx { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.giftRetry { margin: 12px 4px 0; }
 .foil { position: absolute; inset: 0; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 8px;
   color: #1C1D20; font: 600 17px/1 var(--ui);
   background:
