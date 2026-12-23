@@ -118,9 +118,11 @@ export const NAV: Record<string, NavGroup> = {
       { label: "Gita Wisdom", hint: "Every verse, in six layers", icon: "solar:book-bookmark-bold-duotone", art: "flute", to: "gita" },
       { label: "Spiritual Library", hint: "Readings on practice and belief", icon: "solar:book-2-bold-duotone", art: "journal", to: "library" },
       { label: "Soul Journal", hint: "A quiet page, always waiting", icon: "solar:pen-new-square-bold-duotone", art: "damru", to: "journal" },
-      { label: "Daily Sandesh", hint: "One verse, every morning", icon: "solar:letter-bold-duotone", art: "palash", to: "sandesh" },
+      { label: "Today's message", hint: "One verse, every morning", icon: "solar:letter-bold-duotone", art: "palash", to: "sandesh" },
       { label: "Reminders", hint: "Gentle temple-bell nudges", icon: "solar:bell-bold-duotone", art: "diya", to: "reminders" },
       { label: "Kids Corner", hint: "Gita stories and mantras for children", icon: "solar:smile-circle-bold-duotone", art: "mushak", to: "kids" },
+      { label: "Community", hint: "Share thoughts, prayers and darshan", icon: "solar:users-group-rounded-bold-duotone", to: "community" },
+      { label: "Refer and earn", hint: "Invite friends and family, earn Punya", icon: "solar:gift-bold-duotone", to: "refer" },
     ],
   },
 };
