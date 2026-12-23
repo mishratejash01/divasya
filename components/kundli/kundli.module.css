@@ -10,7 +10,7 @@
 .ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; color: #1C1C1E; }
 .ic:active { transform: scale(.94); }
 
-.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 22px calc(env(safe-area-inset-bottom, 0px) + 120px); scrollbar-width: none; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 22px calc(env(safe-area-inset-bottom, 0px) + 110px); scrollbar-width: none; }
 .scroll::-webkit-scrollbar { display: none; }
 .msg { margin-top: 96px; padding: 0 12px; text-align: center; font-size: 14px; line-height: 1.6; color: #1C1C1E; }
 
@@ -216,3 +216,143 @@
 .rpLink { display: block; margin-top: 14px; font-size: 14px; font-weight: 600; color: #1C1C1E; text-decoration: underline; text-underline-offset: 3px; }
 .rpErr { margin: 14px 0 0; font-size: 13.5px; font-weight: 500; line-height: 1.5; color: #1C1C1E; }
 .rp > div:not(.minis) { margin-top: 16px; text-align: left; }
+
+/* ======================================================================
+   Free horoscope with the paid report locked (design-preview/kundli-free.html).
+   Black ink, colour only on planets and meaning, corner tags on blocks.
+   ====================================================================== */
+
+/* birth details: three plain pairs, no box */
+.fBorn { display: grid; grid-template-columns: 1.25fr .8fr 1fr; gap: 10px; padding: 4px 2px 0; }
+.fBorn span { display: block; font-size: 12px; font-weight: 500; color: #1C1C1E; }
+.fBorn b { display: block; margin-top: 3px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: #1C1C1E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hi .fBorn b { letter-spacing: 0; }
+.fChartwrap { margin-top: 26px; }
+
+/* purchase block */
+.fSlotTop { margin-top: 40px; }
+.fSlotEnd { margin-top: 60px; }
+.fOffer { padding: 26px 22px 22px; border-radius: 24px; background: #FBF8F4; }
+.fOfferH { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; color: #1C1C1E; text-wrap: balance; }
+.hi .fOfferH { letter-spacing: 0; }
+.fOffer ul { display: grid; gap: 13px; margin: 20px 0 0; padding: 0; list-style: none; }
+.fOffer li { display: flex; align-items: flex-start; gap: 12px; font-size: 14.5px; line-height: 1.4; font-weight: 500; color: #1C1C1E; }
+.fOffer li svg { flex-shrink: 0; margin-top: 2px; color: #5B2EA6; }
+.fBuy {
+  position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; height: 56px; margin-top: 24px; border-radius: 999px;
+  font-size: 16px; font-weight: 600; color: #fff; background: #5B2EA6; transition: transform .15s;
+}
+.fBuy:active { transform: scale(.98); }
+.fBuy:disabled { cursor: default; }
+.fBuy > span, .fBuy > svg { position: relative; z-index: 1; }
+.fNote { margin: 12px 0 0; text-align: center; font-size: 13.5px; font-weight: 500; color: #1C1C1E; }
+.fErr { margin: 12px 0 0; text-align: center; font-size: 13.5px; font-weight: 500; line-height: 1.5; color: #B42318; }
+.fLink { display: block; margin-top: 14px; text-align: center; font-size: 14px; font-weight: 600; color: #1C1C1E; text-decoration: underline; text-underline-offset: 3px; }
+.fDlFill { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: 0; background: #16A34A; }
+.fDlBusy .fDlFill { width: 100%; transition: width 1.6s cubic-bezier(.3,.6,.4,1); }
+.fDlDone { background: #16A34A; }
+.fDlDone .fDlFill { width: 100%; }
+
+/* three pillars */
+.fPillars { display: grid; gap: 14px; margin-top: 20px; }
+.fPillar { position: relative; overflow: hidden; padding: 36px 20px 22px; border-radius: 18px; background: #FBF8F4; }
+.fPillar .tag { border-radius: 18px 0 0 0; }
+.fPillarTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fPillar b { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; color: #1C1C1E; }
+.hi .fPillar b { letter-spacing: 0; }
+.fPillarArt { width: 56px; height: 56px; object-fit: contain; flex-shrink: 0; }
+.fStarArt { display: grid; place-items: center; width: 56px; height: 56px; flex-shrink: 0; color: #B7791F; }
+.fPillar p { margin: 12px 0 0; font-size: 14px; line-height: 1.65; color: #1C1C1E; }
+.hi .fPillar p { font-size: 15px; line-height: 1.7; }
+
+/* planet table */
+.fTable { margin-top: 20px; padding: 16px 16px 8px; border-radius: 18px; background: #FBF8F4; }
+.fTr { display: grid; grid-template-columns: 1.1fr .9fr .45fr 1.55fr; gap: 8px; align-items: baseline; padding: 9px 0; }
+.fTr span { min-width: 0; font-size: 13.5px; font-weight: 500; line-height: 1.35; color: #1C1C1E; overflow-wrap: anywhere; }
+.fTr span:first-child { font-weight: 600; color: color-mix(in srgb, var(--c, #1C1C1E) 82%, black); }
+.fTh { padding-top: 0; padding-bottom: 6px; }
+.fTh span, .fTh span:first-child { font-size: 12px; font-weight: 600; color: #1C1C1E; }
+
+/* quick summary */
+.fSum { display: grid; gap: 26px; margin-top: 22px; }
+.fSumI { display: grid; grid-template-columns: 26px 1fr; column-gap: 14px; }
+.fSumI svg { grid-row: span 2; margin-top: 1px; color: #1C1C1E; }
+.fSumI b { font-size: 16px; font-weight: 600; color: #1C1C1E; }
+.fSumI p { margin: 5px 0 0; font-size: 14px; line-height: 1.6; color: #1C1C1E; }
+.hi .fSumI p { font-size: 15px; line-height: 1.7; }
+
+/* planet period */
+.fPeriod { display: flex; align-items: center; gap: 18px; margin-top: 20px; padding: 20px; border-radius: 20px; background: #FBF8F4; }
+.fPeriod p { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; color: #1C1C1E; }
+.hi .fPeriod p { letter-spacing: 0; }
+.fPeriod strong { font-weight: 600; }
+
+/* checks */
+.fChecks { display: grid; gap: 22px; margin-top: 20px; }
+.fCheck p { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.45; color: #1C1C1E; }
+.fCheck em { font-style: normal; font-weight: 600; }
+.fOn { color: #B42318; }
+.fOff { color: #15803D; }
+.fWhy { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 500; color: #1C1C1E; }
+.fWhy svg { color: #5B2EA6; }
+
+/* lucky signs */
+.fLucky { display: grid; gap: 4px; margin-top: 20px; padding: 10px 20px; border-radius: 18px; background: #FBF8F4; }
+.fLk { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
+.fLk span { font-size: 14.5px; font-weight: 500; color: #1C1C1E; }
+.fLk b { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: #1C1C1E; }
+.hi .fLk b { letter-spacing: 0; }
+.fSw { width: 20px; height: 20px; border-radius: 999px; background: var(--sw); box-shadow: inset 0 0 0 1px rgba(28,28,30,.25); }
+
+/* locked cards */
+.fLocked { display: grid; gap: 12px; margin-top: 20px; }
+.fLock { position: relative; display: block; width: 100%; padding: 20px 56px 20px 20px; border-radius: 18px; text-align: left; background: #FBF8F4; transition: transform .15s; }
+.fLock:active { transform: scale(.985); }
+.fLock b { display: block; font-size: 16px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; color: #1C1C1E; }
+.hi .fLock b { letter-spacing: 0; }
+.fLock p { margin: 6px 0 0; font-size: 14px; line-height: 1.55; color: #1C1C1E; }
+.fLock > svg { position: absolute; top: 20px; right: 20px; color: #1C1C1E; }
+
+/* writing the report */
+.fGen { padding-top: 8px; }
+.fMini { width: 210px; margin: 36px auto 0; padding: 18px; border-radius: 22px; background: #FBF8F4; animation: fRise .6s cubic-bezier(.2,.9,.3,1) both; }
+.fMini svg { display: block; width: 100%; aspect-ratio: 1; }
+.fMiniLn { fill: none; stroke: #1C1C1E; stroke-width: 3; }
+.fDrawing .fMiniLn { animation: kdDraw 1.2s cubic-bezier(.6,0,.2,1) forwards; }
+.fDot { transform-box: fill-box; transform-origin: center; }
+.fDrawing .fDot { opacity: 0; transform: scale(.3); transition: opacity .3s, transform .5s cubic-bezier(.34,1.6,.5,1); transition-delay: calc(var(--i) * 160ms); }
+.fDrawing.fDots .fDot { opacity: 1; transform: none; }
+.fGenH { margin: 40px 0 0; text-align: center; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; color: #1C1C1E; }
+.hi .fGenH { letter-spacing: 0; }
+.fProg { height: 4px; margin: 26px 6px 0; border-radius: 999px; overflow: hidden; background: #ECE4FA; }
+.fProg i { display: block; width: 0; height: 100%; border-radius: inherit; background: #5B2EA6; transition: width 1.4s cubic-bezier(.4,0,.2,1); }
+.fStages { display: grid; gap: 20px; margin: 34px 6px 0; padding: 0; list-style: none; }
+.fStage { display: flex; align-items: center; gap: 14px; font-size: 15.5px; font-weight: 500; color: #1C1C1E; }
+.fStageNow { font-weight: 600; }
+.fStageDot { position: relative; display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 999px; border: 1.5px solid #1C1C1E; color: #fff; transition: background .3s, border-color .3s; }
+.fStageDot svg { opacity: 0; transform: scale(.4); transition: opacity .25s, transform .35s cubic-bezier(.34,1.6,.5,1); }
+.fStageDone .fStageDot { border-color: #15803D; background: #15803D; }
+.fStageDone .fStageDot svg { opacity: 1; transform: none; }
+.fStageNow .fStageDot { border-color: #ECE4FA; border-width: 2px; }
+.fStageNow .fStageDot::after { content: ""; position: absolute; inset: -2px; border-radius: 999px; border: 2px solid transparent; border-top-color: #5B2EA6; animation: fSpin .9s linear infinite; }
+@keyframes fSpin { to { transform: rotate(360deg); } }
+.fRetry { display: block; margin: 18px auto 0; padding: 10px 20px; border-radius: 999px; border: 1.5px solid #1C1C1E; font-size: 14.5px; font-weight: 600; color: #1C1C1E; }
+
+/* report ready */
+.fReady { display: flex; flex-direction: column; align-items: stretch; padding-top: 30px; }
+.fReady .fMini { margin-top: 20px; }
+.fReady .fGenH { margin-top: 34px; }
+.fReady .fBuy { margin-top: 34px; }
+.fShare { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px; margin-top: 12px; border-radius: 999px; border: 1.5px solid #1C1C1E; font-size: 15.5px; font-weight: 600; color: #1C1C1E; transition: transform .15s; }
+.fShare:active { transform: scale(.98); }
+.fToast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); z-index: 20; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; white-space: nowrap; font-size: 13.5px; font-weight: 500; color: #fff; background: #1C1C1E; animation: fRise .3s ease-out both; }
+@keyframes fRise { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+.fToast { animation-name: fToastIn; }
+@keyframes fToastIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fMini, .fToast, .fStageNow .fStageDot::after { animation: none !important; }
+  .fDrawing .fMiniLn { stroke-dashoffset: 0 !important; animation: none !important; }
+  .fDot, .fProg i, .fStageDot, .fStageDot svg, .fDlFill { transition: none !important; }
+}

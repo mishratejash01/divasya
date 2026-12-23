@@ -219,7 +219,7 @@ export class ReportDoc {
    * A bordered table in the app's style: tinted header, hairline rows. Cells
    * wrap; a row never splits, and the header repeats after a page break.
    */
-  table(cols: Col[], rows: Cell[][], o: { size?: number; highlight?: (i: number) => boolean } = {}): void {
+  table(cols: Col[], rows: Cell[][], o: { size?: number; highlight?: (i: number) => boolean; headFill?: RGB; border?: RGB } = {}): void {
     const size = o.size ?? 8.8;
     const padX = 7, padY = 4.6, lead = size * 1.36;
     const total = cols.reduce((a, c) => a + c.w, 0);
@@ -231,14 +231,14 @@ export class ReportDoc {
     let segTop = this.y;
     const header = () => {
       segTop = this.y;
-      this.rect(this.left, this.y, this.width, headH, { fill: COLOR.tint });
+      this.rect(this.left, this.y, this.width, headH, { fill: o.headFill ?? COLOR.tint });
       cols.forEach((c, i) => {
         const x = c.align === "right" ? xs[i] + ws[i] - padX : c.align === "center" ? xs[i] + ws[i] / 2 : xs[i] + padX;
         this.text(c.label, x, this.y + padY + size - 0.5, { size: size - 0.3, bold: true, align: c.align });
       });
       this.y += headH;
     };
-    const closeSegment = () => this.rect(this.left, segTop, this.width, this.y - segTop, { stroke: COLOR.lineStrong, sw: 0.7, r: 4 });
+    const closeSegment = () => this.rect(this.left, segTop, this.width, this.y - segTop, { stroke: o.border ?? COLOR.lineStrong, sw: 0.7, r: 4 });
 
     this.ensure(headH + lead + padY * 2);
     header();

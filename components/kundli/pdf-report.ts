@@ -43,7 +43,7 @@ function errorText(lang: Lang, status: number, code: string | undefined, who: Wh
 }
 
 /** In the app: download the PDF into the cache and open the share sheet with it. */
-async function shareOnPhone(url: string, filename: string, title: string): Promise<boolean | null> {
+export async function shareOnPhone(url: string, filename: string, title: string): Promise<boolean | null> {
   try {
     const { Capacitor } = await import("@capacitor/core");
     if (!Capacitor.isNativePlatform()) return null;

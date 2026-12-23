@@ -11,8 +11,8 @@
 //      An account that already owns it keeps it everywhere.
 // ============================================================================
 
-export type PremiumId = "kundli_report" | "transits_detailed" | "muhurta" | "matching";
-export const PREMIUM_IDS: PremiumId[] = ["kundli_report", "transits_detailed", "muhurta", "matching"];
+export type PremiumId = "kundli_report" | "kundli_complete" | "transits_detailed" | "muhurta" | "matching";
+export const PREMIUM_IDS: PremiumId[] = ["kundli_report", "kundli_complete", "transits_detailed", "muhurta", "matching"];
 
 export interface PremiumProduct {
   id: PremiumId | string;

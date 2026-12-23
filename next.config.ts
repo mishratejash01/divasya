@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
     "/api/**": ["./node_modules/.pnpm/sweph@*/node_modules/sweph/**", "./ephe/**"],
     // the PDF reports' fonts and logo, read from disk at runtime (lib/reports/pdf-kit.ts)
     "/api/report/**": ["./assets/fonts/**", "./public/brand/divasya-wordmark-ink.png"],
+    "/api/kundli-report/**": ["./assets/fonts/**", "./public/brand/divasya-wordmark-ink.png"],
   },
 };
 

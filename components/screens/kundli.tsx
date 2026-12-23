@@ -1,26 +1,38 @@
 "use client";
 
-// Your Horoscope (Janma Kundli). Built from the signed-off design preview
-// (design-preview/kundli.html + kundli.js + kundli.css, planets3d.js): a
-// black-ink North Indian chart that flips between the Birth and Marriage
-// charts, a planet dial driving a four-block console, the planet periods, the
-// key planets, strength by sign, special combinations and the full report.
-// Every value comes from the real engine at /api/kundli. "Would you like help
-// understanding this?" reads the chart in plain words (/api/explain), and the
-// full report is the PDF from /api/report/kundli (premium "kundli_report").
+// Your Horoscope (Janma Kundli), the free page with the complete report
+// locked. Built from the signed-off design preview design-preview/kundli-free
+// (.html/.css/.js), keeping the chart of design-preview/kundli.html: a black-ink
+// North Indian chart with measured label placement that flips between the Birth
+// and Marriage charts. Then, in the design's order: who you are, where the
+// planets sit, a quick summary, the planet period, the checks, lucky signs and
+// the locked report, with the purchase block after the chart and at the end.
+// Every value comes from the real engine at /api/kundli; the paragraphs are
+// short templates chosen by sign or house (components/kundli/kundli-free-text).
+// After purchase ("kundli_complete") the server writes the report stage by
+// stage (components/kundli/use-kundli-report), and the PDF downloads from here.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowDown, CaretLeft, CaretUp, ShareNetwork, Sparkle } from "@phosphor-icons/react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  ArrowDown, Briefcase, CaretLeft, CaretUp, Check, Heart, Heartbeat, LockKey, ShareNetwork, Sparkle, Wallet,
+} from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import s from "../kundli/kundli.module.css";
 import { Planet3D, type GrahaId } from "../kundli/planet3d";
 import { NorthChart, type ChartItem } from "../kundli/north-chart";
-import { H, centroid, houseOf } from "../kundli/chart-geometry";
+import { H, centroid, houseOf, signOfHouse } from "../kundli/chart-geometry";
 import { GRAHA_IDS, PLANET, PLANET_COLOR, RASHIS_SA, SIGN, signArt } from "../kundli/astro-text";
-import { T, nakName, strengthName, yogaName, type KT } from "../kundli/kundli-text";
-import { usePdfReport } from "../kundli/pdf-report";
+import { NAKSHATRAS_SA, T, nakName, strengthName, yogaName, type KT } from "../kundli/kundli-text";
 import { ExplainThis } from "../explain-this";
-import { PremiumGate } from "../premium-gate";
+import {
+  AREA_HOUSE, AREA_TEXT, ASC_TEXT, DASHA_YEARS, F, LUCKY, MOON_TEXT, NAK_LORD, SIGN_LORD, STAR_TEXT,
+  type Area, type FT,
+} from "../kundli/kundli-free-text";
+import { STAGES, useKundliReport } from "../kundli/use-kundli-report";
+import { shareOnPhone } from "../kundli/pdf-report";
+import { sadeSati } from "../transits/sky";
+import { mangalDosha } from "@/lib/matching/mangal";
+import { buyPremium, usePremiumAccess } from "@/lib/premium-client";
 
 interface KundliData {
   precision: string; timingGrade: boolean; approximate: boolean; ayanamsa: number;
@@ -40,6 +52,20 @@ interface KundliData {
   mahadashas: { lord: string; from: string; to: string }[];
 }
 
+type Mode = "d1" | "d9";
+type View = "free" | "gen" | "ready";
+type Dl = "idle" | "busy" | "done";
+type Placed = { id: GrahaId; d1: number; d9: number; retro: boolean; combust: boolean; vargottama: boolean; nak: string; dig: string };
+
+const PRODUCT = "kundli_complete" as const;
+// every chart has its own light rainbow colour; the peeking card wears the colour of the chart it opens
+const CHART_TINT: Record<Mode, string> = { d1: "#ECE4FA", d9: "#FDE4E4" };
+const CHART_PATH = "M0 0H300V300H0ZM0 0L300 300M300 0L0 300M150 0L300 150L150 300L0 150Z";
+const MINI_LINES: [string, number][] = [["M0 0H300V300H0Z", 1200], ["M0 0L300 300", 425], ["M300 0L0 300", 425], ["M150 0L300 150L150 300L0 150Z", 850]];
+const AREA_ICON: Record<Area, ReactNode> = {
+  career: <Briefcase size={24} />, love: <Heart size={24} />, health: <Heartbeat size={24} />, money: <Wallet size={24} />,
+};
+const isGraha = (x: string): x is GrahaId => (GRAHA_IDS as string[]).includes(x);
 /** What the plain-words reading is given: chart facts only, no name and no birth date. */
 function explainPayload(k: KundliData): Record<string, unknown> {
   return {
@@ -55,18 +81,57 @@ function explainPayload(k: KundliData): Record<string, unknown> {
     approximate: k.approximate,
   };
 }
-
-type Mode = "d1" | "d9";
-// every chart has its own light rainbow colour; the peeking card wears the colour of the chart it opens
-const CHART_TINT: Record<Mode, string> = { d1: "#ECE4FA", d9: "#FDE4E4" };
-const isGraha = (x: string): x is GrahaId => (GRAHA_IDS as string[]).includes(x);
 const yearOf = (iso: string) => { const d = new Date(iso); return d.getFullYear() + (d.getMonth() + d.getDate() / 31) / 12; };
+const YEAR_MS = 365.25 * 86400000;
+
+/** The chart's planets, shaped for the screen. */
+function placedOf(k: KundliData): Placed[] {
+  return GRAHA_IDS.flatMap((id) => {
+    const pl = k.chart.placements.find((x) => x.id === id);
+    const g = k.grahas[id];
+    if (!pl || !g) return [];
+    return [{ id, d1: pl.rasiSign, d9: pl.navamsaSign, retro: pl.retro, combust: g.combust, vargottama: g.vargottama, nak: g.nakshatra, dig: g.dignity }];
+  });
+}
+
+/** Flat mini chart: a coloured dot per planet (the generating and ready screens). */
+function MiniChart({ k, drawing, dots }: { k: KundliData | null; drawing?: boolean; dots?: boolean }) {
+  const P = k ? placedOf(k) : [];
+  const lagna = k?.chart.lagnaIndex ?? 0;
+  const groups: Record<number, Placed[]> = {};
+  P.forEach((p) => (groups[houseOf(p.d1, lagna)] ||= []).push(p));
+  let n = 0;
+  return (
+    <div className={`${s.fMini} ${drawing ? s.fDrawing : ""} ${dots ? s.fDots : ""}`} aria-hidden="true">
+      <svg viewBox="-4 -4 308 308">
+        {drawing
+          ? MINI_LINES.map(([d, len], i) => (
+            <path key={d} d={d} className={s.fMiniLn} style={{ strokeDasharray: len, strokeDashoffset: len, animationDelay: `${i * 0.15}s` }} />
+          ))
+          : <path d={CHART_PATH} className={s.fMiniLn} />}
+        {Object.entries(groups).flatMap(([h, g]) => {
+          const [cx, cy] = centroid(H[+h]);
+          const side = [3, 5, 9, 11].includes(+h);
+          return g.map((p, i) => {
+            const o = (i - (g.length - 1) / 2) * 24;
+            return (
+              <circle key={p.id} className={s.fDot} style={{ "--i": n++ } as CSSProperties}
+                cx={side ? cx : cx + o} cy={side ? cy + o : cy} r={9.5} fill={PLANET_COLOR[p.id]} />
+            );
+          });
+        })}
+      </svg>
+    </div>
+  );
+}
 
 export function KundliScreen() {
-  const { back, profile, user, lang, haptic } = useApp();
+  const { back, go, profile, user, lang, haptic } = useApp();
   const L = T[lang] as KT;
+  const W = F[lang] as FT;
   const [k, setK] = useState<KundliData | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [view, setView] = useState<View>("free");
 
   useEffect(() => {
     if (!profile?.dob) {
@@ -86,7 +151,94 @@ export function KundliScreen() {
     return () => { alive = false; };
   }, [profile?.dob, profile?.tob, profile?.birthplace, user]);
 
-  const share = useCallback(async () => {
+  // ---------- the complete report ----------
+  const report = useKundliReport(user?.id ?? null);
+  const access = usePremiumAccess(PRODUCT);
+  const [busy, setBusy] = useState(false);
+  const [buyErr, setBuyErr] = useState<string | null>(null);
+
+  // a report found writing on opening resumes on its own screen; a finished one moves on to "ready"
+  const lastPhase = useRef(report.phase);
+  const failedText = useRef(W.failed);
+  failedText.current = W.failed;
+  const { phase, dismissFailed } = report;
+  useEffect(() => {
+    const was = lastPhase.current;
+    lastPhase.current = phase;
+    if (was === "idle" && phase === "generating") setView("gen");
+    if (phase === "failed") { setBuyErr(failedText.current); setView("free"); dismissFailed(); }
+    if (phase === "done" && was !== "done" && was !== "idle") {
+      haptic([10, 40, 10]);
+      const t = window.setTimeout(() => setView((v) => (v === "gen" ? "ready" : v)), 1100);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, dismissFailed]);
+
+  const buy = useCallback(async () => {
+    if (busy) return;
+    setBuyErr(null);
+    if (!user) { go("signin"); return; }
+    if (!profile?.dob || !profile.birthplace) { setBuyErr(W.needPlace); return; }
+    haptic(12);
+    setBusy(true);
+    try {
+      if (access.locked) {
+        const paid = await buyPremium(PRODUCT, profile.name);
+        if (!paid) return;
+      }
+      const ok = await report.start({ name: profile.name ?? "", dob: profile.dob, tob: profile.tob || null, place: profile.birthplace });
+      if (!ok) { setBuyErr(W.startFailed); return; }
+      setView("gen");
+    } catch (e) {
+      setBuyErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, user, go, profile, haptic, access.locked, report, W]);
+
+  // ---------- download and share ----------
+  const [dl, setDl] = useState<Dl>("idle");
+  const [dlErr, setDlErr] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastT = useRef<number | undefined>(undefined);
+  const say = (t: string) => { setToast(t); clearTimeout(toastT.current); toastT.current = window.setTimeout(() => setToast(null), 2200); };
+  const title = W.shareTitle(profile?.name ?? "");
+
+  const download = async () => {
+    if (dl === "busy") return;
+    haptic(10);
+    setDl("busy"); setDlErr(null); setLink(null);
+    const started = Date.now();
+    const url = await report.fileUrl();
+    if (!url) { setDl("idle"); setDlErr(W.failed); return; }
+    let ok = true;
+    const shared = await shareOnPhone(url, W.file, title);
+    if (shared === false) ok = false;
+    else if (shared === null) { const w = window.open(url, "_blank"); if (!w) setLink(url); }
+    // the fill runs its course even when the server is quicker
+    window.setTimeout(() => {
+      if (!ok) { setDl("idle"); return; }
+      setDl("done"); haptic([10, 40, 10]);
+      window.setTimeout(() => setDl("idle"), 2600);
+    }, Math.max(0, 1600 - (Date.now() - started)));
+  };
+
+  const shareFamily = async () => {
+    haptic(8);
+    const url = await report.fileUrl();
+    if (!url) { say(W.failed); return; }
+    const shared = await shareOnPhone(url, W.file, title);
+    if (shared !== null) return;
+    try {
+      if (navigator.share) { await navigator.share({ title, text: W.shareText, url }); return; }
+      await navigator.clipboard?.writeText(url);
+      say(W.copied);
+    } catch { /* closed the sheet */ }
+  };
+
+  const shareChart = useCallback(async () => {
     if (!k) return;
     haptic(8);
     const moon = k.grahas.moon?.signIndex ?? RASHIS_SA.indexOf(k.moon.sign);
@@ -99,41 +251,115 @@ export function KundliScreen() {
 
   const errText = err === "needProfile" ? L.needProfile : err === "needSignIn" ? L.needSignIn : err === "failed" ? L.failed : err;
 
+  // ---------- the download button (ready screen and in place of the purchase block) ----------
+  const dlButton = (
+    <>
+      <button className={`${s.fBuy} ${dl === "busy" ? s.fDlBusy : ""} ${dl === "done" ? s.fDlDone : ""}`} onClick={download} disabled={dl === "busy"}>
+        <i className={s.fDlFill} />
+        <span>{dl === "busy" ? W.saving : dl === "done" ? W.saved : W.download}</span>
+        <ArrowDown size={18} weight="bold" />
+      </button>
+      {link && <a className={s.fLink} href={link} target="_blank" rel="noopener noreferrer">{W.openIt}</a>}
+      {dlErr && <p className={s.fErr}>{dlErr}</p>}
+    </>
+  );
+
   return (
     <div className={`${s.root} ${lang === "hi" ? s.hi : ""}`}>
       <div className={s.head}>
-        <button className={s.ic} onClick={back} aria-label={L.back}><CaretLeft size={20} weight="bold" /></button>
+        <button className={s.ic} onClick={view === "free" ? back : () => setView("free")} aria-label={L.back}><CaretLeft size={20} weight="bold" /></button>
         <div className={s.title}>{L.title}</div>
-        <button className={s.ic} onClick={share} aria-label={L.share} style={{ visibility: k ? "visible" : "hidden" }}>
+        <button className={s.ic} onClick={shareChart} aria-label={L.share} style={{ visibility: k && view === "free" ? "visible" : "hidden" }}>
           <ShareNetwork size={20} />
         </button>
       </div>
-      {k ? (
-        <KundliBody k={k} />
+
+      {view === "gen" ? (
+        <GenView k={k} phase={report.phase} stage={report.stage} progress={report.progress} onRetry={report.resume} />
+      ) : view === "ready" ? (
+        <div className={`${s.scroll} ${s.fReady}`}>
+          <MiniChart k={k} />
+          <h1 className={s.fGenH}>{W.readyH}</h1>
+          {dlButton}
+          <button className={s.fShare} onClick={shareFamily}><ShareNetwork size={19} /><span>{W.shareFamily}</span></button>
+        </div>
+      ) : k ? (
+        <KundliBody
+          k={k}
+          phase={report.phase}
+          canSell={access.visible}
+          locked={access.locked}
+          price={access.price}
+          busy={busy}
+          buyErr={buyErr}
+          onBuy={buy}
+          onOpenGen={() => setView("gen")}
+          dlButton={dlButton}
+        />
       ) : (
         <div className={s.scroll}>
           <p className={s.msg}>{errText ?? L.loading}</p>
         </div>
       )}
+      {toast && <div className={s.fToast}>{toast}</div>}
     </div>
   );
 }
 
-function KundliBody({ k }: { k: KundliData }) {
+function GenView({ k, phase, stage, progress, onRetry }: { k: KundliData | null; phase: string; stage: string | null; progress: number; onRetry: () => void }) {
+  const { lang } = useApp();
+  const W = F[lang] as FT;
+  const done = phase === "done";
+  const at = done ? STAGES.length : Math.max(0, STAGES.indexOf((stage ?? "chart") as (typeof STAGES)[number]));
+  const width = done ? 1 : Math.max(progress, Math.min(at + 0.6, STAGES.length) / STAGES.length);
+  return (
+    <div className={`${s.scroll} ${s.fGen}`}>
+      <MiniChart k={k} drawing dots={at >= 1} />
+      <h1 className={s.fGenH}>{W.writing}</h1>
+      <div className={s.fProg}><i style={{ width: `${width * 100}%` }} /></div>
+      <ol className={s.fStages}>
+        {W.stages.map((label, i) => (
+          <li key={i} className={`${s.fStage} ${i < at ? s.fStageDone : ""} ${i === at && !done ? s.fStageNow : ""}`}>
+            <span className={s.fStageDot}><Check size={13} weight="bold" /></span>
+            <span>{label}</span>
+          </li>
+        ))}
+      </ol>
+      {phase === "stalled" && (
+        <>
+          <p className={s.fErr}>{W.stalled}</p>
+          <button className={s.fRetry} onClick={onRetry}>{W.retry}</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function KundliBody({ k, phase, canSell, locked, price, busy, buyErr, onBuy, onOpenGen, dlButton }: {
+  k: KundliData;
+  phase: string;
+  canSell: boolean;
+  locked: boolean;
+  price: number | null;
+  busy: boolean;
+  buyErr: string | null;
+  onBuy: () => void;
+  onOpenGen: () => void;
+  dlButton: ReactNode;
+}) {
   const { lang, haptic, profile } = useApp();
   const L = T[lang] as KT;
+  const W = F[lang] as FT;
   const S = SIGN[lang];
   const PN = PLANET[lang];
 
-  // ---------- the real chart, shaped for the screen ----------
-  const P = useMemo(() => GRAHA_IDS.flatMap((id) => {
-    const pl = k.chart.placements.find((x) => x.id === id);
-    const g = k.grahas[id];
-    if (!pl || !g) return [];
-    return [{ id, d1: pl.rasiSign, d9: pl.navamsaSign, retro: pl.retro, combust: g.combust, vargottama: g.vargottama, nak: g.nakshatra, dig: g.dignity, house: g.house }];
-  }), [k]);
+  // ---------- the real chart ----------
+  const P = useMemo(() => placedOf(k), [k]);
   const LAGNA: Record<Mode, number> = { d1: k.chart.lagnaIndex, d9: k.chart.navamsaLagnaIndex };
+  const lagna = LAGNA.d1;
   const moonSign = k.grahas.moon?.signIndex ?? Math.max(0, RASHIS_SA.indexOf(k.moon.sign));
+  const signOf = (id: GrahaId) => P.find((p) => p.id === id)?.d1 ?? -1;
+  const houseOfPlanet = (id: GrahaId) => houseOf(signOf(id), lagna);
 
   const [mode, setMode] = useState<Mode>("d1");
   const [sel, setSel] = useState<GrahaId>("moon");
@@ -143,7 +369,6 @@ function KundliBody({ k }: { k: KundliData }) {
   const [coach, setCoach] = useState<"off" | "on" | "out">("off");
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const dialRef = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
@@ -156,8 +381,8 @@ function KundliBody({ k }: { k: KundliData }) {
   const curHouse = houseOf(curSign, LAGNA[mode]);
   const litHouse = flash ?? (introDone ? curHouse : null);
 
-  // ---------- selection ----------
-  const lock = useRef(false);
+  // ---------- selection: a planet on the chart or the dial fills the console ----------
+  const dialLock = useRef(false);
   const lastDial = useRef<string | null>(null);
   const pick = useCallback((id: GrahaId, fromChart: boolean) => {
     setSel(id);
@@ -166,23 +391,21 @@ function KundliBody({ k }: { k: KundliData }) {
       const dial = dialRef.current;
       const d = dial?.querySelector<HTMLElement>(`[data-id="${id}"]`);
       if (dial && d) {
-        lock.current = true; lastDial.current = id;
+        dialLock.current = true; lastDial.current = id;
         dial.scrollTo({ left: d.offsetLeft - (dial.clientWidth - d.offsetWidth) / 2, behavior: "smooth" });
-        window.setTimeout(() => { lock.current = false; }, 700);
+        window.setTimeout(() => { dialLock.current = false; }, 700);
       }
     }
   }, []);
-
   const tapHouse = (h: number) => {
     haptic(10);
     const here = P.filter((p) => houseOf(p[mode], LAGNA[mode]) === h);
     if (here.length) pick(here[(here.findIndex((p) => p.id === sel) + 1) % here.length].id, true);
     else setFlash(h);
   };
-
   const onDialScroll = () => {
     const dial = dialRef.current;
-    if (!dial || lock.current) return;
+    if (!dial || dialLock.current) return;
     const mid = dial.scrollLeft + dial.clientWidth / 2;
     let id: string | undefined, bd = 1e9;
     for (const d of Array.from(dial.querySelectorAll<HTMLElement>("[data-id]"))) {
@@ -191,26 +414,6 @@ function KundliBody({ k }: { k: KundliData }) {
     }
     if (id && id !== lastDial.current && isGraha(id)) { lastDial.current = id; haptic(6); pick(id, false); }
   };
-
-  // ---------- the chart flips like a card (tap the peeking card or swipe) ----------
-  const flipping = useRef(false);
-  const flip = () => {
-    const el = chartRef.current;
-    if (flipping.current || !el) return;
-    flipping.current = true;
-    haptic([12, 40, 12]);
-    el.classList.add(s.flipOut);
-    window.setTimeout(() => {
-      setMode((m) => (m === "d1" ? "d9" : "d1"));
-      setFlash(null);
-      el.classList.remove(s.flipOut);
-      el.classList.add(s.flipIn);
-      void el.offsetWidth;
-      el.classList.remove(s.flipIn);
-      window.setTimeout(() => { flipping.current = false; }, 260);
-    }, 230);
-  };
-  const swipe = useRef<{ x: number | null; swiped: boolean }>({ x: null, swiped: false });
 
   // ---------- opening sequence ----------
   useEffect(() => {
@@ -242,21 +445,38 @@ function KundliBody({ k }: { k: KundliData }) {
     return () => { clearTimeout(t); wrap?.removeEventListener("pointerdown", done); sc?.removeEventListener("scroll", done); };
   }, [coach]);
 
-  // ---------- planet periods ----------
-  const DASHA = useMemo(() => k.mahadashas.slice(0, 9).filter((m) => isGraha(m.lord)).map((m) => ({
-    id: m.lord as GrahaId, a: yearOf(m.from), b: yearOf(m.to), ya: m.from.slice(0, 4), yb: m.to.slice(0, 4), from: m.from, to: m.to,
-  })), [k]);
-  const NOW = yearOf(new Date().toISOString());
-  const nowI = Math.max(0, DASHA.findIndex((d) => NOW >= d.a && NOW < d.b));
-  const [curDasha, setCurDasha] = useState(nowI);
-  const dRowRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const row = dRowRef.current;
-    const nc = row?.querySelector<HTMLElement>(`[data-i="${nowI}"]`);
-    if (row && nc) row.scrollLeft = nc.offsetLeft - 22;
-  }, [nowI]);
-  const D = DASHA[curDasha];
-  const dDone = D ? Math.max(0, Math.min(1, (NOW - D.a) / (D.b - D.a))) : 0;
+  // the chart flips like a card (tap the peeking card or swipe)
+  const chartRef = useRef<HTMLDivElement>(null);
+  const flipping = useRef(false);
+  const flip = () => {
+    const el = chartRef.current;
+    if (flipping.current || !el) return;
+    flipping.current = true;
+    haptic([12, 40, 12]);
+    el.classList.add(s.flipOut);
+    window.setTimeout(() => {
+      setMode((m) => (m === "d1" ? "d9" : "d1"));
+      setFlash(null);
+      el.classList.remove(s.flipOut);
+      el.classList.add(s.flipIn);
+      void el.offsetWidth;
+      el.classList.remove(s.flipIn);
+      window.setTimeout(() => { flipping.current = false; }, 260);
+    }, 230);
+  };
+  const swipe = useRef<{ x: number | null; swiped: boolean }>({ x: null, swiped: false });
+  const other: Mode = mode === "d1" ? "d9" : "d1";
+  const desc = mode === "d1" ? L.desc.d1(S[LAGNA.d1]) + (k.approximate ? L.approx : "") : L.desc.d9();
+  const flags = cur ? [cur.retro && L.retro, cur.combust && L.combust, cur.vargottama && L.vargottama].filter(Boolean) as string[] : [];
+  const roll = (key: string | number, text: string) => <b key={key} className={s.roll}>{text}</b>;
+  const explain = useMemo(() => explainPayload(k), [k]);
+
+  // ---------- key planets (Jaimini karakas) ----------
+  const arudha = RASHIS_SA.indexOf(k.arudhaLagna);
+  const KAR: ({ planet: GrahaId } | { sign: number })[] = [
+    ...(["AK", "AmK", "DK"] as const).map((r) => { const g = k.charaKarakas[r]; return isGraha(g) ? { planet: g } : { sign: -1 }; }),
+    { sign: arudha },
+  ];
 
   // ---------- strength by sign ----------
   const SAV = k.ashtakavarga.sav ?? [];
@@ -272,68 +492,149 @@ function KundliBody({ k }: { k: KundliData }) {
     return () => io.disconnect();
   }, []);
 
-  // ---------- key planets (Jaimini karakas) ----------
-  const arudha = RASHIS_SA.indexOf(k.arudhaLagna);
-  const KAR: ({ planet: GrahaId } | { sign: number })[] = [
-    ...(["AK", "AmK", "DK"] as const).map((r) => { const g = k.charaKarakas[r]; return isGraha(g) ? { planet: g } : { sign: -1 }; }),
-    { sign: arudha },
+  // ---------- birth details ----------
+  const born = useMemo(() => {
+    const loc = lang === "hi" ? "hi-IN-u-nu-latn" : "en-IN";
+    const dob = profile?.dob ? new Date(`${profile.dob}T00:00:00`) : null;
+    const date = dob && !Number.isNaN(dob.getTime()) ? dob.toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" }) : "";
+    let time = W.timeUnknown;
+    const m = profile?.tob?.match(/^(\d{1,2}):(\d{2})/);
+    if (m) time = new Date(2000, 0, 1, +m[1], +m[2]).toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit", hour12: true });
+    const place = (profile?.birthplace || k.place || "").split(",")[0].trim();
+    return { date, time, place };
+  }, [profile?.dob, profile?.tob, profile?.birthplace, k.place, lang, W.timeUnknown]);
+
+  // ---------- planet periods ----------
+  const DASHA = useMemo(() => k.mahadashas.slice(0, 9).filter((m) => isGraha(m.lord)).map((m) => ({
+    id: m.lord as GrahaId, a: yearOf(m.from), b: yearOf(m.to), from: m.from, ya: m.from.slice(0, 4), yb: m.to.slice(0, 4),
+  })), [k]);
+  const NOW = yearOf(new Date().toISOString());
+  const nowI = DASHA.findIndex((d) => NOW >= d.a && NOW < d.b);
+  const curD = nowI >= 0 ? DASHA[nowI] : null;
+  const nextD = nowI >= 0 ? DASHA[nowI + 1] ?? null : null;
+
+  // ---------- checks ----------
+  const mangal = useMemo(() => {
+    const mars = signOf("mars"), venus = signOf("venus");
+    if (mars < 0 || venus < 0) return null;
+    return mangalDosha({ mars, lagna: k.approximate ? null : lagna, moon: moonSign, venus }).manglik;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [P, lagna, moonSign, k.approximate]);
+  const sade = useMemo(() => { try { return sadeSati(moonSign); } catch { return null; } }, [moonSign]);
+  const sadeOn = !!sade && !!sade.start && !!sade.end;
+  const sadeA = sade?.start ? String(sade.start.getFullYear()) : "";
+  const sadeB = sade?.end ? String(sade.end.getFullYear()) : "";
+  const sadeText = sadeOn ? W.satOn(sadeA, sadeB) : sade?.next ? W.satNext(String(sade.next.getFullYear())) : W.satOff;
+  const serpent = k.yogas.includes("Kala Sarpa Yoga");
+
+  // ---------- who you are ----------
+  const nakI = NAKSHATRAS_SA.indexOf(k.moon.nakshatra);
+  const starLord = nakI >= 0 ? NAK_LORD[nakI % 9] : null;
+  const starName = nakName(k.moon.nakshatra, lang);
+  const pillars = [
+    { tag: W.moonSign, value: S[moonSign], art: signArt(moonSign), text: MOON_TEXT[lang][moonSign] },
+    { tag: W.asc, value: S[lagna], art: signArt(lagna), text: ASC_TEXT[lang][lagna] },
+    { tag: W.star, value: starName, art: null, text: starLord ? W.starIntro(starName, PN[starLord]) + STAR_TEXT[lang][starLord] : "" },
   ];
 
-  // ---------- full report: the PDF from the report engine ----------
-  const pdf = usePdfReport(lang);
-  const [report, setReport] = useState<"idle" | "busy" | "done">("idle");
-  const birthplace = profile?.birthplace || "";
-  const download = async () => {
-    if (report === "busy" || !profile?.dob || !birthplace) return;
-    haptic(10);
-    setReport("busy");
-    const started = Date.now();
-    const ok = await pdf.download(
-      "/api/report/kundli",
-      { name: profile.name ?? "", dob: profile.dob, tob: profile.tob || null, place: birthplace },
-      lang === "hi" ? "kundli-report.pdf" : "horoscope-report.pdf",
-      L.report.title,
-    );
-    // the fill runs its two seconds even when the server is quicker
-    const wait = ok ? Math.max(0, 2000 - (Date.now() - started)) : 0;
-    window.setTimeout(() => {
-      if (!ok) { setReport("idle"); return; }
-      setReport("done");
-      haptic([10, 40, 10]);
-      window.setTimeout(() => setReport("idle"), 2600);
-    }, wait);
-  };
-  const explain = useMemo(() => explainPayload(k), [k]);
+  // the Ascendant's own star, from its longitude (only when the engine's degree is the full sidereal longitude)
+  const ascStar = (() => {
+    const d = k.lagna.deg;
+    if (!(d >= 0 && d < 360) || Math.floor(d / 30) !== k.lagna.signIndex) return "";
+    return nakName(NAKSHATRAS_SA[Math.floor((d * 27) / 360) % 27], lang);
+  })();
 
-  const mini = (m: Mode) => {
-    const groups: Record<number, typeof P> = {};
-    P.forEach((p) => (groups[houseOf(p[m], LAGNA[m])] ||= []).push(p));
-    return Object.entries(groups).flatMap(([h, g]) => {
-      const [cx, cy] = centroid(H[+h]);
-      const side = [3, 5, 9, 11].includes(+h);
-      return g.map((p, i) => {
-        const o = (i - (g.length - 1) / 2) * 26;
-        return <circle key={p.id} cx={side ? cx : cx + o} cy={side ? cy + o : cy} r={10} fill={PLANET_COLOR[p.id]} />;
-      });
+  // ---------- quick summary ----------
+  const summary = (Object.keys(AREA_HOUSE) as Area[]).map((area) => {
+    const h = AREA_HOUSE[area];
+    const here = P.filter((p) => houseOf(p.d1, lagna) === h).map((p) => PN[p.id]);
+    const lord = SIGN_LORD[signOfHouse(h, lagna)];
+    const lordHouse = houseOfPlanet(lord);
+    const first = here.length ? W.occupied(here, h) : W.empty(h, PN[lord], lordHouse);
+    return { area, text: `${first} ${AREA_TEXT[lang][area][lordHouse] ?? ""}`.trim() };
+  });
+
+  // ---------- lucky signs: the Ascendant ruler's colour and weekday ----------
+  const ascLord = SIGN_LORD[lagna];
+  const lucky = LUCKY[ascLord];
+  const [luckyColour, luckyDay] = lucky[lang];
+
+  // ---------- the locked report, titled with this chart ----------
+  const cards = useMemo(() => {
+    const out: { t: string; p: string }[] = [];
+    if (nextD) {
+      // the turn: the next period opens with its own first sub-period (years x years / 120)
+      const a = new Date(nextD.from);
+      const b = new Date(a.getTime() + ((DASHA_YEARS[nextD.id] * DASHA_YEARS[nextD.id]) / 120) * YEAR_MS);
+      const ya = String(a.getFullYear()), yb = String(b.getFullYear());
+      out.push({ t: W.careerT(ya, yb), p: W.careerP(PN[nextD.id], ya) });
+    }
+    out.push({ t: W.marriageT, p: W.marriageP(PN[SIGN_LORD[signOfHouse(7, lagna)]]) });
+    if (curD) out.push({ t: W.monthT(PN[curD.id]), p: W.monthP(curD.yb) });
+    if (mangal) out.push({ t: W.remMarsT, p: W.remMarsP });
+    else if (sadeOn) out.push({ t: W.remSatT, p: W.remSatP(sadeA, sadeB) });
+    else if (curD) out.push({ t: W.remDashaT(PN[curD.id]), p: W.remDashaP(curD.yb) });
+    const ex = P.find((p) => p.dig === "exalted");
+    const own = P.find((p) => p.dig === "own" || p.dig === "moolatrikona");
+    out.push({
+      t: W.planetsT,
+      p: ex ? W.planetsExalted(PN[ex.id], houseOf(ex.d1, lagna)) : own ? W.planetsOwn(PN[own.id], houseOf(own.d1, lagna)) : W.planetsAny,
     });
-  };
+    out.push({ t: W.housesT, p: W.housesP });
+    const good = k.yogas.filter((y) => y !== "Kemadruma Yoga" && y !== "Kala Sarpa Yoga");
+    if (good.length) out.push({ t: W.yogaT, p: W.yogaP(yogaName(good[0], lang)) });
+    out.push({ t: W.gemT, p: W.gemP(PN[ascLord]) });
+    return out;
+  }, [nextD, curD, mangal, sadeOn, sadeA, sadeB, P, k.yogas, lagna, ascLord, W, PN, lang]);
 
-  const other: Mode = mode === "d1" ? "d9" : "d1";
-  const desc = mode === "d1" ? L.desc.d1(S[LAGNA.d1]) + (k.approximate ? L.approx : "") : L.desc.d9();
-  const flags = cur ? [cur.retro && L.retro, cur.combust && L.combust, cur.vargottama && L.vargottama].filter(Boolean) as string[] : [];
-  const roll = (key: string | number, text: string) => <b key={key} className={s.roll}>{text}</b>;
+  const offerList = [
+    ...(cards[0] && nextD ? [cards[0].t] : []),
+    W.marriageT,
+    ...(curD ? [W.monthT(PN[curD.id])] : []),
+    W.offerPlanets,
+    W.offerGem,
+  ];
+
+  // ---------- the purchase block, or the report itself once written ----------
+  const endRef = useRef<HTMLDivElement>(null);
+  const toEnd = () => { haptic(8); endRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); };
+  const writing = phase === "generating" || phase === "stalled";
+  const sell = canSell && phase !== "done";
+  const slot = phase === "done" ? (
+    <section className={s.fOffer}>
+      <h2 className={s.fOfferH}>{W.readyH}</h2>
+      {dlButton}
+    </section>
+  ) : writing ? (
+    <section className={s.fOffer}>
+      <h2 className={s.fOfferH}>{W.offerH}</h2>
+      <button className={s.fBuy} onClick={onOpenGen}><span>{W.writingBtn}</span></button>
+    </section>
+  ) : canSell ? (
+    <section className={s.fOffer}>
+      <h2 className={s.fOfferH}>{W.offerH}</h2>
+      <ul>{offerList.map((t) => <li key={t}><Check size={17} weight="bold" />{t}</li>)}</ul>
+      <button className={s.fBuy} onClick={onBuy} disabled={busy}>
+        <span>{busy ? W.opening : locked && price != null ? W.buy(price.toLocaleString("en-IN")) : price != null ? W.create : W.buyFree}</span>
+      </button>
+      {buyErr ? <p className={s.fErr}>{buyErr}</p> : <p className={s.fNote}>{W.note}</p>}
+    </section>
+  ) : null;
+  const why = (show: boolean) => show && (sell || phase === "done") ? (
+    <button className={s.fWhy} onClick={toEnd}><LockKey size={16} weight="bold" /><span>{W.why}</span></button>
+  ) : null;
 
   return (
     <div ref={scrollRef} className={s.scroll}>
-      {/* identity */}
-      <div className={s.id}>
-        <div className={s.idCell}><span className={s.tag}>{L.lagna}</span><img className={s.art} src={signArt(LAGNA.d1)} alt="" /><b>{S[LAGNA.d1]}</b></div>
-        <div className={s.idCell}><span className={s.tag}>{L.rashi}</span><img className={s.art} src={signArt(moonSign)} alt="" /><b>{S[moonSign]}</b></div>
-        <div className={s.idCell}><span className={s.tag}>{L.nakshatra}</span><i className={`${s.art} ${s.nak}`}><Sparkle size={30} weight="duotone" /></i><b>{nakName(k.moon.nakshatra, lang)}</b></div>
+      {/* birth details */}
+      <div className={s.fBorn}>
+        <div><span>{W.born}</span><b>{born.date}</b></div>
+        <div><span>{W.time}</span><b>{born.time}</b></div>
+        <div><span>{W.place}</span><b>{born.place}</b></div>
       </div>
 
-      {/* the instrument */}
-      <div ref={wrapRef} className={`${s.chartwrap} ${coach === "on" ? s.coach : ""}`}>
+      {/* the chart, Birth and Marriage */}
+      <div ref={wrapRef} className={`${s.chartwrap} ${s.fChartwrap} ${coach === "on" ? s.coach : ""}`}>
         <div
           ref={chartRef}
           className={`${s.chart} ${s.draw}`}
@@ -365,7 +666,24 @@ function KundliBody({ k }: { k: KundliData }) {
       </div>
       <p className={s.desc}><span key={mode + lang} className={s.roll}>{desc}</span></p>
 
-      {/* planet dial */}
+      {slot && <div className={s.fSlotTop}>{slot}</div>}
+
+      {/* who you are */}
+      <h2 className={s.h2}>{W.who}</h2>
+      <div className={s.fPillars}>
+        {pillars.map((p) => (
+          <div key={p.tag} className={s.fPillar}>
+            <span className={s.tag}>{p.tag}</span>
+            <div className={s.fPillarTop}>
+              <b>{p.value}</b>
+              {p.art ? <img className={s.fPillarArt} src={p.art} alt="" /> : <i className={s.fStarArt}><Sparkle size={38} weight="duotone" /></i>}
+            </div>
+            {p.text && <p>{p.text}</p>}
+          </div>
+        ))}
+      </div>
+
+      {/* planet dial and console: tap a planet on the chart or turn the dial */}
       <div ref={dialRef} className={s.dial} onScroll={onDialScroll}>
         <span className={s.pad} />
         {P.map((p) => (
@@ -391,42 +709,39 @@ function KundliBody({ k }: { k: KundliData }) {
         <ExplainThis kind="kundli" payload={explain} />
       </div>
 
-      {/* planet periods */}
-      {D && (
-        <>
-          <h2 className={s.h2}>{L.maha}</h2>
-          <div className={s.dsNow}>
-            <Planet3D key={D.id} id={D.id} size={60} />
-            <div>
-              <div className={s.dsName}>{roll(`m${curDasha}${lang}`, PN[D.id])}</div>
-              <div className={s.dsKw}>{L.kw[D.id].split("|").map((w) => <span key={w}>{w}</span>)}</div>
+      {/* where the planets sit */}
+      <h2 className={s.h2}>{W.where}</h2>
+      <div className={s.fTable}>
+        <div className={`${s.fTr} ${s.fTh}`}>{W.th.map((h) => <span key={h}>{h}</span>)}</div>
+        <div className={s.fTr}><span>{L.lagna}</span><span>{S[lagna]}</span><span>1</span><span>{ascStar}</span></div>
+        {P.map((p) => (
+          <div key={p.id} className={s.fTr} style={{ "--c": PLANET_COLOR[p.id] } as CSSProperties}>
+            <span>{PN[p.id]}</span><span>{S[p.d1]}</span><span>{houseOf(p.d1, lagna)}</span><span>{nakName(p.nak, lang)}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* quick summary */}
+      <h2 className={s.h2}>{W.summary}</h2>
+      <div className={s.fSum}>
+        {summary.map((x) => (
+          <div key={x.area} className={s.fSumI}>{AREA_ICON[x.area]}<b>{W.area[x.area]}</b><p>{x.text}</p></div>
+        ))}
+      </div>
+
+      {/* planet period: name and end year only */}
+      {curD && (() => {
+        const [a, b, c] = W.periodLine(PN[curD.id], curD.yb);
+        return (
+          <>
+            <h2 className={s.h2}>{W.period}</h2>
+            <div className={s.fPeriod}>
+              <Planet3D id={curD.id} size={62} />
+              <p>{a}<strong>{b}</strong>{c}</p>
             </div>
-          </div>
-          <div className={s.dsProg}>
-            <i style={{ background: PLANET_COLOR[D.id], width: `${(curDasha === nowI ? dDone : curDasha < nowI ? 1 : 0) * 100}%` }} />
-          </div>
-          <div className={s.dsYears}>
-            <span>{D.ya}</span>
-            <b>{curDasha === nowI ? L.left(Math.round(D.b - NOW)) : curDasha < nowI ? L.done : L.starts(Math.round(D.a - NOW))}</b>
-            <span>{D.yb}</span>
-          </div>
-          <div ref={dRowRef} className={s.dsRow}>
-            {DASHA.map((d, i) => (
-              <button
-                key={i}
-                data-i={i}
-                className={`${s.dsCard} ${i === curDasha ? s.dsSel : ""}`}
-                onClick={() => { setCurDasha(i); haptic(8); }}
-              >
-                {i === nowI ? <span className={s.dsBadge}>{L.now}</span> : i === nowI + 1 ? <span className={`${s.dsBadge} ${s.dsBadgeNext}`}>{L.next}</span> : null}
-                <Planet3D id={d.id} size={30} />
-                <b>{PN[d.id]}</b>
-                <small>{d.ya} {L.to} {d.yb}</small>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+          </>
+        );
+      })()}
 
       {/* key planets, in plain words */}
       <h2 className={s.h2}>{L.karaka}</h2>
@@ -474,43 +789,48 @@ function KundliBody({ k }: { k: KundliData }) {
         </>
       )}
 
-      {/* full report */}
-      <section className={`${s.rp} ${report === "busy" ? s.rpBusy : ""} ${report === "done" ? s.rpDone : ""}`}>
-        <div className={s.minis} aria-hidden="true">
-          <div className={s.mini}>
-            <svg viewBox="-4 -4 308 308"><path d="M0 0H300V300H0ZM0 0L300 300M300 0L0 300M150 0L300 150L150 300L0 150Z" className={s.miniLn} />{mini("d1")}</svg>
-            <span>{L.d1}</span>
+      {/* checks */}
+      <h2 className={s.h2}>{W.checks}</h2>
+      <div className={s.fChecks}>
+        {mangal !== null && (
+          <div className={s.fCheck}>
+            <p>{W.mars}: <em className={mangal ? s.fOn : s.fOff}>{mangal ? W.present : W.absent}</em></p>
+            {why(true)}
           </div>
-          <div className={s.mini}>
-            <svg viewBox="-4 -4 308 308"><path d="M0 0H300V300H0ZM0 0L300 300M300 0L0 300M150 0L300 150L150 300L0 150Z" className={s.miniLn} />{mini("d9")}</svg>
-            <span>{L.d9}</span>
+        )}
+        {sade && (
+          <div className={s.fCheck}>
+            <p>{W.saturn}: <em className={sadeOn ? s.fOn : s.fOff}>{sadeText}</em></p>
+            {why(true)}
           </div>
+        )}
+        <div className={s.fCheck}>
+          <p>{W.serpent}: <em className={serpent ? s.fOn : s.fOff}>{serpent ? W.present : W.absent}</em></p>
         </div>
-        <b className={s.rpH}>{L.pdfT}</b>
-        <PremiumGate product="kundli_report" compact>
-          {birthplace ? (
-            <>
-              <button className={s.rpBtn} onClick={download} disabled={report === "busy"}>
-                <i className={s.rpFill} />
-                <span>{report === "busy" ? L.pdfBusy : report === "done" ? L.pdfDone : L.pdfB}</span>
-                <em className={s.rpArrow}><ArrowDown size={16} weight="bold" /></em>
+      </div>
+
+      {/* lucky signs */}
+      <h2 className={s.h2}>{W.lucky}</h2>
+      <div className={s.fLucky}>
+        <div className={s.fLk}><span>{W.colour}</span><b><i className={s.fSw} style={{ "--sw": lucky.swatch } as CSSProperties} />{luckyColour}</b></div>
+        <div className={s.fLk}><span>{W.day}</span><b>{luckyDay}</b></div>
+      </div>
+
+      {/* the locked report */}
+      {sell && (
+        <>
+          <h2 className={s.h2}>{W.inReport}</h2>
+          <div className={s.fLocked}>
+            {cards.map((c) => (
+              <button key={c.t} className={s.fLock} onClick={toEnd}>
+                <b>{c.t}</b><p>{c.p}</p><LockKey size={18} weight="bold" />
               </button>
-              {pdf.link && (
-                <a className={s.rpLink} href={pdf.link} target="_blank" rel="noopener noreferrer">
-                  {lang === "hi" ? "आपकी रिपोर्ट तैयार है। खोलें" : "Your report is ready. Open it"}
-                </a>
-              )}
-              {pdf.err && <p className={s.rpErr}>{pdf.err}</p>}
-            </>
-          ) : (
-            <p className={s.rpErr}>
-              {lang === "hi"
-                ? "रिपोर्ट के लिए अपनी प्रोफ़ाइल में जन्म स्थान जोड़ें।"
-                : "Add your place of birth in your profile to download the report."}
-            </p>
-          )}
-        </PremiumGate>
-      </section>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div ref={endRef} className={s.fSlotEnd}>{slot}</div>
     </div>
   );
 }

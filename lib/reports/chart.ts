@@ -6,9 +6,14 @@
 //  at any zoom and prints cleanly.
 // ============================================================================
 
+import type { RGB } from "pdf-lib";
 import { COLOR, type ReportDoc } from "./pdf-kit";
 
-export interface ChartPlacement { abbr: string; sign: number; retro?: boolean; combust?: boolean }
+/** `abbr` is the label drawn (an abbreviation, or a full name in the Complete report); `color` overrides ink. */
+export interface ChartPlacement { abbr: string; sign: number; retro?: boolean; combust?: boolean; color?: RGB }
+
+/** Optional overrides: the label of house 1 (default "La") and its colour. */
+export interface ChartOptions { ascLabel?: string; ascColor?: RGB; numColor?: RGB }
 
 const HOUSE_POS: [number, number][] = [
   [160, 85], [85, 35], [35, 85], [85, 160], [35, 235], [85, 285],
@@ -16,7 +21,7 @@ const HOUSE_POS: [number, number][] = [
 ];
 
 /** Draw a chart whose top-left corner is (x, y) on the page, `size` wide. */
-export function drawNorthChart(d: ReportDoc, x: number, y: number, size: number, lagnaIndex: number, placements: ChartPlacement[]): void {
+export function drawNorthChart(d: ReportDoc, x: number, y: number, size: number, lagnaIndex: number, placements: ChartPlacement[], opts: ChartOptions = {}): void {
   const s = size / 320;
   const P = (u: number, v: number): [number, number] => [x + u * s, y + v * s];
   const ln = (a: [number, number], b: [number, number], w = 0.8) => d.line(a[0], a[1], b[0], b[1], COLOR.ink, w);
@@ -46,9 +51,10 @@ export function drawNorthChart(d: ReportDoc, x: number, y: number, size: number,
     const firstBase = py - blockH / 2 + fs * 0.35 + (rows ? ns * 0.45 : 0);
 
     const numY = rows ? firstBase - fs * 0.95 - ns * 0.2 : py + ns * 0.35;
-    d.text(house === 1 ? `${sign + 1} La` : `${sign + 1}`, px, numY, { size: ns, color: house === 1 ? COLOR.bhagwa : COLOR.muted, align: "center" });
+    d.text(house === 1 ? `${sign + 1} ${opts.ascLabel ?? "La"}` : `${sign + 1}`, px, numY, { size: ns, color: house === 1 ? opts.ascColor ?? COLOR.bhagwa : opts.numColor ?? COLOR.muted, align: "center" });
 
-    const colW = fs * 2.3;
+    // full names need wider columns than two-letter labels
+    const colW = Math.max(fs * 2.3, ...here.map((p) => d.measure(p.abbr, fs, true) + fs * 0.5));
     here.forEach((p, j) => {
       const r = Math.floor(j / cols), c = j % cols;
       const cxp = cols === 1 ? px : px + (c === 0 ? -colW / 2 : colW / 2);
@@ -57,7 +63,7 @@ export function drawNorthChart(d: ReportDoc, x: number, y: number, size: number,
       const w = d.measure(label, fs, true);
       const sup = p.retro ? d.measure("R", fs * 0.62) : 0;
       const x0 = cxp - (w + sup) / 2;
-      d.text(label, x0, by, { size: fs, bold: true, color: p.combust ? COLOR.muted : COLOR.ink });
+      d.text(label, x0, by, { size: fs, bold: true, color: p.color ?? (p.combust ? COLOR.muted : COLOR.ink) });
       if (p.retro) d.text("R", x0 + w + 0.6, by - fs * 0.38, { size: fs * 0.62, color: COLOR.avoid });
     });
   });
