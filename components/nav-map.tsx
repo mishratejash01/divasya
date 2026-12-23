@@ -121,8 +121,6 @@ export const NAV: Record<string, NavGroup> = {
       { label: "Today's message", hint: "One verse, every morning", icon: "solar:letter-bold-duotone", art: "palash", to: "sandesh" },
       { label: "Reminders", hint: "Gentle temple-bell nudges", icon: "solar:bell-bold-duotone", art: "diya", to: "reminders" },
       { label: "Kids Corner", hint: "Gita stories and mantras for children", icon: "solar:smile-circle-bold-duotone", art: "mushak", to: "kids" },
-      { label: "Community", hint: "Share thoughts, prayers and darshan", icon: "solar:users-group-rounded-bold-duotone", to: "community" },
-      { label: "Refer and earn", hint: "Invite friends and family, earn Punya", icon: "solar:gift-bold-duotone", to: "refer" },
     ],
   },
 };
