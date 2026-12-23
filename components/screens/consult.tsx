@@ -24,7 +24,8 @@ const VERIFIED_BLUE = "#1D9BF0";
 // and reads wrong in the brand accent.
 const STAR_GOLD = "#E9A800";
 
-export function ConsultScreen() {
+/** The live astrologer directory, kept for when consultations open. */
+export function ConsultDirectory() {
   const { back, go, wallet } = useApp();
   const astrologers = useCatalog(getAstrologers, ASTROLOGERS);
   const [tag, setTag] = useState("All");
@@ -160,7 +161,8 @@ function fmt(s: number) {
   return `${m}:${r.toString().padStart(2, "0")}`;
 }
 
-export function ConsultChatScreen() {
+/** The astrologer chat, kept for when consultations open. */
+export function ConsultChat() {
   const { back, screen, wallet, addWallet, haptic, profile, user, lang } = useApp();
   const astrologers = useCatalog(getAstrologers, ASTROLOGERS);
   const astroId = (screen.params?.astrologerId as string) || "a1";
@@ -371,4 +373,36 @@ function Row({ role, children, astroName, tint, photo, you }: {
       {children}
     </ChatLine>
   );
+}
+
+/* ---------------- Coming soon ---------------- */
+// Consultations with astrologers are not open yet. Until they are, both entry
+// points land here; AI Jyotishi is offered meanwhile.
+export function ConsultScreen() {
+  const { back, go, haptic } = useApp();
+  return (
+    <div data-i18n-new style={{ minHeight: "100%", background: "#FFFFFF", display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", alignItems: "center", padding: "calc(env(safe-area-inset-top, 0px) + 10px) 12px 0", height: 54 }}>
+        <button onClick={back} aria-label="Back" style={{ width: 40, height: 40, display: "grid", placeItems: "center", border: 0, background: "transparent", color: "#1C1C1E" }}>
+          <CaretLeft size={22} weight="bold" />
+        </button>
+      </div>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "0 32px calc(env(safe-area-inset-bottom, 0px) + 120px)", textAlign: "center" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/home/tools/talk-jyotishi.webp" alt="" style={{ width: 168, height: 168, objectFit: "contain" }} />
+        <h1 style={{ margin: "22px 0 0", fontSize: 26, fontWeight: 600, letterSpacing: "-.02em", color: "#1C1C1E" }}>Talk to an Astrologer</h1>
+        <p style={{ margin: "10px 0 0", fontSize: 17, fontWeight: 500, color: "#1C1C1E" }}>Coming soon</p>
+        <button
+          onClick={() => { haptic(8); go("ai", { mode: "jyotishi" }); }}
+          style={{ marginTop: 30, height: 50, padding: "0 26px", borderRadius: 999, border: 0, background: "#5B2EA6", color: "#FFFFFF", fontSize: 16, fontWeight: 600 }}
+        >
+          Ask AI Jyotishi now
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function ConsultChatScreen() {
+  return <ConsultScreen />;
 }

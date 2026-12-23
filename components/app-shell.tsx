@@ -733,7 +733,7 @@ const WALL_ART = ["/cosmic/moon-full.webp", "/home/ticker/sunrise.webp", "/spot/
 
 const AUTH_REQUIRED: ScreenName[] = [
   "account", "profile", "orders", "wallet", "checkout",
-  "consult", "consultChat", "ai", "journal", "reminders",
+  "ai", "journal", "reminders",
 ];
 
 function Gate() {
