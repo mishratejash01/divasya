@@ -69,7 +69,7 @@ export type ScreenName =
   // Kundli matching, Kundli-based muhurta, the month calendar, kids corner,
   // and the 12 Jyotirlinga / 51 Shakti Peetha lists.
   | "search" | "rashifal" | "transits" | "matching" | "muhurta"
-  | "calendar" | "kids" | "sites" | "refer"
+  | "calendar" | "kids" | "sites" | "refer" | "community"
   // Reached only when a guest taps "Sign in" on a walled screen. Popping back
   // from here returns them to exactly what they were trying to open.
   | "signin";
@@ -219,6 +219,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (navRestored.current) return;
     navRestored.current = true;
     try {
+      // a shared Community post (?post=<id>) opens straight on that post,
+      // with Home underneath so back lands somewhere familiar
+      const url = new URL(window.location.href);
+      const post = url.searchParams.get("post");
+      if (post) {
+        url.searchParams.delete("post");
+        window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+        if (/^[0-9a-f-]{36}$/i.test(post)) {
+          setScreen({ name: "community", params: { post } });
+          setHistory([{ name: "home" }]);
+          pushAppEntry();
+          pushedRef.current = 1;
+          return;
+        }
+      }
       const raw = sessionStorage.getItem("divasya:nav");
       if (raw) {
         const saved = JSON.parse(raw) as { screen?: ScreenState; history?: ScreenState[] };

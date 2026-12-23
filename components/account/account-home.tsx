@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { CaretRight, Check, Phone, ShareNetwork, SignOut, Translate, UserCircle } from "@phosphor-icons/react";
+import { CaretRight, Check, Phone, ShareNetwork, SignOut, Translate, UserCircle, UsersThree } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { DevotionalIllustration, cx } from "../ui";
 import { Iconify } from "../iconify";
@@ -159,6 +159,7 @@ export function AccountHome({ title }: { title: string }) {
             {row("details", <span className={s.rowIc}><UserCircle size={26} /></span>, "Your details", "Name, birth details and your deity", () => { haptic(6); go("profile"); })}
             {row("lang", <span className={s.rowIc}><Translate size={26} /></span>, "Language", langInfo(uiLang).native, () => { haptic(6); setLangOpen(true); })}
             {row("refer", <span className={s.rowIc}><ShareNetwork size={26} /></span>, "Refer and earn", "Invite friends and family to Divasya", () => { haptic(6); go("refer"); })}
+            {row("community", <span className={s.rowIc}><UsersThree size={26} /></span>, "Community", "Share thoughts, prayers and darshan", () => { haptic(6); go("community"); })}
           </div>
         </section>
 

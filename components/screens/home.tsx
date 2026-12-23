@@ -967,6 +967,29 @@ export function HomeScreen() {
           column, so this copy is hidden there. */}
       <div className="reveal gutter pt-6 lg:hidden">{horoCard}</div>
 
+      {/* Community: one tappable card, three devotees' deity avatars */}
+      <div className="reveal gutter pt-6 lg:col-span-2" data-i18n-new>
+        <button
+          onClick={() => { haptic(6); go("community"); }}
+          className="flex w-full items-center gap-3 rounded-2xl surface p-3 text-left"
+        >
+          <span className="flex shrink-0 items-center">
+            {[["krishna", "#E8F1FB"], ["shiva", "#ECEAF8"], ["durga", "#FDEBE3"]].map(([d, tint], i) => (
+              <span
+                key={d}
+                className="relative block h-11 w-11 overflow-hidden rounded-full"
+                style={{ background: tint, marginLeft: i ? -12 : 0, boxShadow: "0 0 0 2px #fff" }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/spot/deity-${d}.webp`} alt="" className="absolute left-1/2 top-[8%] w-[112%] max-w-none -translate-x-1/2" />
+              </span>
+            ))}
+          </span>
+          <span className="flex-1 font-display text-[15.5px] text-ink">Community</span>
+          <CaretRight size={16} className="text-ink" />
+        </button>
+      </div>
+
       {/* The Hidden Sacred — lesser-known temples, state by state */}
       <div className="reveal pt-7 lg:col-span-2">
         <section>

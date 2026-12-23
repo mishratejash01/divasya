@@ -29,7 +29,7 @@ const EXCLUDE = [
   // and APIs return, listed there so they become keys
   /^lib\/i18n\/(?!vocab\.ts$)/, /^lib\/icon-bundle\.ts$/,
   // server plumbing and AI prompts: never shown as interface text
-  /^lib\/(ai|prompts|supabase|razorpay|wallet|devpunya|db|premium-server|referral-server|geocode|explain|chat|platform|premium|premium-client|user-coords|kids)\.ts$/,
+  /^lib\/(ai|prompts|supabase|razorpay|wallet|devpunya|db|premium-server|referral-server|community-server|community-client|geocode|explain|chat|platform|premium|premium-client|user-coords|kids)\.ts$/,
   /^lib\/kundli\/(grounding|summary)\.ts$/, /^lib\/reports\//, /^lib\/astro\/(?!constants\.ts$)/,
   // legal pages are not machine-translated
   /^app\/(privacy|delete-account)\//, /^app\/layout\.tsx$/, /^app\/manifest\.ts$/,
