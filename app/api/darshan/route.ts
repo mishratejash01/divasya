@@ -45,7 +45,8 @@ export async function GET(req: Request) {
     // the first source proven live wins — that is the automatic switching
     const best = sources.find((s) => s.is_live && s.live_video_id);
     return {
-      id: t.id, name: t.name, deity: t.deity, deityGroup: t.deity_group ?? "other",
+      // no dot separators on screen: "Ganga Aarti · Har Ki Pauri" reads "Ganga Aarti, Har Ki Pauri"
+      id: t.id, name: t.name.replace(/\s*\u00b7\s*/g, ", "), deity: t.deity, deityGroup: t.deity_group ?? "other",
       location: t.location, timing: t.timing, about: t.about, tint: t.tint ?? "#4A2472",
       story: t.story ?? [], facts: t.facts ?? [], images: photosFor(t.id, t.images),
       live: best
