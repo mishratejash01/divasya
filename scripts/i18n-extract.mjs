@@ -30,7 +30,7 @@ const EXCLUDE = [
   /^lib\/i18n\/(?!vocab\.ts$)/, /^lib\/icon-bundle\.ts$/,
   // server plumbing and AI prompts: never shown as interface text
   /^lib\/(ai|prompts|supabase|razorpay|wallet|devpunya|db|premium-server|referral-server|community-server|community-client|places|geocode|explain|chat|platform|premium|premium-client|user-coords|kids)\.ts$/,
-  /^lib\/kundli\/(grounding|summary)\.ts$/, /^lib\/reports\//, /^lib\/kundli-report\//, /^lib\/astro\/(?!constants\.ts$)/,
+  /^lib\/kundli\/(grounding|summary)\.ts$/, /^lib\/reports\//, /^lib\/kundli-report\//, /^components\/screens\/feel-demo\.tsx$/, /^lib\/astro\/(?!constants\.ts$)/,
   // legal pages are not machine-translated
   /^app\/(privacy|delete-account)\//, /^app\/layout\.tsx$/, /^app\/manifest\.ts$/,
   // API routes: only those whose responses carry display text

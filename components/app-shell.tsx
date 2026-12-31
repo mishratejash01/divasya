@@ -68,6 +68,7 @@ const SCREEN_LOADERS = {
   kids: () => import("./screens/kids"),
   sandesh: () => import("./screens/sandesh"),
   refer: () => import("./screens/refer"),
+  feeldemo: () => import("./screens/feel-demo"),
   community: () => import("./screens/community"),
   sites: () => import("./screens/sacred-sites"),
 };
@@ -104,6 +105,7 @@ const FestivalsScreen = lazyScreen(SCREEN_LOADERS.festivals, (m) => m.FestivalsS
 const LibraryScreen = lazyScreen(SCREEN_LOADERS.library, (m) => m.LibraryScreen);
 const SandeshScreen = lazyScreen(SCREEN_LOADERS.sandesh, (m) => m.SandeshScreen);
 const ReferScreen = lazyScreen(SCREEN_LOADERS.refer, (m) => m.ReferScreen);
+const FeelDemoScreen = lazyScreen(SCREEN_LOADERS.feeldemo, (m) => m.FeelDemoScreen);
 const CommunityScreen = lazyScreen(SCREEN_LOADERS.community, (m) => m.CommunityScreen);
 const HiddenSacredScreen = lazyScreen(SCREEN_LOADERS.sacred, (m) => m.HiddenSacredScreen);
 const VastuScreen = lazyScreen(SCREEN_LOADERS.vastu, (m) => m.VastuScreen);
@@ -199,6 +201,7 @@ function Screen() {
     case "temple": return <TempleScreen />;
     case "sandesh": return <SandeshScreen />;
     case "refer": return <ReferScreen />;
+    case "feeldemo": return <FeelDemoScreen />;
     case "community": return <CommunityScreen />;
     case "signin": return <LoginScreen />;
     case "search": return <SearchScreen />;

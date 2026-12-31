@@ -1,0 +1,55 @@
+"use client";
+
+import { CaretLeft } from "@phosphor-icons/react";
+import { useApp } from "../app-context";
+import { feel, showPaymentSuccess, showPunya, showPunyaWon } from "@/lib/feel";
+import type { FeelEvent } from "@/lib/feel-core";
+
+/**
+ * A hidden test page for the app's feel: every haptic, sound and reward moment
+ * on one screen, to try on a phone. Opened with ?feel=demo; not in any menu.
+ */
+const MOMENTS: { label: string; run: () => void }[] = [
+  { label: "Payment successful", run: () => showPaymentSuccess({ amount: 501, title: "Online Puja" }) },
+  { label: "You won Punya", run: () => showPunyaWon(25) },
+  { label: "Punya earned", run: () => showPunya(11) },
+];
+
+const EVENTS: { label: string; event: FeelEvent }[] = [
+  { label: "Tap", event: "tap" },
+  { label: "Select", event: "select" },
+  { label: "Switch", event: "toggle" },
+  { label: "Success", event: "success" },
+  { label: "Warning", event: "warning" },
+  { label: "Error", event: "error" },
+  { label: "Report ready", event: "reportReady" },
+  { label: "Post published", event: "posted" },
+  { label: "Booking confirmed", event: "bookingConfirmed" },
+  { label: "Long press", event: "longpress" },
+];
+
+export function FeelDemoScreen() {
+  const { back } = useApp();
+  const btn: React.CSSProperties = {
+    width: "100%", minHeight: 56, borderRadius: 16, background: "#F6F3FB", color: "#1C1C1E",
+    fontSize: 16, fontWeight: 600, textAlign: "left", padding: "0 18px",
+  };
+  return (
+    <div data-i18n-new data-no-feel style={{ minHeight: "100%", background: "#fff", padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px calc(env(safe-area-inset-bottom, 0px) + 120px)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, height: 48 }}>
+        <button onClick={back} aria-label="Back" style={{ width: 40, height: 40, display: "grid", placeItems: "center" }}>
+          <CaretLeft size={22} weight="bold" />
+        </button>
+        <h1 style={{ fontSize: 22, fontWeight: 700, color: "#1C1C1E" }}>Feel</h1>
+      </div>
+      <h2 style={{ margin: "18px 0 10px", fontSize: 17, fontWeight: 700, color: "#1C1C1E" }}>Reward moments</h2>
+      <div style={{ display: "grid", gap: 10 }}>
+        {MOMENTS.map((m) => <button key={m.label} style={{ ...btn, background: "#5B2EA6", color: "#fff" }} onClick={m.run}>{m.label}</button>)}
+      </div>
+      <h2 style={{ margin: "26px 0 10px", fontSize: 17, fontWeight: 700, color: "#1C1C1E" }}>Haptics and sounds</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        {EVENTS.map((e) => <button key={e.event} style={btn} onClick={() => feel(e.event)}>{e.label}</button>)}
+      </div>
+    </div>
+  );
+}

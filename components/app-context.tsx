@@ -69,7 +69,7 @@ export type ScreenName =
   // Kundli matching, Kundli-based muhurta, the month calendar, kids corner,
   // and the 12 Jyotirlinga / 51 Shakti Peetha lists.
   | "search" | "rashifal" | "transits" | "matching" | "muhurta"
-  | "calendar" | "kids" | "sites" | "refer" | "community"
+  | "calendar" | "kids" | "sites" | "refer" | "community" | "feeldemo"
   // Reached only when a guest taps "Sign in" on a walled screen. Popping back
   // from here returns them to exactly what they were trying to open.
   | "signin";
@@ -233,6 +233,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // a shared Community post (?post=<id>) opens straight on that post,
       // with Home underneath so back lands somewhere familiar
       const url = new URL(window.location.href);
+      // hidden test page for haptics and sounds: ?feel=demo
+      if (url.searchParams.get("feel") === "demo") {
+        url.searchParams.delete("feel");
+        window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+        setScreen({ name: "feeldemo" });
+        setHistory([{ name: "home" }]);
+        pushAppEntry();
+        pushedRef.current = 1;
+        return;
+      }
       const post = url.searchParams.get("post");
       if (post) {
         url.searchParams.delete("post");
