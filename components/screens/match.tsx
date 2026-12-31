@@ -6,6 +6,8 @@ import type { MatchResult, Verdict } from "@/lib/reports/match";
 import type { MangalRef, MangalResult } from "@/lib/matching/mangal";
 import { authHeaders, usePremiumAccess } from "@/lib/premium-client";
 import { useApp } from "../app-context";
+import { feel } from "@/lib/feel";
+import { ticksBetween } from "@/lib/feel-moments";
 import { Iconify } from "../iconify";
 import { PremiumGate, PremiumLock } from "../premium-gate";
 import "../muhurat/icons";
@@ -361,15 +363,20 @@ export function MatchScreen() {
     let raf = 0;
     const a = requestAnimationFrame(() => { raf = requestAnimationFrame(() => setArmed(true)); });
     const t0 = performance.now(), dur = 1400;
-    let tick = 0;
+    let tick = 0, last = 0;
+    // a light tick every 4 points as the arc fills, then the verdict lands with
+    // the success haptic and the chime
     const step = (t: number) => {
       const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      setShownNum(Math.round(res.match.total * e * 2) / 2);
-      if (k < 1) tick = requestAnimationFrame(step); else haptic(12);
+      const v = Math.round(res.match.total * e * 2) / 2;
+      setShownNum(v);
+      if (k < 1 && ticksBetween(last, v, 4) > 0) feel("countTick");
+      last = v;
+      if (k < 1) tick = requestAnimationFrame(step); else feel("verdict");
     };
     tick = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(a); cancelAnimationFrame(raf); cancelAnimationFrame(tick); };
-  }, [res, haptic]);
+  }, [res]);
 
   const edit = (k: keyof Person, v: string) => { setNeed(false); setPeople((p) => ({ ...p, [tab]: { ...p[tab], [k]: v } })); };
 

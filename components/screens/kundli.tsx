@@ -33,7 +33,9 @@ import { shareOnPhone } from "../kundli/pdf-report";
 import { sadeSati } from "../transits/sky";
 import { mangalDosha } from "@/lib/matching/mangal";
 import { buyPremium, usePremiumAccess } from "@/lib/premium-client";
-import { feel } from "@/lib/feel";
+import { feel, once } from "@/lib/feel";
+import { shortHash } from "@/lib/feel-moments";
+import { hapticAt } from "@/lib/motion";
 
 interface KundliData {
   precision: string; timingGrade: boolean; approximate: boolean; ayanamsa: number;
@@ -212,6 +214,18 @@ export function KundliScreen() {
   const toastT = useRef<number | undefined>(undefined);
   const say = (t: string) => { setToast(t); clearTimeout(toastT.current); toastT.current = window.setTimeout(() => setToast(null), 2200); };
   const title = W.shareTitle(profile?.name ?? "");
+
+  // The first time a chart loads for these birth details: the chart draws itself
+  // in (its own line animation) with a light tap as the lines go down, then the
+  // done chime and a short caption. Once per profile on this device.
+  const kundliKey = k && profile?.dob ? shortHash(`${profile.dob}|${profile.tob ?? ""}|${profile.birthplace ?? ""}`) : null;
+  useEffect(() => {
+    if (!kundliKey || view !== "free" || !once("kundli-ready", user?.id ?? "guest", kundliKey)) return;
+    const cancels = [hapticAt("light", 250), hapticAt("light", 800), hapticAt("light", 1350)];
+    const t = window.setTimeout(() => { feel("reportReady"); say("Your Kundli is ready"); }, 1900);
+    return () => { cancels.forEach((c) => c()); window.clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kundliKey]);
 
   const download = async () => {
     if (dl === "busy") return;

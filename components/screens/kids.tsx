@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Backspace, CaretLeft, CaretRight, LockSimple, X } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
+import { once, showKidsStory } from "@/lib/feel";
+import { localDay } from "@/lib/feel-moments";
 import { cx } from "../ui";
 import { useCatalog, getMantras } from "@/lib/catalog";
 import { MANTRAS } from "@/lib/demo";
@@ -259,6 +261,21 @@ function ChapterReader({ start }: { start: number }) {
     return () => { on = false; };
   }, []);
 
+  // the story read to the end (its last line scrolled into view): stars burst
+  // and a cheerful chime, once a day per story
+  const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const end = endRef.current, box = scrollRef.current;
+    if (!end || !box || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting) || box.scrollTop < 120) return;
+      io.disconnect();
+      if (once("kids-story", n, localDay())) showKidsStory({ title: c.title, art: ART[n][0] });
+    }, { root: box, threshold: 1 });
+    io.observe(end);
+    return () => io.disconnect();
+  }, [n, c.title]);
+
   const v = verses ? kidsVerse(verses, c.verse, lang === "hi" ? "hi" : "en") : null;
   const [vChap, vNum] = c.verse.split(".");
   const goTo = (to: number) => {
@@ -310,7 +327,7 @@ function ChapterReader({ start }: { start: number }) {
                 <p lang={lang === "hi" ? "hi" : "en"}>{v.meaning}</p>
               </div>
             )}
-            <div className={s.ref}>{`Bhagavad Gita, chapter ${vChap}, verse ${vNum}`}</div>
+            <div ref={endRef} className={s.ref}>{`Bhagavad Gita, chapter ${vChap}, verse ${vNum}`}</div>
           </div>
 
           {next ? (

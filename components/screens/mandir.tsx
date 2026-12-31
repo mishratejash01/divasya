@@ -8,7 +8,8 @@ import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { DEITIES } from "@/lib/demo";
 import { useCatalog, getDeities } from "@/lib/catalog";
 import { bell, conch, ting, preloadTempleSounds } from "@/lib/sound";
-import { showPunya } from "@/lib/feel";
+import { feel, showAartiComplete, showPunya } from "@/lib/feel";
+import { DEITY_NAMES } from "@/lib/feel-moments";
 import { Iconify } from "../iconify";
 import { prasadFor, type PrasadItem } from "@/lib/prasad";
 import s from "./mandir.module.css";
@@ -55,6 +56,10 @@ type Landed = { id: number; x: number; slug: string; spin: number; land: number;
 const TIPS: [number, number][] = [[81.7, 1.2], [92.4, 5.4], [85.7, 15.7]];
 
 let petalSeq = 0;
+
+// "Aarti complete": the recording played through once, or, where no recording
+// plays (iPhone, a missing file, audio blocked), this long into the aarti.
+const AARTI_FALLBACK_MS = 90_000;
 
 export function MandirScreen() {
   const { back, deityId: profileDeityId, setDeity, addPunya, haptic, lang } = useApp();
@@ -110,10 +115,30 @@ export function MandirScreen() {
     }
   }
 
+  // the flame catching: a light touch as the wick takes, then the soft whoosh
+  // and a firmer tap as the flame rises
+  function flameCatch() {
+    haptic("light");
+    window.setTimeout(() => feel("diyaLit", { sound: soundRef.current }), 90);
+  }
+
   function light(v: boolean) {
     setLit(v);
-    if (v && !lit) { if (soundRef.current) ting(); haptic(12); check(true, aarti); }
+    if (v && !lit) { flameCatch(); check(true, aarti); }
   }
+
+  // the aarti offered all the way through: the bell and a shower of flowers,
+  // once per deity per visit
+  const aartiDoneFor = useRef<Set<string>>(new Set());
+  function aartiComplete() {
+    if (aartiDoneFor.current.has(deity.id)) return;
+    aartiDoneFor.current.add(deity.id);
+    shower(24);
+    swing(bellIc.current);
+    showAartiComplete({ deity: DEITY_NAMES[deity.id] ?? deity.name, art: `/spot/deity-${deity.id}.webp`, sound: soundRef.current });
+  }
+  const aartiCompleteRef = useRef(aartiComplete);
+  aartiCompleteRef.current = aartiComplete;
 
   // flowers fall, land on the shrine floor and stay there (a gentle pile, capped)
   function shower(n = 16) {
@@ -183,7 +208,14 @@ export function MandirScreen() {
     // Darshan was removed on). The ritual still performs; only sound is withheld.
     if (isIosApp()) return;
     const a = new Audio(`/aarti/${id}.mp3`);
-    a.loop = true;
+    // played through once is "Aarti complete"; then it goes round again
+    a.loop = false;
+    a.onended = () => {
+      if (songRef.current !== a) return;
+      aartiCompleteRef.current();
+      a.currentTime = 0;
+      void a.play().catch(() => undefined);
+    };
     a.volume = 0.9;
     a.muted = !soundRef.current;
     a.onerror = () => setAudioMsg("missing");
@@ -200,7 +232,7 @@ export function MandirScreen() {
     if (aarti) { setAarti(false); stopSong(); return; }
     setAarti(true);
     startSong(deity.id);
-    if (!lit) { setLit(true); haptic(12); }        // the aarti begins with the diya lit
+    if (!lit) { setLit(true); flameCatch(); }     // the aarti begins with the diya lit
     if (soundRef.current) conch();
     haptic([14, 40, 14]);
     shower(12);
@@ -214,9 +246,14 @@ export function MandirScreen() {
   showerRef.current = shower;
   useEffect(() => {
     if (!aarti) return;
+    // no recording playing through: the aarti counts as complete after a while
+    const done = window.setTimeout(() => {
+      const a = songRef.current;
+      if (!a || a.paused || a.error) aartiCompleteRef.current();
+    }, AARTI_FALLBACK_MS);
     const b = window.setInterval(() => ringRef.current(true), 2600);
     const f = window.setInterval(() => showerRef.current(10), 9000);
-    return () => { window.clearInterval(b); window.clearInterval(f); };
+    return () => { window.clearTimeout(done); window.clearInterval(b); window.clearInterval(f); };
   }, [aarti]);
 
   // the song stops when the screen closes

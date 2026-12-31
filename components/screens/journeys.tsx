@@ -7,7 +7,8 @@ import {
   Ear, PencilSimpleLine, Scroll, SunHorizon, Target, type IconProps,
 } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { showPunya } from "@/lib/feel";
+import { feel, once, showJourneyComplete, showJourneyDay, showPunya } from "@/lib/feel";
+import { localDay } from "@/lib/feel-moments";
 import s from "./journeys.module.css";
 
 /* ------------------------------------------------------------------ *
@@ -619,6 +620,8 @@ type Saved = { done: Record<string, number>; ticked: Record<string, number[]> };
 const STORE = "divasya.journeys.v1";
 /** Punya for completing one day of a journey (a full mala earns 11 as well). */
 const JOURNEY_DAY_PUNYA = 11;
+// how the completion card names each journey: "the 21-day Hanuman journey"
+const JOURNEY_WHO: Record<string, string> = { hanuman: "Hanuman", gita: "Bhagavad Gita", shiva: "Shiva" };
 
 function loadSaved(): Saved {
   const seed: Saved = { done: Object.fromEntries(JOURNEYS.map((j) => [j.id, j.seedDone])), ticked: {} };
@@ -729,7 +732,8 @@ export function JourneysScreen() {
   const ready = finished || !parts || ticked.size >= parts.length;
 
   const tick = (i: number) => {
-    haptic(10);
+    // a step ticked: the selection tick and a soft click (unticking is quiet)
+    if (ticked.has(i)) haptic(6); else feel("toggle");
     setSaved((v) => {
       const t = new Set(v.ticked[key] ?? []);
       if (t.has(i)) t.delete(i); else t.add(i);
@@ -745,9 +749,22 @@ export function JourneysScreen() {
       return;
     }
     setSaved((v) => ({ ...v, done: { ...v.done, [j.id]: Math.min((v.done[j.id] ?? 0) + 1, j.days) } }));
+    if (today >= j.days) {
+      // the last day: the completion card with the deity, and a share
+      if (once("journey-complete", j.id, localDay())) {
+        const who = JOURNEY_WHO[j.id] ?? j.name;
+        showJourneyComplete({
+          days: j.days, deity: who, art: art(j), mantra: j.mantra,
+          share: `I completed the ${j.days}-day ${who} journey on Divasya. ${j.mantra}.`,
+        });
+      }
+    } else {
+      // a day done: petals drift down
+      showJourneyDay();
+    }
     // a day of practice earns Punya, like a full mala
-    addPunya(JOURNEY_DAY_PUNYA, "journey-day");
     showPunya(JOURNEY_DAY_PUNYA);
+    addPunya(JOURNEY_DAY_PUNYA, "journey-day");
     bodyRef.current?.scrollTo({ top: 0 });
   };
 

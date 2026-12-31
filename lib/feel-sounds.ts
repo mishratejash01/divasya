@@ -6,6 +6,8 @@
 //    coins  a short cascade of small metallic pings, each pitch a little random
 //    click  a soft tick of filtered noise
 //    low    a low, soft falling tone for something that did not work
+//    whoosh a soft breath of air rising into a flame (a diya catching)
+//    sparkle a light, cheerful rising arpeggio (a kids story finished)
 //
 //  The temple bell (lib/sound.ts) is the fifth sound, used for Punya.
 //  Callers check the Sound switch first (lib/feel.ts); these only play.
@@ -98,4 +100,50 @@ export function low() {
   const t = c.currentTime + 0.01;
   tone(c, lp, t, 233, 0.26, 0.2, "triangle");
   tone(c, lp, t + 0.16, 185, 0.38, 0.2, "triangle");
+}
+
+/** A diya catching: a short breath of filtered noise whose band rises, then a
+ *  low warm body as the flame settles. */
+export function whoosh() {
+  const c = audioContext();
+  if (!c) return;
+  const len = 0.62;
+  const buf = c.createBuffer(1, Math.round(c.sampleRate * len), c.sampleRate);
+  const d = buf.getChannelData(0);
+  // pink-ish noise: a running average softens the hiss
+  let last = 0;
+  for (let i = 0; i < d.length; i++) { last = last * 0.86 + (Math.random() * 2 - 1) * 0.14; d[i] = last * 3.2; }
+  const t = c.currentTime + 0.01;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const bp = c.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.Q.value = 0.9;
+  bp.frequency.setValueAtTime(320, t);
+  bp.frequency.exponentialRampToValueAtTime(1900, t + 0.22);
+  bp.frequency.exponentialRampToValueAtTime(700, t + len);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.5, t + 0.09);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  src.connect(bp); bp.connect(g); g.connect(c.destination);
+  src.start(t);
+  src.stop(t + len + 0.02);
+  // the flame's warm body
+  const m = master(c, 0.35);
+  const lp = c.createBiquadFilter();
+  lp.type = "lowpass"; lp.frequency.value = 500; lp.connect(m);
+  tone(c, lp, t + 0.12, 110, 0.5, 0.12, "triangle");
+}
+
+/** A kids story finished: four quick bright notes rising (C6 E6 G6 C7). */
+export function sparkle() {
+  const c = audioContext();
+  if (!c) return;
+  const m = master(c, 0.42);
+  const t = c.currentTime + 0.01;
+  [1046.5, 1318.5, 1568, 2093].forEach((f, i) => {
+    tone(c, m, t + i * 0.075, f, 0.42, 0.12);
+    tone(c, m, t + i * 0.075, f * 2, 0.16, 0.025, "triangle");
+  });
 }

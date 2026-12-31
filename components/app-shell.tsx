@@ -19,6 +19,7 @@ import { KIDS_ALLOWED, useKidsMode } from "@/lib/kids";
 import { I18nDom } from "./i18n-dom";
 import { PushToast } from "./push-toast";
 import { FeelHost } from "./feel/feel-host";
+import { MomentsWatcher } from "./feel/moments-watcher";
 import { useFeelTaps } from "./feel/use-feel-taps";
 import { OfflineGate } from "./offline-screen";
 import { BrandWordmark, cx } from "./ui";
@@ -765,8 +766,10 @@ function Inner() {
           rendering <PushToast /> here. */}
       {/* Global offline takeover — sits above everything, dismisses on reconnect. */}
       <OfflineGate />
-      {/* payment successful, Punya won and +N Punya (lib/feel show* calls) */}
+      {/* payment successful, Punya won, +N Punya and the delight moments (lib/feel show* calls) */}
       <FeelHost />
+      {/* the day's own moments: the daily visit banner and the birthday blessing */}
+      <MomentsWatcher />
     </>
   );
 }

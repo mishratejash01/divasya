@@ -22,6 +22,8 @@ import { homeFonts } from "../fonts/home";
 import { usePanchang } from "@/lib/use-panchang";
 import { chogWord, tithiLong, vratWord } from "../panchang/core";
 import { TITHIS } from "@/lib/i18n/vocab";
+import { once, showFestivalToday } from "@/lib/feel";
+import { festivalToday, localDay } from "@/lib/feel-moments";
 import { useCatalog, getUpcomingFestivals, getShlokaOfDay, getDailyHoroscope, type Festival, type Shloka } from "@/lib/catalog";
 import { rashiLabel } from "@/lib/astro";
 import { isIosApp } from "@/lib/platform";
@@ -240,6 +242,16 @@ export function HomeScreen() {
 
   /* ── content ── */
   const festivals = useCatalog<Festival[]>(() => getUpcomingFestivals(4), []);
+  // a festival today: "Shubh <Festival>" with its art and falling marigold, once a day
+  useEffect(() => {
+    const today = localDay();
+    const f = festivalToday(festivals, today);
+    if (!f) return;
+    const t = window.setTimeout(() => {
+      if (once("festival", user?.id ?? "guest", today, f.id)) showFestivalToday({ name: f.name, art: festArt(f) });
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [festivals, user?.id]);
   const [shloka, setShloka] = useState<Shloka | null>(null);
   useEffect(() => { let on = true; getShlokaOfDay().then((v) => on && setShloka(v)).catch(() => {}); return () => { on = false; }; }, []);
   const [horoscope, setHoroscope] = useState<string | null>(null);

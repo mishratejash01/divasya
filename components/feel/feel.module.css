@@ -1,52 +1,5 @@
-/* The reward overlays (components/feel). Flat colour, no glows, no gold. */
-
-.fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-
-/* ── payment successful: full screen, solid green ── */
-.pay {
-  position: fixed; inset: 0; z-index: 300;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 24px 28px calc(env(safe-area-inset-bottom, 0px) + 28px);
-  background: #1E7A46; color: #fff; text-align: center;
-  font-family: var(--font-display), -apple-system, "Segoe UI", sans-serif;
-  -webkit-tap-highlight-color: transparent;
-}
-.payBody { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; }
-.ring {
-  width: 104px; height: 104px; border-radius: 50%;
-  display: grid; place-items: center;
-  background: #fff; color: #1E7A46;
-}
-.ring svg { width: 56px; height: 56px; }
-.payHead { margin: 26px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
-.payAmt { margin-top: 8px; font-size: 44px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.payFor { margin-top: 6px; font-size: 15px; line-height: 1.4; max-width: 30ch; }
-.payGo {
-  position: absolute; left: 28px; right: 28px; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); z-index: 1;
-  height: 52px; border-radius: 99px; background: #fff; color: #1E7A46;
-  font-size: 16px; font-weight: 600;
-}
-.payGo:active { transform: scale(.98); }
-
-/* ── punya won: a centred card over a scrim ── */
-.won {
-  position: fixed; inset: 0; z-index: 290;
-  display: grid; place-items: center; padding: 28px;
-  background: rgba(30, 18, 8, .46);
-  -webkit-tap-highlight-color: transparent;
-}
-.wonCard {
-  position: relative; z-index: 1; width: 100%; max-width: 300px;
-  padding: 26px 22px 20px; border-radius: 28px;
-  background: #FFFBF5; color: #1C1C1E; text-align: center;
-  font-family: var(--font-display), -apple-system, "Segoe UI", sans-serif;
-}
-.wonArt { display: block; width: 84px; height: 84px; margin: 0 auto; object-fit: contain; }
-.wonTitle { margin-top: 10px; font-size: 15px; font-weight: 600; }
-.wonAmt { margin-top: 4px; font-size: 46px; font-weight: 700; letter-spacing: -.02em; color: #B4470A; font-variant-numeric: tabular-nums; }
-.wonLine { margin-top: 2px; font-size: 16px; line-height: 1.4; }
-.wonGo { margin-top: 18px; width: 100%; height: 48px; border-radius: 99px; background: #1C1C1E; color: #fff; font-size: 15px; font-weight: 600; }
-.wonGo:active { transform: scale(.98); }
+/* The small +N Punya toast (components/feel/punya-toast.tsx). The full-screen
+   moments are in moment.module.css. Flat colour, no glows, no gold. */
 
 /* ── +N Punya: a small pill that floats up ── */
 .toasts {

@@ -8,9 +8,9 @@ import { useApp } from "../app-context";
 import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { MANTRAS } from "@/lib/demo";
 import { useCatalog, getMantras } from "@/lib/catalog";
-import { bell, startAmbient, stopAmbient, setAmbientMuted, ting } from "@/lib/sound";
+import { startAmbient, stopAmbient, setAmbientMuted, ting } from "@/lib/sound";
 import { soundAllowed } from "@/lib/feel-settings";
-import { showPunya } from "@/lib/feel";
+import { showMalaComplete } from "@/lib/feel";
 import { ShareButton } from "../share-button";
 import { japaText } from "@/lib/share-text";
 import s from "./mala.module.css";
@@ -127,11 +127,11 @@ export function MalaScreen() {
       { duration: 550, easing: "ease-out" },
     );
     if (n >= TARGET) {
-      haptic([60, 80, 60, 80, 220]);
-      if (soundRef.current) bell(540, 2.2, 0.26);
+      // the full-screen moment: the ring completes, the temple bell (when the
+      // shrine's speaker is on), +11 Punya counting. Shown before the Punya is
+      // added, so a Punya milestone it crosses follows it.
+      showMalaComplete({ punya: 11, sound: soundRef.current });
       addPunya(11, "mala-complete");
-      // the bell and the long pulse above are this moment's own sound and haptic
-      showPunya(11, { sound: false, haptic: false });
       setN(0);
       setDone(true);
       setAuto(false);

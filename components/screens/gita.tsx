@@ -7,6 +7,8 @@ import { useApp } from "../app-context";
 import { cx } from "../ui";
 import { ShareButton } from "../share-button";
 import { gitaVerseText } from "@/lib/share-text";
+import { once, showGitaChapter } from "@/lib/feel";
+import { localDay } from "@/lib/feel-moments";
 import s from "./gita.module.css";
 
 /* ────────────────────────────────────────────────────────────────
@@ -233,6 +235,12 @@ function speakersOf(d: GitaData): Record<string, Speaker> {
   return out;
 }
 
+// The verse each chapter is remembered by, shown on its chapter-complete card.
+const KEY_VERSE: Record<number, number> = {
+  1: 28, 2: 47, 3: 19, 4: 7, 5: 18, 6: 5, 7: 7, 8: 7, 9: 22,
+  10: 20, 11: 55, 12: 13, 13: 28, 14: 26, 15: 15, 16: 21, 17: 20, 18: 66,
+};
+
 const english = (e?: string) => (e || "").replace(/^\s*\d+\.\d+(?:-\d+)?\s*/, "").replace(/\s+/g, " ").trim();
 const hindi = (h?: string) => (h || "").replace(/^\s*।।[\d.\-\s]+।।\s*/, "").replace(/।।\s*$/, "।").replace(/\s+/g, " ").trim();
 const sanskritLines = (sk?: string) =>
@@ -363,8 +371,23 @@ export function GitaScreen() {
     }, 260);
   }
 
+  // Next from a chapter's last verse: the chapter is read. Its card, with the
+  // verse the chapter is remembered by, once a day per chapter.
+  function chapterDone() {
+    if (!data || !chapter || !once("gita-chapter", ch, localDay())) return;
+    const kv = KEY_VERSE[ch];
+    const v = kv ? data.verses[`${ch}.${kv}`] : null;
+    if (!v) return;
+    showGitaChapter({
+      chapter: ch, name: chapter.meaning,
+      verse: deepOf(`${ch}.${kv}`)?.translation ?? english(v.e),
+      ref: T.where.en(ch, kv),
+    });
+  }
+
   function step(dir: number) {
     if (!data || !chapter || busy.current) return;
+    if (dir > 0 && vn === chapter.count) chapterDone();
     let nc = ch, nv = vn + dir;
     if (nv < 1) {
       if (ch === 1) return;

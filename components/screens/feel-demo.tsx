@@ -2,7 +2,11 @@
 
 import { CaretLeft } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { feel, showPaymentSuccess, showPunya, showPunyaWon } from "@/lib/feel";
+import {
+  feel, showAartiComplete, showBirthday, showDailyVisit, showFestivalToday, showGitaChapter, showJourneyComplete,
+  showJourneyDay, showKidsStory, showMalaComplete, showPaymentSuccess, showPujaBooked, showPunya, showPunyaMilestone,
+  showPunyaWon, showStreakMilestone,
+} from "@/lib/feel";
 import type { FeelEvent } from "@/lib/feel-core";
 
 /**
@@ -11,8 +15,41 @@ import type { FeelEvent } from "@/lib/feel-core";
  */
 const MOMENTS: { label: string; run: () => void }[] = [
   { label: "Payment successful", run: () => showPaymentSuccess({ amount: 501, title: "Online Puja" }) },
-  { label: "You won Punya", run: () => showPunyaWon(25) },
+  { label: "You won Punya", run: () => showPunyaWon(25, { title: "Priya joined" }) },
+  { label: "Mala complete", run: () => showMalaComplete({ punya: 11 }) },
+  { label: "7-day streak", run: () => showStreakMilestone(7) },
+  { label: "40-day streak", run: () => showStreakMilestone(40) },
+  { label: "1,000 Punya", run: () => showPunyaMilestone(1000) },
+  { label: "Aarti complete", run: () => showAartiComplete({ deity: "Hanuman Ji", art: "/spot/deity-hanuman.webp" }) },
+  {
+    label: "Journey complete",
+    run: () => showJourneyComplete({
+      days: 21, deity: "Hanuman", art: "/spot/deity-hanuman.webp", mantra: "Om Ham Hanumate Namah",
+      share: "I completed the 21-day Hanuman journey on Divasya. Om Ham Hanumate Namah.",
+    }),
+  },
+  { label: "Puja booked", run: () => showPujaBooked({ name: "Rudrabhishek at Kashi Vishwanath", date: "2027-01-14" }) },
+  { label: "Puja paid, then booked", run: () => { showPaymentSuccess({ amount: 1101, title: "Rudrabhishek" }); showPujaBooked({ name: "Rudrabhishek", date: "2027-01-14" }); } },
+  {
+    label: "Gita chapter complete",
+    run: () => showGitaChapter({
+      chapter: 2, name: "Transcendental Knowledge", ref: "Chapter 2, verse 47",
+      verse: "You have a right to your work, but never to its fruits. Let not the fruits of action be your motive, nor let your attachment be to inaction.",
+    }),
+  },
+  { label: "Kids story finished", run: () => showKidsStory({ title: "Arjuna's Doubt", art: "/guides/gita-pair.webp" }) },
+  { label: "Festival today", run: () => showFestivalToday({ name: "Makar Sankranti", art: "/spot/deity-surya.webp" }) },
+  { label: "Birthday", run: () => showBirthday({ name: "Aarav", deity: "Mahadev", art: "/spot/deity-shiva.webp" }) },
+];
+
+/** The small ones: no full screen. */
+const SMALL: { label: string; run: () => void }[] = [
   { label: "Punya earned", run: () => showPunya(11) },
+  { label: "Journey day done", run: () => { showJourneyDay(); showPunya(11); } },
+  { label: "Day 5 with Divasya", run: () => showDailyVisit(5) },
+  { label: "Diya lit", run: () => feel("diyaLit") },
+  { label: "Match score ticks", run: () => [0, 180, 360, 540, 720].forEach((ms, i) => window.setTimeout(() => feel(i < 4 ? "countTick" : "verdict"), ms)) },
+  { label: "Kundli ready", run: () => feel("reportReady") },
 ];
 
 const EVENTS: { label: string; event: FeelEvent }[] = [
@@ -26,6 +63,9 @@ const EVENTS: { label: string; event: FeelEvent }[] = [
   { label: "Post published", event: "posted" },
   { label: "Booking confirmed", event: "bookingConfirmed" },
   { label: "Long press", event: "longpress" },
+  { label: "Milestone", event: "milestone" },
+  { label: "Blessing", event: "blessing" },
+  { label: "Story done", event: "storyDone" },
 ];
 
 export function FeelDemoScreen() {
@@ -45,6 +85,10 @@ export function FeelDemoScreen() {
       <h2 style={{ margin: "18px 0 10px", fontSize: 17, fontWeight: 700, color: "#1C1C1E" }}>Reward moments</h2>
       <div style={{ display: "grid", gap: 10 }}>
         {MOMENTS.map((m) => <button key={m.label} style={{ ...btn, background: "#5B2EA6", color: "#fff" }} onClick={m.run}>{m.label}</button>)}
+      </div>
+      <h2 style={{ margin: "26px 0 10px", fontSize: 17, fontWeight: 700, color: "#1C1C1E" }}>Small moments</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        {SMALL.map((m) => <button key={m.label} style={btn} onClick={m.run}>{m.label}</button>)}
       </div>
       <h2 style={{ margin: "26px 0 10px", fontSize: 17, fontWeight: 700, color: "#1C1C1E" }}>Haptics and sounds</h2>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>

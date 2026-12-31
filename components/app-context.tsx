@@ -10,6 +10,8 @@ import { logEvent } from "@/lib/chat";
 import { AppLang, contentLang, isAppLang, langInfo } from "@/lib/i18n/langs";
 import { haptic as playHaptic, type HapticInput } from "@/lib/haptics";
 import { captureInvite, claimInvite, fetchPunyaBalance } from "@/lib/referral";
+import { once, showPunyaMilestone, showStreakMilestone } from "@/lib/feel";
+import { crossedMilestone, localDay, streakMilestone } from "@/lib/feel-moments";
 
 // ---------------------------------------------------------------------------
 // Offline copies. Japa done in a tunnel must never vanish, and an offline
@@ -208,6 +210,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [stats, setStats] = useState<UserState>(EMPTY_STATE);
   // the server Punya ledger balance; added to stats.punya for the app-wide Punya
   const [ledgerPunya, setLedgerPunya] = useState(0);
+  // the ledger as last known, and whether it has been fetched this session: a
+  // Punya milestone is only judged against the full total, never half of it
+  const ledgerRef = useRef(0);
+  const ledgerReady = useRef(false);
+  useEffect(() => { ledgerRef.current = ledgerPunya; }, [ledgerPunya]);
 
   const [screen, setScreen] = useState<ScreenState>({ name: "home" });
   const [history, setHistory] = useState<ScreenState[]>([]);
@@ -330,8 +337,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       // the server ledger part of the Punya, in the background
       setLedgerPunya(0);
+      ledgerReady.current = false;
       void fetchPunyaBalance().then((b) => {
-        if (b != null && userRef.current?.id === u.id) setLedgerPunya(Math.max(0, Math.round(b)));
+        if (userRef.current?.id !== u.id) return;
+        if (b == null) return; // offline: no milestone is judged on half the total
+        const v = Math.max(0, Math.round(b));
+        ledgerRef.current = v;
+        setLedgerPunya(v);
+        ledgerReady.current = true;
       });
     } catch (e) {
       // Never strand the user on the splash — fall through with what we have.
@@ -577,6 +590,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [uiLang]);
 
   const addJapa = useCallback((n = 1) => {
+    const prevStreak = statsRef.current.streak;
     apply((s) => {
       const today = todayStr();
       let { japa_today, japa_lifetime, streak, last_japa } = s;
@@ -587,16 +601,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       return { ...s, japa_today: japa_today + n, japa_lifetime: japa_lifetime + n, streak, last_japa };
     });
+    // the first bead of a day that grows the streak onto 3, 7, 21 or 40: the diya moment
+    const m = streakMilestone(prevStreak, statsRef.current.streak);
+    if (m && once("streak", userRef.current?.id ?? "guest", m, localDay())) window.setTimeout(() => showStreakMilestone(m), 0);
   }, [apply]);
+
+  // A Punya total that crossed 100, 500, 1,000 or 5,000: the lotus moment, once
+  // per person and milestone. Shown after the current tap's own moment.
+  const celebratePunya = useCallback((before: number, after: number) => {
+    if (!ledgerReady.current && !PREVIEW && userRef.current) return;
+    const m = crossedMilestone(before, after);
+    if (m && once("punya", userRef.current?.id ?? "guest", m)) window.setTimeout(() => showPunyaMilestone(m), 0);
+  }, []);
 
   const addPunya = useCallback((n: number, reason?: string) => {
+    const before = statsRef.current.punya + ledgerRef.current;
     apply((s) => ({ ...s, punya: s.punya + n }));
     if (reason) logEvent("punya", { n, reason });
-  }, [apply]);
+    celebratePunya(before, before + n);
+  }, [apply, celebratePunya]);
 
   const syncPunyaLedger = useCallback((b: number) => {
-    if (Number.isFinite(b)) setLedgerPunya(Math.max(0, Math.round(b)));
-  }, []);
+    if (!Number.isFinite(b)) return;
+    const v = Math.max(0, Math.round(b));
+    const before = statsRef.current.punya + ledgerRef.current;
+    ledgerRef.current = v;
+    setLedgerPunya(v);
+    celebratePunya(before, statsRef.current.punya + v);
+    ledgerReady.current = true;
+  }, [celebratePunya]);
   const addWallet = useCallback((n: number) => apply((s) => ({ ...s, wallet: s.wallet + n })), [apply]);
   const spendWallet = useCallback((n: number) => apply((s) => ({ ...s, wallet: Math.max(0, s.wallet - n) })), [apply]);
 

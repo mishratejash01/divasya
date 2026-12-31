@@ -11,11 +11,12 @@ export type FeelEvent =
   | "tap" | "select" | "toggle" | "refresh" | "longpress"
   | "success" | "error" | "warning"
   | "paymentDone" | "punyaWon" | "punyaEarned"
-  | "reportReady" | "posted" | "bookingConfirmed";
+  | "reportReady" | "posted" | "bookingConfirmed"
+  | "diyaLit" | "milestone" | "blessing" | "storyDone" | "countTick" | "verdict";
 
 /** The sounds the layer can play. All synthesized at runtime except "bell",
  *  the temple bell already in lib/sound.ts. */
-export type FeelSound = "chime" | "coins" | "click" | "low" | "bell";
+export type FeelSound = "chime" | "coins" | "click" | "low" | "bell" | "whoosh" | "sparkle";
 
 export type FeelPattern = { haptic: HapticKind | null; sound: FeelSound | null; voice?: boolean };
 
@@ -24,6 +25,7 @@ export const FEEL_EVENTS: readonly FeelEvent[] = [
   "success", "error", "warning",
   "paymentDone", "punyaWon", "punyaEarned",
   "reportReady", "posted", "bookingConfirmed",
+  "diyaLit", "milestone", "blessing", "storyDone", "countTick", "verdict",
 ];
 
 /**
@@ -45,6 +47,13 @@ export const FEEL_MAP: Readonly<Record<FeelEvent, FeelPattern>> = {
   reportReady:      { haptic: "success",   sound: "chime" },
   posted:           { haptic: "success",   sound: "click" },
   bookingConfirmed: { haptic: "success",   sound: "bell" },
+  // the delight moments (components/feel/moment.tsx and the screens)
+  diyaLit:          { haptic: "medium",    sound: "whoosh" },   // a flame catching
+  milestone:        { haptic: "success",   sound: "chime" },    // a streak or Punya milestone
+  blessing:         { haptic: "success",   sound: "bell" },     // aarti, puja booked, birthday, festival
+  storyDone:        { haptic: "success",   sound: "sparkle" },  // a kids story read to the end
+  countTick:        { haptic: "light",     sound: null },       // a count-up passing a step
+  verdict:          { haptic: "success",   sound: "chime" },    // a match score landing
 };
 
 export type FeelOptions = {

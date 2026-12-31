@@ -14,7 +14,8 @@ import { money } from "@/lib/shop";
 import { conch } from "@/lib/sound";
 import { ImageLightbox } from "../image-lightbox";
 import s from "./devotion.module.css";
-import { feel, showPaymentSuccess } from "@/lib/feel";
+import { feel, once, showPaymentSuccess, showPujaBooked } from "@/lib/feel";
+import { localDay } from "@/lib/feel-moments";
 
 // ---------------------------------------------------------------- types
 // The wire shapes served by /api/devotion/catalog — real DevPunya products.
@@ -87,10 +88,13 @@ function addonArt(name: string): string {
   return THALI;
 }
 
-/** A puja or chadhava paid and booked: the payment screen, then the temple
- *  bell of a confirmed booking as it closes. */
-function bookingDone(name: string, amount: number) {
-  showPaymentSuccess({ amount: Number(amount) || 0, title: name, onDone: () => feel("bookingConfirmed") });
+/** A puja or chadhava paid and booked: the payment screen, then a card with
+ *  the date it is booked for and the temple bell. Once per order. */
+function bookingDone(name: string, amount: number, o: { orderNo?: string; startingAt?: string | null; chadhava?: boolean } = {}) {
+  if (o.orderNo && !once("booked", o.orderNo)) return;
+  showPaymentSuccess({ amount: Number(amount) || 0, title: name });
+  const d = o.startingAt ? new Date(o.startingAt) : null;
+  showPujaBooked({ name, date: d && !isNaN(d.getTime()) ? localDay(d) : null, chadhava: o.chadhava });
 }
 
 /** Razorpay's checkout script, fetched once and only when it is needed. */
@@ -442,7 +446,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
       if (d.paid) {
         setOrderNo(d.orderNo);
         setStep("done");
-        bookingDone(p.name, d.amount);
+        bookingDone(p.name, d.amount, { orderNo: d.orderNo, startingAt: p.startingAt, chadhava: kind === "chadhava" });
         logEvent("puja_booking", { item: p.name, price: d.amount, kind: apiKind, wallet: true });
         return;
       }
@@ -468,7 +472,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
           if (v.ok) {
             setOrderNo(d.orderNo);
             setStep("done");
-            bookingDone(p.name, d.amount);
+            bookingDone(p.name, d.amount, { orderNo: d.orderNo, startingAt: p.startingAt, chadhava: kind === "chadhava" });
             logEvent("puja_booking", { item: p.name, price: d.amount, kind: apiKind });
           } else {
             feel("warning");
