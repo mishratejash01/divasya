@@ -6,6 +6,7 @@ import { useApp } from "../app-context";
 import { ScreenHeader, cx } from "../ui";
 import { supabaseBrowser } from "@/lib/supabase";
 import { useCart, useShop, getShopConfig, money, shippingFor, ShopConfig } from "@/lib/shop";
+import { feel, showPaymentSuccess } from "@/lib/feel";
 
 type Addr = {
   id?: string; name: string; phone: string; line1: string; line2: string;
@@ -121,13 +122,14 @@ export function CheckoutScreen() {
         setOrderNo(d.orderNo);
         setStage("done");
         cart.refresh();
+        showPaymentSuccess({ amount: Number(d.amount) || 0, title: `Order ${d.orderNo}` });
         return;
       }
 
       const ok = await loadRazorpay();
       if (!ok) throw new Error("Payment window could not load. Check your connection.");
 
-      const RZP = (window as unknown as { Razorpay: new (o: unknown) => { open: () => void } }).Razorpay;
+      const RZP = (window as unknown as { Razorpay: new (o: unknown) => { open: () => void; on?: (ev: string, f: () => void) => void } }).Razorpay;
       const rzp = new RZP({
         key: d.keyId,
         amount: d.amount * 100,
@@ -142,12 +144,16 @@ export function CheckoutScreen() {
           const v = await fetch("/api/shop/verify", {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(res),
           }).then((x) => x.json()).catch(() => ({ ok: false }));
-          if (v.ok) { setOrderNo(d.orderNo); setStage("done"); cart.refresh(); }
-          else { setErr("Payment taken but not confirmed yet. We will email you shortly."); setStage("form"); }
+          if (v.ok) {
+            setOrderNo(d.orderNo); setStage("done"); cart.refresh();
+            showPaymentSuccess({ amount: Number(d.amount) || 0, title: `Order ${d.orderNo}` });
+          } else { feel("warning"); setErr("Payment taken but not confirmed yet. We will email you shortly."); setStage("form"); }
         },
       });
+      rzp.on?.("payment.failed", () => feel("error"));
       rzp.open();
     } catch (e) {
+      feel("error");
       setErr((e as Error).message);
       setStage("form");
     }

@@ -13,6 +13,7 @@ import { MAX_PHOTOS, POST_MAX, TOPICS, photoRoom, type FeedPost, type Topic } fr
 import { api, uploadPhoto } from "@/lib/community-client";
 import { cx } from "../ui";
 import { Avatar } from "./post-card";
+import { feel } from "@/lib/feel";
 import s from "../screens/community.module.css";
 
 const TOPIC_ICON: Record<Topic, typeof Feather> = { thought: Feather, prayer: HandsPraying, darshan: Bank, festival: FlowerLotus };
@@ -73,7 +74,8 @@ export function ComposeSheet({ userId, deity, onClose, onPosted }: {
         return;
       }
       const r = await api<{ post: FeedPost }>("/api/community/post", { method: "POST", body: { text, topic, images } });
-      if (r.ok) { onPosted(r.data.post); return; }
+      if (r.ok) { feel("posted"); onPosted(r.data.post); return; }
+      feel("error");
       setErr(r.status === 429 ? "You have shared a lot today. Please post again tomorrow." : "Could not post right now. Please try again.");
     } finally {
       setBusy(false);

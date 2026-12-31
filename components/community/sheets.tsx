@@ -213,8 +213,8 @@ function ProfileBody({ person, isMe, act }: { person: Person; isMe: boolean; act
         <h2 className={s.shT} translate="no">{isMe ? "Your posts" : shown.name}</h2>
       </div>
       <div className={s.mptabs}>
-        <button type="button" className={cx(tab === "posts" && s.on)} onClick={() => setTab("posts")}>Posts</button>
-        <button type="button" className={cx(tab === "reposts" && s.on)} onClick={() => setTab("reposts")}>Reposts</button>
+        <button type="button" data-feel="select" className={cx(tab === "posts" && s.on)} onClick={() => setTab("posts")}>Posts</button>
+        <button type="button" data-feel="select" className={cx(tab === "reposts" && s.on)} onClick={() => setTab("reposts")}>Reposts</button>
       </div>
       {state === "loading" ? (
         <p className={cx(s.shP, s.mpnone)}>Loading</p>

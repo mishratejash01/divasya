@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { CaretRight, Check, Phone, ShareNetwork, SignOut, Translate, UserCircle, UsersThree } from "@phosphor-icons/react";
+import { CaretRight, Check, Phone, ShareNetwork, SignOut, SpeakerHigh, Translate, UserCircle, UsersThree, Vibrate, Waveform } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import { DevotionalIllustration, cx } from "../ui";
 import { Iconify } from "../iconify";
@@ -10,6 +10,9 @@ import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { isIosApp } from "@/lib/platform";
 import { LANGS, langInfo } from "@/lib/i18n/langs";
 import { loadDict } from "@/lib/i18n/load";
+import { setFeelSetting, useFeelSettings } from "@/lib/feel-settings";
+import { feel } from "@/lib/feel";
+import type { FeelSettings } from "@/lib/feel-core";
 import { AcHead, authToken, signLine, signOf, useToast } from "./shared";
 import s from "./account.module.css";
 
@@ -96,6 +99,23 @@ export function AccountHome({ title }: { title: string }) {
     </button>
   );
 
+  // Sound, Vibration and the spoken payment line: a switch fills the whole row
+  const fs = useFeelSettings();
+  const flip = (key: keyof FeelSettings) => {
+    setFeelSetting(key, !fs[key]);
+    feel("toggle");
+  };
+  const toggleRow = (key: keyof FeelSettings, icon: ReactNode, label: string, hint: string | null) => (
+    <button key={key} type="button" className={s.row} role="switch" aria-checked={fs[key]} onClick={() => flip(key)}>
+      {icon}
+      <span className={s.rowText}>
+        <b>{label}</b>
+        {hint && <small>{hint}</small>}
+      </span>
+      <span className={cx(s.sw, fs[key] && s.swOn)} aria-hidden><i /></span>
+    </button>
+  );
+
   return (
     <div className={s.screen}>
       <AcHead title={title} onBack={back} />
@@ -159,6 +179,9 @@ export function AccountHome({ title }: { title: string }) {
           <div className={s.rows}>
             {row("details", <span className={s.rowIc}><UserCircle size={26} /></span>, "Your details", "Name, birth details and your deity", () => { haptic(6); go("profile"); })}
             {row("lang", <span className={s.rowIc}><Translate size={26} /></span>, "Language", langInfo(uiLang).native, () => { haptic(6); setLangOpen(true); })}
+            {toggleRow("sound", <span className={s.rowIc}><SpeakerHigh size={26} /></span>, "Sound", null)}
+            {toggleRow("vibration", <span className={s.rowIc}><Vibrate size={26} /></span>, "Vibration", null)}
+            {fs.sound && toggleRow("voice", <span className={s.rowIc}><Waveform size={26} /></span>, "Spoken payment confirmation", "Says it aloud when a payment goes through")}
             {row("refer", <span className={s.rowIc}><ShareNetwork size={26} /></span>, "Refer and earn", "Invite friends and family to Divasya", () => { haptic(6); go("refer"); })}
             {row("community", <span className={s.rowIc}><UsersThree size={26} /></span>, "Community", "Share thoughts, prayers and darshan", () => { haptic(6); go("community"); })}
           </div>

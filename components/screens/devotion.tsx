@@ -11,9 +11,10 @@ import { cx } from "../ui";
 import { logEvent } from "@/lib/chat";
 import { supabaseBrowser } from "@/lib/supabase";
 import { money } from "@/lib/shop";
-import { bell, conch } from "@/lib/sound";
+import { conch } from "@/lib/sound";
 import { ImageLightbox } from "../image-lightbox";
 import s from "./devotion.module.css";
+import { feel, showPaymentSuccess } from "@/lib/feel";
 
 // ---------------------------------------------------------------- types
 // The wire shapes served by /api/devotion/catalog — real DevPunya products.
@@ -84,6 +85,12 @@ function addonArt(name: string): string {
   if (/rose|gulab/.test(t)) return "/mandir/flowers/rose.webp";
   if (/phool|flower|mala|garland|pushp/.test(t)) return MARIGOLD;
   return THALI;
+}
+
+/** A puja or chadhava paid and booked: the payment screen, then the temple
+ *  bell of a confirmed booking as it closes. */
+function bookingDone(name: string, amount: number) {
+  showPaymentSuccess({ amount: Number(amount) || 0, title: name, onDone: () => feel("bookingConfirmed") });
 }
 
 /** Razorpay's checkout script, fetched once and only when it is needed. */
@@ -168,7 +175,7 @@ export function PujaScreen() {
       {/* Pujas / Chadhava: two artwork tiles */}
       <div className={s.tiles}>
         {([["puja", "Pujas", THALI], ["chadhava", "Chadhava", MARIGOLD]] as const).map(([id, label, art]) => (
-          <button key={id} onClick={() => { haptic(6); setTab(id); }} className={cx(s.tile, tab === id && s.tileOn)}>
+          <button key={id} data-feel="select" onClick={() => setTab(id)} className={cx(s.tile, tab === id && s.tileOn)}>
             <b>{label}</b>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={art} alt="" />
@@ -435,8 +442,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
       if (d.paid) {
         setOrderNo(d.orderNo);
         setStep("done");
-        bell(540, 1.8, 0.2);
-        haptic([15, 40, 15]);
+        bookingDone(p.name, d.amount);
         logEvent("puja_booking", { item: p.name, price: d.amount, kind: apiKind, wallet: true });
         return;
       }
@@ -444,7 +450,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
       const ok = await loadRazorpay();
       if (!ok) throw new Error("Payment window could not load. Check your connection.");
 
-      const RZP = (window as unknown as { Razorpay: new (o: unknown) => { open: () => void } }).Razorpay;
+      const RZP = (window as unknown as { Razorpay: new (o: unknown) => { open: () => void; on?: (ev: string, f: () => void) => void } }).Razorpay;
       const rzp = new RZP({
         key: d.keyId,
         amount: d.amount * 100,
@@ -462,17 +468,19 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
           if (v.ok) {
             setOrderNo(d.orderNo);
             setStep("done");
-            bell(540, 1.8, 0.2);
-            haptic([15, 40, 15]);
+            bookingDone(p.name, d.amount);
             logEvent("puja_booking", { item: p.name, price: d.amount, kind: apiKind });
           } else {
+            feel("warning");
             setErr("Payment received. Confirmation is on its way, check My Orders in a minute.");
             setStep("form");
           }
         },
       });
+      rzp.on?.("payment.failed", () => feel("error"));
       rzp.open();
     } catch (e) {
+      feel("error");
       setErr((e as Error).message);
       setStep("form");
     }
@@ -630,7 +638,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
 
               {/* wallet — a real ledger debit, offered only when there is balance */}
               {walletBal > 0 && (
-                <button onClick={() => { haptic(6); setUseWallet((v) => !v); }} className={s.wallet}>
+                <button data-feel="select" onClick={() => { setUseWallet((v) => !v); feel("toggle"); }} className={s.wallet}>
                   <span className={cx(s.check, useWallet && s.checkOn)}>{useWallet && <Check size={12} weight="bold" />}</span>
                   <span>Use Divasya Wallet<small>{money(walletBal)} available</small></span>
                 </button>
@@ -1037,7 +1045,7 @@ export function TempleScreen() {
       {/* filters: words, a black underline under the chosen one */}
       <div className={cx(s.ldTabs, "no-scrollbar")}>
         {DARSHAN_TABS.map((t) => (
-          <button key={t.id} onClick={() => { haptic(6); setTab(t.id); }} className={cx(tab === t.id && s.ldTabOn)}>
+          <button key={t.id} data-feel="select" onClick={() => setTab(t.id)} className={cx(tab === t.id && s.ldTabOn)}>
             {t.label}
           </button>
         ))}

@@ -675,7 +675,8 @@ function LangToggle() {
       {(["en", "hi"] as const).map((code) => (
         <button
           key={code}
-          onClick={() => { haptic(6); setLang(code); }}
+          data-feel="select"
+          onClick={() => setLang(code)}
           className={cx("rounded-full px-3 py-1 text-[10.5px]", lang === code ? "btn-saffron" : "text-muted")}
         >
           {code === "en" ? "EN" : "हिं"}

@@ -18,6 +18,8 @@ import { screenHiddenByPremium, usePremiumSnapshot } from "@/lib/premium-client"
 import { KIDS_ALLOWED, useKidsMode } from "@/lib/kids";
 import { I18nDom } from "./i18n-dom";
 import { PushToast } from "./push-toast";
+import { FeelHost } from "./feel/feel-host";
+import { useFeelTaps } from "./feel/use-feel-taps";
 import { OfflineGate } from "./offline-screen";
 import { BrandWordmark, cx } from "./ui";
 import { Iconify } from "./iconify";
@@ -747,6 +749,8 @@ function Gate() {
 }
 
 function Inner() {
+  // the light tap on every button, link and control (components/feel)
+  useFeelTaps();
   return (
     <>
       {/* The interface translator sits above the router so a language switch
@@ -758,6 +762,8 @@ function Inner() {
           rendering <PushToast /> here. */}
       {/* Global offline takeover — sits above everything, dismisses on reconnect. */}
       <OfflineGate />
+      {/* payment successful, Punya won and +N Punya (lib/feel show* calls) */}
+      <FeelHost />
     </>
   );
 }

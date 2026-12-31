@@ -35,7 +35,7 @@ const ITEMS: NavItem[] = [
  * in the top bar. Haldi yellow, kumkum marks. Desktop only.
  */
 export function SideNav() {
-  const { screen, go, haptic, logout, user } = useApp();
+  const { screen, go, logout, user } = useApp();
   // The rail items carry no background chip — the ground stays haldi throughout.
   // Selection reads from a kumkum accent bar and a solid mark instead, and the
   // unselected marks sit back at reduced strength. Only the footer rows take a
@@ -67,7 +67,8 @@ export function SideNav() {
           return (
             <button
               key={it.id}
-              onClick={() => { haptic(6); go(it.to, it.params); }}
+              data-feel="select"
+              onClick={() => go(it.to, it.params)}
               title={it.label}
               className="group/item relative flex h-11 w-full items-center rounded-[9px] text-left"
             >

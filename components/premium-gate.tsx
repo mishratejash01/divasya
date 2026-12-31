@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Iconify } from "./iconify";
 import { useApp } from "./app-context";
 import { buyPremium, usePremiumAccess } from "@/lib/premium-client";
+import { feel } from "@/lib/feel";
 import type { PremiumId } from "@/lib/premium";
 
 /**
@@ -43,6 +44,7 @@ export function PremiumLock({ product, compact }: { product: PremiumId; compact?
     try {
       await buyPremium(product, profile?.name);
     } catch (e) {
+      feel("error");
       setErr((e as Error).message);
     } finally {
       setBusy(false);

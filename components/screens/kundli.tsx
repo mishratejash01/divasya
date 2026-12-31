@@ -33,6 +33,7 @@ import { shareOnPhone } from "../kundli/pdf-report";
 import { sadeSati } from "../transits/sky";
 import { mangalDosha } from "@/lib/matching/mangal";
 import { buyPremium, usePremiumAccess } from "@/lib/premium-client";
+import { feel } from "@/lib/feel";
 
 interface KundliData {
   precision: string; timingGrade: boolean; approximate: boolean; ayanamsa: number;
@@ -170,9 +171,9 @@ export function KundliScreen() {
     const was = lastPhase.current;
     lastPhase.current = phase;
     if (was === "idle" && phase === "generating") setView("gen");
-    if (phase === "failed") { setBuyErr("failed"); setView("free"); dismissFailed(); }
+    if (phase === "failed") { feel("error"); setBuyErr("failed"); setView("free"); dismissFailed(); }
     if (phase === "done" && was !== "done" && was !== "idle") {
-      haptic([10, 40, 10]);
+      feel("reportReady");
       const t = window.setTimeout(() => setView((v) => (v === "gen" ? "ready" : v)), 1100);
       return () => clearTimeout(t);
     }
@@ -195,6 +196,7 @@ export function KundliScreen() {
       if (!ok) { setBuyErr("startFailed"); return; }
       setView("gen");
     } catch (e) {
+      feel("error");
       setBuyErr({ raw: (e as Error).message });
     } finally {
       setBusy(false);

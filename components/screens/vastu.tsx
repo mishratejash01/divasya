@@ -634,7 +634,8 @@ function DoorTab() {
             key={`${cell.side}${cell.num}`}
             style={{ gridColumn: cell.col + 1, gridRow: cell.row + 1 }}
             className={cx(QUALITY_CLASS[padaInfo(cell.side, cell.num).quality], sel?.side === cell.side && sel?.num === cell.num && s.sel)}
-            onClick={() => { setSel({ side: cell.side, num: cell.num }); haptic(8); }}
+            data-feel="select"
+            onClick={() => setSel({ side: cell.side, num: cell.num })}
             aria-label={`${SIDE_NAME[cell.side]} wall, position ${cell.num}`}
           >
             {cell.num}
@@ -878,7 +879,7 @@ export function VastuScreen() {
       </div>
       <div className={cx(s.tabs, !PREMIUM && s.tabsFew)}>
         {tabs.map(([k, n]) => (
-          <button key={k} className={cx(k === tab && s.on)} onClick={() => { setTab(k); haptic(6); }}>{n}</button>
+          <button key={k} data-feel="select" className={cx(k === tab && s.on)} onClick={() => setTab(k)}>{n}</button>
         ))}
       </div>
       <div className={cx(s.body, "no-scrollbar", tab === "ask" ? s.chat : "screen-bottom")}>

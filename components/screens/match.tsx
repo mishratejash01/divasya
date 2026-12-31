@@ -717,7 +717,7 @@ export function MatchScreen() {
               role="tab"
               aria-selected={tab === t}
               className={tab === t ? s.on : undefined}
-              onClick={() => { haptic(8); setTab(t); }}
+              onClick={() => setTab(t)}
             >
               {t === "her" ? (hi ? "वधू" : "Her") : (hi ? "वर" : "His")}
             </button>

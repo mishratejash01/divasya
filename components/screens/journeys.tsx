@@ -7,6 +7,7 @@ import {
   Ear, PencilSimpleLine, Scroll, SunHorizon, Target, type IconProps,
 } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
+import { showPunya } from "@/lib/feel";
 import s from "./journeys.module.css";
 
 /* ------------------------------------------------------------------ *
@@ -616,6 +617,8 @@ const art = (j: Journey) => `/spot/deity-${j.deityId}.webp`;
 /* ---------------- saved progress ---------------- */
 type Saved = { done: Record<string, number>; ticked: Record<string, number[]> };
 const STORE = "divasya.journeys.v1";
+/** Punya for completing one day of a journey (a full mala earns 11 as well). */
+const JOURNEY_DAY_PUNYA = 11;
 
 function loadSaved(): Saved {
   const seed: Saved = { done: Object.fromEntries(JOURNEYS.map((j) => [j.id, j.seedDone])), ticked: {} };
@@ -661,7 +664,7 @@ function Steps({ parts, ticked, onTick }: {
 }
 
 export function JourneysScreen() {
-  const { back, haptic } = useApp();
+  const { back, haptic, addPunya } = useApp();
   const [openId, setOpenId] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved>(loadSaved);
   const [sheetDay, setSheetDay] = useState<number | null>(null);
@@ -741,8 +744,10 @@ export function JourneysScreen() {
       first?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    haptic([12, 40, 12]);
     setSaved((v) => ({ ...v, done: { ...v.done, [j.id]: Math.min((v.done[j.id] ?? 0) + 1, j.days) } }));
+    // a day of practice earns Punya, like a full mala
+    addPunya(JOURNEY_DAY_PUNYA, "journey-day");
+    showPunya(JOURNEY_DAY_PUNYA);
     bodyRef.current?.scrollTo({ top: 0 });
   };
 

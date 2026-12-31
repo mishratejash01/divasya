@@ -239,10 +239,10 @@ export function FestivalsScreen() {
             </div>
 
             <div className={s.seg}>
-              <button className={cx(seg === "sam" && s.on, hc)} onClick={() => { haptic(5); setSeg("sam"); }}>
+              <button data-feel="select" className={cx(seg === "sam" && s.on, hc)} onClick={() => setSeg("sam")}>
                 {t("What you need", "सामग्री")}
               </button>
-              <button className={cx(seg === "vid" && s.on, hc)} onClick={() => { haptic(5); setSeg("vid"); }}>
+              <button data-feel="select" className={cx(seg === "vid" && s.on, hc)} onClick={() => setSeg("vid")}>
                 {t("How to do the puja", "पूजा विधि")}
               </button>
             </div>

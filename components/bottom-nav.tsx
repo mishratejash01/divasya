@@ -15,7 +15,7 @@ const TABS: { id: ScreenName; label: string; line: string; fill: string; match: 
 ];
 
 export function BottomNav() {
-  const { screen, go, haptic } = useApp();
+  const { screen, go } = useApp();
   return (
     // Pinned to the viewport, not the scroll container — the bar stays put the
     // way a native tab bar does, and never rides up with content.
@@ -35,7 +35,10 @@ export function BottomNav() {
         return (
           <button
             key={t.id}
-            onClick={() => { haptic(8); if (!active) navIntent.viaTab = true; go(t.id); }}
+            // a tab change ticks like a picker (the app-wide tap reads data-feel)
+            data-feel="select"
+            aria-current={active ? "page" : undefined}
+            onClick={() => { if (!active) navIntent.viaTab = true; go(t.id); }}
             className="relative flex flex-1 flex-col items-center gap-1 py-1"
           >
             <motion.span

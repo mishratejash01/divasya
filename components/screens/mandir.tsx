@@ -8,6 +8,7 @@ import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { DEITIES } from "@/lib/demo";
 import { useCatalog, getDeities } from "@/lib/catalog";
 import { bell, conch, ting, preloadTempleSounds } from "@/lib/sound";
+import { showPunya } from "@/lib/feel";
 import { Iconify } from "../iconify";
 import { prasadFor, type PrasadItem } from "@/lib/prasad";
 import s from "./mandir.module.css";
@@ -104,6 +105,8 @@ export function MandirScreen() {
       setBlessed(true);
       addPunya(21, "darshan");
       haptic([20, 40, 20, 40, 60]);
+      // the pulse above is this moment's haptic; the bell follows the shrine's speaker
+      showPunya(21, { haptic: false, sound: soundRef.current });
     }
   }
 
@@ -151,7 +154,12 @@ export function MandirScreen() {
     if (soundRef.current) ting();
     haptic([10, 30, 10]);
     const first = !prasadPunya.current.has(deity.id);
-    if (first) { prasadPunya.current.add(deity.id); addPunya(11, "prasad"); }
+    if (first) {
+      prasadPunya.current.add(deity.id);
+      addPunya(11, "prasad");
+      // the ting and the pulse above already marked the offering
+      showPunya(11, { haptic: false, sound: false });
+    }
     setPrasadNote({ item, punya: first, key: Date.now() });
   }
   // the note in the line gives way again on its own

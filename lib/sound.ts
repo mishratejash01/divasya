@@ -1,5 +1,12 @@
 // Tiny WebAudio helpers — synthesized temple sounds, no asset files needed.
+// The one-shot sounds (bell, ting, conch) follow the Sound switch (Account,
+// Settings) and never play while the app is in the background.
+import { soundAllowed } from "./feel-settings";
+
 let ctx: AudioContext | null = null;
+
+/** The shared AudioContext (created on first use, resumed if suspended). */
+export function audioContext(): AudioContext | null { return ac(); }
 
 function ac(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -116,6 +123,7 @@ function loadSample(url: string): Promise<AudioBuffer | null> {
 }
 
 function playSample(url: string, volume = 1, rate = 1) {
+  if (!soundAllowed()) return;
   const c = ac();
   if (!c) return;
   void loadSample(url).then((buf) => {
@@ -145,6 +153,7 @@ export function bell(_freq = 640, _dur = 1.8, gain = 0.22) {
 
 /** A short, crisp synth tick for mala beads — deliberately not the big bell. */
 export function ting() {
+  if (!soundAllowed()) return;
   const c = ac();
   if (!c) return;
   const t = c.currentTime;

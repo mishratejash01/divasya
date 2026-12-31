@@ -23,6 +23,7 @@ import { useApp } from "../app-context";
 import { cx } from "../ui";
 import { play, press, reduced, springValue, type PlayOptions } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
+import { feel, showPunyaWon } from "@/lib/feel";
 import { useReferral, type CircleFriend, type Gift, type GiftResult, type Reward } from "@/lib/referral";
 import s from "./refer.module.css";
 
@@ -73,6 +74,23 @@ export function ReferScreen() {
   useEffect(() => { if (ref.balance != null) syncPunyaLedger(ref.balance); }, [ref.balance, syncPunyaLedger]);
   // only the ledger can be spent on rewards
   const spendable = ref.balance ?? 0;
+
+  // ── a friend joined since the last visit: their reward is celebrated once.
+  //    The first visit only notes who is already in the circle.
+  const uid = user?.id ?? profile?.id ?? null;
+  useEffect(() => {
+    if (!ref.live || !uid) return;
+    const key = `divasya:refer-seen:${uid}`;
+    const joined = ref.circle.filter((f) => f.status === "joined");
+    let seen: string[] | null = null;
+    try { const raw = localStorage.getItem(key); seen = raw ? (JSON.parse(raw) as string[]) : null; } catch { /* storage off */ }
+    try { localStorage.setItem(key, JSON.stringify(joined.map((f) => f.id))); } catch { /* storage off */ }
+    if (!Array.isArray(seen)) return;
+    const before = new Set(seen);
+    const fresh = joined.filter((f) => !before.has(f.id));
+    const won = fresh.reduce((n, f) => n + (f.earned ?? ref.rewardPerFriend ?? 0), 0);
+    if (won > 0) showPunyaWon(won, { title: fresh.length === 1 ? `${fresh[0].name} joined` : `${fresh.length} friends joined` });
+  }, [ref.live, ref.circle, ref.rewardPerFriend, uid]);
   const [night] = useState(() => { const h = new Date().getHours(); return h < 6 || h >= 18; });
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -395,8 +413,8 @@ function RewardCard({ r, punya, redeem, say }: {
     setBusy(true);
     haptic("medium");
     try {
-      if (await redeem(r.id)) { haptic("success"); say(`${r.name} is yours`); }
-      else { haptic("error"); say("Could not redeem right now"); }
+      if (await redeem(r.id)) { feel("success"); say(`${r.name} is yours`); }
+      else { feel("error"); say("Could not redeem right now"); }
     } finally { setBusy(false); }
   }
 
@@ -543,7 +561,7 @@ function GiftCard({ gift, claim, onCredited }: {
     if (!live.current.alive) return;
     if (!r) {
       // not credited: the card stays unrevealed, whole again
-      haptic("error");
+      feel("error");
       setFailed(true);
       setPhase("idle");
       paintRef.current();
@@ -558,7 +576,8 @@ function GiftCard({ gift, claim, onCredited }: {
     const RM = reduced();
     const cv = cvRef.current, card = cardRef.current, prize = prizeRef.current, count = countRef.current;
     const added = addedRef.current, tick = tickRef.current, after = laterRef.current;
-    haptic("success");
+    // the win: its success haptic and the coins (the reward moment stays on the card)
+    feel("punyaWon");
 
     // the rest of the foil dissolves
     const dissolve = RM ? 200 : 360;
@@ -724,6 +743,7 @@ function GiftCard({ gift, claim, onCredited }: {
           <canvas
             ref={cvRef}
             className={s.scratch}
+            data-no-feel
             role="button"
             tabIndex={0}
             aria-label="Scratch to reveal today's gift"

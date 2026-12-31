@@ -14,8 +14,20 @@
 //   above heavy; a short double pulse (two taps of 20 ms or less) is a
 //   confirmation and plays as the native success pattern.
 
+//
+// Every haptic respects the Vibration switch (Account, Settings). The app-wide
+// light tap (tapHaptic, from the pointerdown handler in app-shell) plays once
+// per touch: a component's own tap haptic just after it is not felt twice, and
+// the global tap stays quiet when a component already played one.
+
+import { feelSettings } from "./feel-settings";
+import { suppressedByTap, TAP_THROTTLE_MS } from "./feel-core";
+
 export type HapticKind = "light" | "medium" | "heavy" | "selection" | "success" | "warning" | "error";
 export type HapticInput = HapticKind | number | number[];
+
+let lastAt = 0;      // the last haptic that played, from anywhere
+let lastTapAt = -1e9; // the last app-wide tap
 
 type CapGlobal = { isNativePlatform?: () => boolean };
 const isNative = () => {
@@ -54,9 +66,30 @@ async function nativeOnly(kind: HapticKind) {
   }
 }
 
+/** The app-wide tap on pointerdown. Skipped when a haptic just played. */
+export function tapHaptic(kind: "light" | "selection" = "light") {
+  const now = Date.now();
+  if (now - lastAt < TAP_THROTTLE_MS) return;
+  if (!feelSettings().vibration) return;
+  lastTapAt = now;
+  lastAt = now;
+  try {
+    if (isNative()) void native(kind);
+    else navigator.vibrate?.(VIBRATE[kind]);
+  } catch { /* a nicety */ }
+}
+
 export function haptic(input: HapticInput = "medium") {
   try {
+    if (!feelSettings().vibration) return;
     if (Array.isArray(input) && input.length === 3 && input[0] <= 20 && input[2] <= 20) input = "success";
+    const now = Date.now();
+    // a single tap right after the app-wide tap was already felt
+    const single: HapticKind | null = typeof input === "string" ? input
+      : typeof input === "number" ? weight(input)
+      : input.length === 1 ? "light" : null;
+    if (single && suppressedByTap(single, now, lastTapAt)) return;
+    lastAt = now;
     if (Array.isArray(input)) {
       // a vibration pattern: [on, off, on, ...]. Natively, each "on" becomes a tap
       // whose weight follows its length, played at the same moments.

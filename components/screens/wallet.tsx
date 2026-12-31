@@ -13,6 +13,7 @@ import { isIosApp } from "@/lib/platform";
 import { cx } from "../ui";
 import { AcHead, authToken, useToast } from "../account/shared";
 import s from "../account/account.module.css";
+import { feel, showPaymentSuccess } from "@/lib/feel";
 
 type Entry = {
   id: string; amount: number; kind: string; note: string | null;
@@ -101,7 +102,7 @@ export function WalletScreen() {
 
       const ok = await loadRazorpay();
       if (!ok) throw new Error("Payment window could not load. Check your connection.");
-      const RZP = (window as unknown as { Razorpay: new (o: unknown) => { open: () => void } }).Razorpay;
+      const RZP = (window as unknown as { Razorpay: new (o: unknown) => { open: () => void; on?: (ev: string, f: () => void) => void } }).Razorpay;
       const added = amount;
       const rzp = new RZP({
         key: d.keyId,
@@ -118,16 +119,17 @@ export function WalletScreen() {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(res),
           }).then((x) => x.json()).catch(() => ({ ok: false }));
           if (v.ok) {
-            haptic([10, 30, 10]);
             setCustom("");
-            toast.show(`₹${inr(added)} added`);
-          } else setErr("Payment received; the credit is on its way. Check again in a minute.");
+            showPaymentSuccess({ amount: added, title: "Added to your wallet" });
+          } else { feel("warning"); setErr("Payment received; the credit is on its way. Check again in a minute."); }
           setBusy(false);
           refresh();
         },
       });
+      rzp.on?.("payment.failed", () => feel("error"));
       rzp.open();
     } catch (e) {
+      feel("error");
       setErr((e as Error).message);
       setBusy(false);
     }
@@ -155,7 +157,8 @@ export function WalletScreen() {
                 <button
                   key={v}
                   className={cx(!custom && chip === v && s.on)}
-                  onClick={() => { haptic(6); setChip(v); setCustom(""); setErr(null); }}
+                  aria-pressed={!custom && chip === v}
+                  onClick={() => { setChip(v); setCustom(""); setErr(null); }}
                 >
                   ₹{inr(v)}
                 </button>

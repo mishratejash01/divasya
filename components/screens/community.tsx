@@ -245,7 +245,7 @@ export function CommunityScreen() {
 
   function posted(p: FeedPost) {
     setComposing(false);
-    haptic("success");
+    // the success haptic and its sound played as the post went up (feel("posted") in compose)
     say("Your post is live");
     if (filter !== "all") { setFilter("all"); return; }
     setItems((list) => [{ key: p.id, at: p.createdAt, post: p, repost: null }, ...list]);
@@ -307,7 +307,7 @@ export function CommunityScreen() {
 
             <div className={cx(s.chips, "no-scrollbar")}>
               {FILTERS.map((f) => (
-                <button key={f.id} type="button" className={cx(f.id === filter && s.on)} onClick={() => { if (f.id !== filter) { haptic("selection"); setFilter(f.id); } }}>
+                <button key={f.id} type="button" data-feel="select" className={cx(f.id === filter && s.on)} onClick={() => { if (f.id !== filter) setFilter(f.id); }}>
                   {f.label}
                 </button>
               ))}

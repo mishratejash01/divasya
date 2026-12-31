@@ -385,7 +385,8 @@ export function CalendarScreen() {
               <button
                 key={c.d}
                 className={cx(s.cell, c.kind === "fast" && s.fast, c.kind === "fest" && s.fest, sameDay(ymd, today) && s.today, sameDay(ymd, sel) && s.sel)}
-                onClick={() => { haptic(8); setSel(ymd); }}
+                data-feel="select"
+                onClick={() => setSel(ymd)}
               >
                 <b>{c.d}</b>
               </button>

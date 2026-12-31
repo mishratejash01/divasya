@@ -10,6 +10,7 @@
 //  one tested place.
 // ============================================================================
 
+import { feel, showPaymentSuccess } from "./feel";
 import { useEffect, useSyncExternalStore } from "react";
 import { supabaseBrowser } from "./supabase";
 import { isIosApp } from "./platform";
@@ -116,7 +117,7 @@ export async function buyPremium(id: PremiumId, name?: string | null): Promise<b
       : "The purchase could not start. Nothing was charged.");
   }
   if (!(await loadRazorpay())) throw new Error("Payment window could not load. Check your connection.");
-  const RZP = (window as unknown as { Razorpay: new (o: unknown) => { open: () => void } }).Razorpay;
+  const RZP = (window as unknown as { Razorpay: new (o: unknown) => { open: () => void; on?: (ev: string, f: () => void) => void } }).Razorpay;
   return new Promise<boolean>((resolve, reject) => {
     const rzp = new RZP({
       key: d.keyId,
@@ -133,10 +134,16 @@ export async function buyPremium(id: PremiumId, name?: string | null): Promise<b
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(res),
         }).then((x) => x.json()).catch(() => ({ ok: false }));
         await loadPremium(true);
-        if (v.ok) resolve(true);
-        else reject(new Error("Payment received; unlocking takes a minute. Reopen this page shortly."));
+        if (v.ok) {
+          showPaymentSuccess({ amount: Number(d.amount) || 0, title: d.title });
+          resolve(true);
+        } else {
+          feel("warning");
+          reject(new Error("Payment received; unlocking takes a minute. Reopen this page shortly."));
+        }
       },
     });
+    rzp.on?.("payment.failed", () => feel("error"));
     rzp.open();
   });
 }

@@ -9,6 +9,8 @@ import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { MANTRAS } from "@/lib/demo";
 import { useCatalog, getMantras } from "@/lib/catalog";
 import { bell, startAmbient, stopAmbient, setAmbientMuted, ting } from "@/lib/sound";
+import { soundAllowed } from "@/lib/feel-settings";
+import { showPunya } from "@/lib/feel";
 import { ShareButton } from "../share-button";
 import { japaText } from "@/lib/share-text";
 import s from "./mala.module.css";
@@ -40,7 +42,7 @@ const DEITY_HI: Record<string, string> = {
 // A soft wooden "tok" for every bead: short enough to follow with eyes closed.
 let tokCtx: AudioContext | null = null;
 function tok() {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !soundAllowed()) return;
   try {
     if (!tokCtx) {
       const C = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -128,6 +130,8 @@ export function MalaScreen() {
       haptic([60, 80, 60, 80, 220]);
       if (soundRef.current) bell(540, 2.2, 0.26);
       addPunya(11, "mala-complete");
+      // the bell and the long pulse above are this moment's own sound and haptic
+      showPunya(11, { sound: false, haptic: false });
       setN(0);
       setDone(true);
       setAuto(false);
