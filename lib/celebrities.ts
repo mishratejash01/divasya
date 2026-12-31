@@ -33,6 +33,8 @@ export interface Celebrity {
   lat: number;
   lon: number;
   tz: string;
+  /** a licensed photo under public/celebrities, once the rights are cleared */
+  photo?: string;
   moon: number;         // sidereal Moon sign index
 }
 

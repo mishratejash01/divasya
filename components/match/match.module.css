@@ -119,3 +119,13 @@
 .crow b { font-size: 15.5px; font-weight: 600; color: #1C1C1E; }
 .crow span { font-size: 13px; color: #1C1C1E; }
 .crow > svg { flex: none; color: #1C1C1E; }
+
+/* celebrities as a grid of square cards (photo slot, name below) */
+.cgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+.ccard { display: flex; flex-direction: column; align-items: stretch; gap: 8px; text-align: left; color: #1C1C1E; }
+.ccard:active { transform: scale(0.97); }
+.cimg { display: grid; place-items: center; aspect-ratio: 1 / 1; border-radius: 16px; background: #F6F3FB; overflow: hidden; }
+.cimg img { width: 78%; height: 78%; object-fit: contain; }
+.cimg img.cphoto { width: 100%; height: 100%; object-fit: cover; }
+.ccard b { font-size: 13.5px; font-weight: 600; line-height: 1.25; color: #1C1C1E; }
+.cmore .cimg { background: #fff; box-shadow: inset 0 0 0 1px #E4DCF2; color: #5B2EA6; }

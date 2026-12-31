@@ -481,17 +481,20 @@ export function MatchScreen() {
   const celebRow = (
     <section className={s.celebs}>
       <h3 className={s.h}>{hi ? "किसी सेलिब्रिटी से मिलान करें" : "Match with a celebrity"}</h3>
-      <div className={`${s.chips} no-scrollbar`}>
+      <div className={s.cgrid}>
         {FEATURED.map((c) => (
-          <button key={c.id} className={s.chip} onClick={() => pickCeleb(c)}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/rashi/${SIGN_ART[c.moon]}.webp`} alt="" />
-            <span translate="no">{c.name}</span>
+          <button key={c.id} className={s.ccard} onClick={() => pickCeleb(c)}>
+            <span className={s.cimg}>
+              {/* a licensed photo when one is added (celebrity.photo); until then their Moon sign's art */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={c.photo ?? `/rashi/${SIGN_ART[c.moon]}.webp`} alt="" className={c.photo ? s.cphoto : undefined} />
+            </span>
+            <b translate="no">{c.name}</b>
           </button>
         ))}
-        <button className={`${s.chip} ${s.seeAll}`} onClick={() => { haptic(8); setCelebSheet(true); }}>
-          <span>{hi ? "सभी देखें" : "See all"}</span>
-          <ArrowRight size={14} weight="bold" />
+        <button className={`${s.ccard} ${s.cmore}`} onClick={() => { haptic(8); setCelebSheet(true); }}>
+          <span className={s.cimg}><ArrowRight size={26} weight="bold" /></span>
+          <b>{hi ? "सभी देखें" : "See all"}</b>
         </button>
       </div>
       <p className={s.fun}>{hi ? "सिर्फ़ मनोरंजन के लिए, सार्वजनिक जन्म विवरण पर आधारित।" : "For fun, based on publicly available birth details."}</p>
