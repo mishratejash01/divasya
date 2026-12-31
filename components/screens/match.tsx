@@ -485,16 +485,15 @@ export function MatchScreen() {
         {FEATURED.map((c) => (
           <button key={c.id} className={s.ccard} onClick={() => pickCeleb(c)}>
             <span className={s.cimg}>
-              {/* a licensed photo when one is added (celebrity.photo); until then their Moon sign's art */}
+              {/* the person's photo (Wikimedia Commons, credited in public/celebrities/CREDITS.md); their Moon sign's art if none */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={c.photo ?? `/rashi/${SIGN_ART[c.moon]}.webp`} alt="" className={c.photo ? s.cphoto : undefined} />
+              <img src={c.photo ?? `/rashi/${SIGN_ART[c.moon]}.webp`} alt="" className={c.photo ? s.cphoto : undefined} loading="lazy" />
+              <b translate="no">{c.name}</b>
             </span>
-            <b translate="no">{c.name}</b>
           </button>
         ))}
         <button className={`${s.ccard} ${s.cmore}`} onClick={() => { haptic(8); setCelebSheet(true); }}>
-          <span className={s.cimg}><ArrowRight size={26} weight="bold" /></span>
-          <b>{hi ? "सभी देखें" : "See all"}</b>
+          <span className={s.cimg}><ArrowRight size={26} weight="bold" /><b>{hi ? "सभी देखें" : "See all"}</b></span>
         </button>
       </div>
       <p className={s.fun}>{hi ? "सिर्फ़ मनोरंजन के लिए, सार्वजनिक जन्म विवरण पर आधारित।" : "For fun, based on publicly available birth details."}</p>
@@ -770,7 +769,7 @@ export function MatchScreen() {
           {found.map((c) => (
             <button key={c.id} className={s.crow} onClick={() => pickCeleb(c)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/rashi/${SIGN_ART[c.moon]}.webp`} alt="" />
+              <img src={c.photo ?? `/rashi/${SIGN_ART[c.moon]}.webp`} alt="" className={c.photo ? s.crowPhoto : undefined} loading="lazy" />
               <div>
                 <b translate="no">{c.name}</b>
                 <span>{hi ? c.aboutHi : c.about}</span>
