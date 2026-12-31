@@ -772,7 +772,6 @@ export function MatchScreen() {
               <img src={c.photo ?? `/rashi/${SIGN_ART[c.moon]}.webp`} alt="" className={c.photo ? s.crowPhoto : undefined} loading="lazy" />
               <div>
                 <b translate="no">{c.name}</b>
-                <span>{hi ? c.aboutHi : c.about}</span>
               </div>
               <ArrowRight size={15} weight="bold" />
             </button>
