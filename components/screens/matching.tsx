@@ -6,6 +6,7 @@ import { cx } from "../ui";
 import { PageHeader } from "../page-header";
 import { Iconify } from "../iconify";
 import { PremiumGate } from "../premium-gate";
+import { PlaceInput } from "../place-input";
 import { MatchingReportButton, type ReportPerson } from "../report-button";
 import { authHeaders } from "@/lib/premium-client";
 import { KOOTA_MEANING, NADI_NAME, VERDICT_COPY, fmtPts, mangalLabel, moonLord } from "@/lib/reports/copy";
@@ -208,7 +209,7 @@ function PersonCard({ title, value, onChange, mine }: {
           </Field>
         </div>
         <Field label="Place of birth" hint="City is enough. It fixes the Lagna and the time zone.">
-          <input value={value.place} onChange={set("place")} className={input} placeholder="e.g. Varanasi, Uttar Pradesh" maxLength={120} />
+          <PlaceInput value={value.place} onChange={(v) => onChange({ ...value, place: v })} className={input} placeholder="e.g. Varanasi, Uttar Pradesh" maxLength={120} />
         </Field>
       </div>
     </section>

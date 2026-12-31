@@ -24,6 +24,10 @@ export function useTranslated(text: string, ref: RefObject<Element | null>): str
   }, [uiLang]);
 
   void ref;
-  if (!dict) return text;
-  return translateText(dict, text) ?? text;
+  // English shows the text as written at once; a dictionary already compiled
+  // for the new language applies in this very render, not one effect later
+  // (until a new one has loaded, the previous language stays, as on the page)
+  const d = uiLang === "en" ? undefined : dictNow(uiLang) ?? dict;
+  if (!d) return text;
+  return translateText(d, text) ?? text;
 }

@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "./supabase";
+import type { AppLang } from "./i18n/langs";
 import {
   DEITIES, MANTRAS, ASTROLOGERS, TEMPLES, PUJAS, CHADHAVA, LIBRARY,
   NAKSHATRA_SYLLABLES, BABY_NAMES,
@@ -228,8 +229,40 @@ export const getBabyNames = () =>
     }));
   }, BABY_NAMES);
 
-/** Daily horoscope for a rashi — served by /api/horoscope (Supabase-cached, AI-generated once per day). */
-export async function getDailyHoroscope(rashi: string): Promise<string | null> {
+/**
+ * Daily horoscope for a rashi, in the reader's language. English comes from
+ * /api/horoscope (Supabase-cached, AI-generated once per day); every other
+ * language from the daily /api/rashifal reading written in that language
+ * (cached per day, sign and language), falling back to the English one.
+ * Callers pass the language and refetch when it changes.
+ */
+// Readings fetched this session, by day, sign and language: switching back to a
+// language shows its reading at once instead of asking the server again.
+const horoscopes = new Map<string, Promise<string | null>>();
+
+export function getDailyHoroscope(rashi: string, lang: AppLang = "en"): Promise<string | null> {
+  const key = `${new Date().toISOString().slice(0, 10)}|${rashi}|${lang}`;
+  let p = horoscopes.get(key);
+  if (!p) {
+    p = fetchDailyHoroscope(rashi, lang);
+    // a failure is not remembered: the next look tries again
+    p.then((v) => { if (v == null) horoscopes.delete(key); });
+    horoscopes.set(key, p);
+  }
+  return p;
+}
+
+async function fetchDailyHoroscope(rashi: string, lang: AppLang): Promise<string | null> {
+  if (lang !== "en") {
+    try {
+      const q = new URLSearchParams({ rashi, period: "daily", lang });
+      const res = await fetch(`/api/rashifal?${q}`);
+      if (res.ok) {
+        const j = await res.json();
+        if (typeof j?.content === "string" && j.content.trim()) return j.content;
+      }
+    } catch { /* the English reading below */ }
+  }
   try {
     const res = await fetch(`/api/horoscope?rashi=${encodeURIComponent(rashi)}`);
     if (!res.ok) return null;

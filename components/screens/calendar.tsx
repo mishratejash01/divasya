@@ -148,6 +148,9 @@ export function CalendarScreen() {
 
   // the regional calendar the person follows
   const [system, setSystem] = useState<RegionalSystem>(() => initialSystem(uiLang));
+  // until the person picks a calendar, it follows the language: switching to
+  // Tamil shows the Tamil calendar at once (a picked one stays as picked)
+  useEffect(() => { setSystem(initialSystem(uiLang)); }, [uiLang]);
   const [sysSheet, setSysSheet] = useState(false);
   const chooseSystem = (x: RegionalSystem) => {
     haptic(12);

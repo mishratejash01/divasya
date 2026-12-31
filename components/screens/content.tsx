@@ -877,7 +877,7 @@ function wisdomKind(meaning = ""): string {
   return "Divine Wisdom";
 }
 export function SandeshScreen() {
-  const { deityId, haptic, profile, lang } = useApp();
+  const { deityId, haptic, profile, lang, uiLang } = useApp();
   const deity = deityById(deityId);
   const card = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
@@ -887,7 +887,13 @@ export function SandeshScreen() {
   const [shloka, setShloka] = useState<Shloka | null>(null);
   useEffect(() => { getShlokaOfDay().then(setShloka); }, []);
   const [horo, setHoro] = useState<string | null>(null);
-  useEffect(() => { getDailyHoroscope(rashi.split(" ")[0]).then(setHoro); }, [rashi]);
+  useEffect(() => {
+    // in the reader's language: a language switch fetches that language's reading
+    let on = true;
+    setHoro(null);
+    getDailyHoroscope(rashi.split(" ")[0], uiLang).then((h) => { if (on) setHoro(h); });
+    return () => { on = false; };
+  }, [rashi, uiLang]);
 
   async function download() {
     if (!card.current) return;

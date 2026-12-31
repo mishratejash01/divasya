@@ -29,7 +29,7 @@ const EXCLUDE = [
   // and APIs return, listed there so they become keys
   /^lib\/i18n\/(?!vocab\.ts$)/, /^lib\/icon-bundle\.ts$/,
   // server plumbing and AI prompts: never shown as interface text
-  /^lib\/(ai|prompts|supabase|razorpay|wallet|devpunya|db|premium-server|referral-server|community-server|community-client|geocode|explain|chat|platform|premium|premium-client|user-coords|kids)\.ts$/,
+  /^lib\/(ai|prompts|supabase|razorpay|wallet|devpunya|db|premium-server|referral-server|community-server|community-client|places|geocode|explain|chat|platform|premium|premium-client|user-coords|kids)\.ts$/,
   /^lib\/kundli\/(grounding|summary)\.ts$/, /^lib\/reports\//, /^lib\/kundli-report\//, /^lib\/astro\/(?!constants\.ts$)/,
   // legal pages are not machine-translated
   /^app\/(privacy|delete-account)\//, /^app\/layout\.tsx$/, /^app\/manifest\.ts$/,
@@ -79,6 +79,7 @@ function looksLikeText(s) {
   if (/^Noto (Sans|Serif)\b/.test(s) || /^[A-Z0-9]+_[a-z0-9_]+$/.test(s)) return false;
   // locale tags and SVG path data are code
   if (/^[\d.]+fr( [\d.]+fr)*$/.test(s)) return false;
+  if (/^NFK?[CD]$/.test(s)) return false;
   if (/^[a-z]{2,3}(-[A-Za-z0-9]{1,8})+$/.test(s) || /^M[-\d. ]/.test(s)) return false;
   const t = norm(s);
   if (t.length < 2 || t.length > 2000) return false;

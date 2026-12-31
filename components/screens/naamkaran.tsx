@@ -8,6 +8,7 @@ import { useApp } from "../app-context";
 import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { useCatalog, getNakshatraSyllables, getBabyNames, type NakshatraSyl, type BabyName } from "@/lib/catalog";
 import { NAKSHATRA_SYLLABLES, BABY_NAMES } from "@/lib/demo";
+import { PlaceInput } from "../place-input";
 import s from "./naamkaran.module.css";
 
 type G = "m" | "f" | "all";
@@ -296,7 +297,7 @@ export function NaamkaranScreen() {
           <label><span>{t("Time of birth", "जन्म समय")}</span>
             <input type="time" value={tob} onChange={(e) => setTob(e.target.value)} /></label>
           <label><span>{t("Place of birth", "जन्म स्थान")}</span>
-            <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder={t("City or town", "शहर या कस्बा")} /></label>
+            <PlaceInput value={place} onChange={setPlace} placeholder={t("City or town", "शहर या कस्बा")} hi={hi} /></label>
           <p>{t("The birth star depends on the exact time and place, so give both if you can.",
                 "जन्म नक्षत्र सही समय और स्थान पर निर्भर करता है, इसलिए हो सके तो दोनों भरें।")}</p>
           {err && <p className={s.err}>{err}</p>}

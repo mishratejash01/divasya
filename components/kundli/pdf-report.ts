@@ -62,7 +62,9 @@ export async function shareOnPhone(url: string, filename: string, title: string)
 
 export function usePdfReport(lang: Lang) {
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  // what went wrong, kept as facts and worded at render, so a language switch rewords it
+  const [fail, setErr] = useState<{ status: number; code?: string; who?: Who } | "failed" | null>(null);
+  const err = fail == null ? null : fail === "failed" ? MSG[lang].failed : errorText(lang, fail.status, fail.code, fail.who);
   // set when the browser blocked the new tab: the person taps the link instead
   const [link, setLink] = useState<string | null>(null);
 
@@ -77,19 +79,19 @@ export function usePdfReport(lang: Lang) {
         body: JSON.stringify(body),
       });
       const d = (await r.json().catch(() => ({}))) as { url?: string; error?: string; who?: Who };
-      if (!r.ok || !d.url) { setErr(errorText(lang, r.status, d.error, d.who)); return false; }
+      if (!r.ok || !d.url) { setErr({ status: r.status, code: d.error, who: d.who }); return false; }
       const shared = await shareOnPhone(d.url, filename, title);
       if (shared !== null) return shared;
       const w = window.open(d.url, "_blank");
       if (!w) setLink(d.url);
       return true;
     } catch {
-      setErr(MSG[lang].failed);
+      setErr("failed");
       return false;
     } finally {
       setBusy(false);
     }
-  }, [busy, lang]);
+  }, [busy]);
 
   return { busy, err, link, download };
 }

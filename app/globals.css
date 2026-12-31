@@ -226,6 +226,19 @@ body {
   font-family: var(--font-deva), ui-sans-serif, sans-serif;
   letter-spacing: 0;          /* Devanagari must never be tracked */
 }
+/* The interface language's script. <html lang> follows the picked language
+   the moment it changes (app-context), so these apply with no reload: the
+   body face (Latin only) falls through to a face for the script — Mukta for
+   Hindi and Marathi, the system's Noto faces for the rest — and Indic text is
+   never tracked (tightened letter-spacing breaks its conjuncts). */
+html:is(:lang(hi), :lang(mr)) body {
+  font-family: var(--font-body), var(--font-deva), ui-sans-serif, system-ui, sans-serif;
+}
+html:lang(ta) body { font-family: var(--font-body), "Noto Sans Tamil", "Tamil Sangam MN", ui-sans-serif, system-ui, sans-serif; }
+html:lang(te) body { font-family: var(--font-body), "Noto Sans Telugu", "Telugu Sangam MN", ui-sans-serif, system-ui, sans-serif; }
+html:lang(kn) body { font-family: var(--font-body), "Noto Sans Kannada", "Kannada Sangam MN", ui-sans-serif, system-ui, sans-serif; }
+html:lang(bn) body { font-family: var(--font-body), "Noto Sans Bengali", "Bangla Sangam MN", ui-sans-serif, system-ui, sans-serif; }
+html:not(:lang(en)) body { letter-spacing: 0; }
 /* Ceremonial serif — the rashi reveal name and similar accent moments. */
 .font-serif {
   font-family: var(--font-serif), Georgia, "Times New Roman", serif;

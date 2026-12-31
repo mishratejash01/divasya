@@ -551,7 +551,6 @@ function RoutedApp() {
           )}
           {!HIDE_NAV.includes(screen.name) && !kidsOn && <BottomNav />}
           <OfflineBanner />
-          <I18nDom />
           {/* The daily Namaste greeting is switched off — render <DailyNamastePopup /> here to bring it back. */}
           {/* over everything — tab bar included — so it lives on the body */}
           {mounted && createPortal(<AnimatePresence>{loading && (intro ? <Opening key="intro" /> : <ChandraLoader key="page" />)}</AnimatePresence>, portalRoot())}
@@ -750,6 +749,10 @@ function Gate() {
 function Inner() {
   return (
     <>
+      {/* The interface translator sits above the router so a language switch
+          reaches everything: onboarding, the sign-in wall, the offline screen,
+          sheets and portals, and the screens kept alive in the background. */}
+      <I18nDom />
       <Gate />
       {/* In-app notification toasts are hidden for now — turn back on by
           rendering <PushToast /> here. */}

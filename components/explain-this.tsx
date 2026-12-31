@@ -4,7 +4,7 @@
 // Panchang screens: on Yes it asks /api/explain for a plain-words reading of
 // exactly what the person is looking at, in their language.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
 import { useApp } from "./app-context";
 import { Iconify } from "./iconify";
@@ -13,12 +13,17 @@ import { canonicalJson, richParagraphs } from "@/lib/explain";
 
 // Answers already fetched this session, by what was explained and in which language.
 const answers = new Map<string, string>();
+// What the person asked to have explained (any language): after a language
+// switch the explanation is fetched again in the new language on its own,
+// instead of the card going back to asking.
+const asked = new Set<string>();
 
 type State = { sig: string; status: "loading" | "done" | "error"; text?: string };
 
 export function ExplainThis({ kind, payload }: { kind: "kundli" | "panchang"; payload: Record<string, unknown> }) {
   const { uiLang, haptic } = useApp();
   // A new chart, a new day or a new language is a new question.
+  const base = `${kind}\n${canonicalJson(payload)}`;
   const sig = `${kind}\n${uiLang}\n${canonicalJson(payload)}`;
   const [state, setState] = useState<State | null>(null);
   const [open, setOpen] = useState(true);
@@ -26,8 +31,9 @@ export function ExplainThis({ kind, payload }: { kind: "kundli" | "panchang"; pa
   const cached = answers.get(sig);
   const cur: State | null = state?.sig === sig ? state : cached ? { sig, status: "done", text: cached } : null;
 
-  const ask = async () => {
-    haptic(6);
+  const ask = async (auto = false) => {
+    if (!auto) haptic(6);
+    asked.add(base);
     setOpen(true);
     setState({ sig, status: "loading" });
     try {
@@ -39,11 +45,17 @@ export function ExplainThis({ kind, payload }: { kind: "kundli" | "panchang"; pa
       const d = await r.json().catch(() => null);
       if (!r.ok || typeof d?.text !== "string") throw new Error("unavailable");
       answers.set(sig, d.text);
-      setState({ sig, status: "done", text: d.text });
+      setState((s) => (s?.sig === sig ? { sig, status: "done", text: d.text } : s));
     } catch {
-      setState({ sig, status: "error" });
+      setState((s) => (s?.sig === sig ? { sig, status: "error" } : s));
     }
   };
+
+  // a new language for something already explained: explain it again, in that language
+  useEffect(() => {
+    if (!answers.has(sig) && asked.has(base) && state?.sig !== sig) void ask(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
 
   return (
     <section
@@ -78,7 +90,7 @@ export function ExplainThis({ kind, payload }: { kind: "kundli" | "panchang"; pa
           )}
 
           {!cur && (
-            <button onClick={ask} className="mt-3 rounded-full px-5 py-2.5 text-[13px] font-medium text-white" style={{ background: "#1C1C1E" }}>
+            <button onClick={() => ask()} className="mt-3 rounded-full px-5 py-2.5 text-[13px] font-medium text-white" style={{ background: "#1C1C1E" }}>
               Yes, explain
             </button>
           )}
@@ -95,7 +107,7 @@ export function ExplainThis({ kind, payload }: { kind: "kundli" | "panchang"; pa
           {cur?.status === "error" && (
             <div className="mt-3">
               <p className="text-[12.5px] text-ink">The explanation could not be prepared just now.</p>
-              <button onClick={ask} className="mt-2.5 rounded-lg btn-ghost px-4 py-2 text-[12.5px] font-medium">
+              <button onClick={() => ask()} className="mt-2.5 rounded-lg btn-ghost px-4 py-2 text-[12.5px] font-medium">
                 Try again
               </button>
             </div>

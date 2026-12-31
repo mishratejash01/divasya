@@ -76,7 +76,7 @@ function nakshatraName(raw: string | null | undefined, L: Lang): string | null {
 }
 
 export function SandeshScreen() {
-  const { back, deityId, haptic, profile, lang } = useApp();
+  const { back, deityId, haptic, profile, lang, uiLang } = useApp();
   const L: Lang = lang === "hi" ? "hi" : "en";
   const t = T[L];
   const deity = deityById(deityId);
@@ -89,7 +89,13 @@ export function SandeshScreen() {
   const [shloka, setShloka] = useState<Shloka | null>(null);
   useEffect(() => { getShlokaOfDay().then(setShloka); }, []);
   const [horo, setHoro] = useState<string | null>(null);
-  useEffect(() => { getDailyHoroscope(rashi.split(" ")[0]).then(setHoro); }, [rashi]);
+  useEffect(() => {
+    // in the reader's language: a language switch fetches that language's reading
+    let on = true;
+    setHoro(null);
+    getDailyHoroscope(rashi.split(" ")[0], uiLang).then((h) => { if (on) setHoro(h); });
+    return () => { on = false; };
+  }, [rashi, uiLang]);
 
   useEffect(() => {
     if (!toast) return;

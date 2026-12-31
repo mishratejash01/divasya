@@ -163,7 +163,7 @@ function fmt(s: number) {
 
 /** The astrologer chat, kept for when consultations open. */
 export function ConsultChat() {
-  const { back, screen, wallet, addWallet, haptic, profile, user, lang } = useApp();
+  const { back, screen, wallet, addWallet, haptic, profile, user, lang, uiLang } = useApp();
   const astrologers = useCatalog(getAstrologers, ASTROLOGERS);
   const astroId = (screen.params?.astrologerId as string) || "a1";
   const astro = astrologers.find((a) => a.id === astroId) ?? astrologers[0];
@@ -231,7 +231,7 @@ export function ConsultChat() {
     setStreaming(true);
     let result = { text: "", fallback: false };
     try {
-      result = await streamChat({ mode: "consult", astrologerId: astro.id, messages: convo, profile, lang }, (_c, f) =>
+      result = await streamChat({ mode: "consult", astrologerId: astro.id, messages: convo, profile, lang: uiLang }, (_c, f) =>
         setMessages((m) => { const c = [...m]; c[c.length - 1] = { role: "assistant", content: f }; return c; })
       );
     } finally {

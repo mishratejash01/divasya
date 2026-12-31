@@ -92,3 +92,30 @@
 .pdf:disabled { cursor: default; }
 .pdf span { font-size: 15px; font-weight: 600; color: #1C1C1E; }
 .pdfLink { display: block; margin-top: 12px; text-align: center; font-size: 14px; font-weight: 600; color: #1C1C1E; text-decoration: underline; text-underline-offset: 3px; }
+
+/* match with a celebrity: a row of name chips with their Moon-sign art */
+.celebs { margin-top: 8px; }
+.chips { display: flex; gap: 8px; margin: 0 -20px; padding: 2px 20px 4px; overflow-x: auto; scroll-snap-type: x proximity; }
+.chip { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 6px; border-radius: 999px; background: #F6F3FB; scroll-snap-align: start; color: #1C1C1E; }
+.chip:active { transform: scale(0.97); }
+.chip img { width: 32px; height: 32px; object-fit: contain; }
+.chip span { font-size: 14px; font-weight: 500; white-space: nowrap; color: #1C1C1E; }
+.seeAll { padding: 0 16px; gap: 6px; background: #fff; box-shadow: inset 0 0 0 1px #E4DCF2; }
+.seeAll span { font-weight: 600; }
+/* the "for fun" disclaimer: small, but solid ink */
+.fun { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: #1C1C1E; }
+.row2 + .fun { text-align: center; }
+.row2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; }
+.row2 .edit { margin: 0; }
+.shareRow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 18px; }
+.sysShare { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 999px; background: #F6F3FB; font-size: 12.5px; font-weight: 600; color: #1C1C1E; }
+.sysShare:active { transform: scale(0.97); }
+/* the full list, in its sheet */
+.clist { display: flex; flex-direction: column; max-height: min(52vh, 460px); margin-top: 10px; overflow-y: auto; overscroll-behavior: contain; }
+.crow { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 2px; text-align: left; color: #1C1C1E; }
+.crow:active { background: #FBF8F4; }
+.crow img { flex: none; width: 44px; height: 44px; object-fit: contain; }
+.crow > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.crow b { font-size: 15.5px; font-weight: 600; color: #1C1C1E; }
+.crow span { font-size: 13px; color: #1C1C1E; }
+.crow > svg { flex: none; color: #1C1C1E; }

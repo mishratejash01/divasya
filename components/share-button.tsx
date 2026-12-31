@@ -7,10 +7,12 @@ import { useApp } from "./app-context";
 import { cx } from "./ui";
 import { shareToWhatsApp } from "@/lib/share";
 
-export function ShareButton({ text, className }: {
+export function ShareButton({ text, className, signature }: {
   /** the message, or a function that builds it at tap time */
   text: string | (() => string);
   className?: string;
+  /** false when the message already ends in its own link */
+  signature?: boolean;
 }) {
   const { haptic } = useApp();
   return (
@@ -22,7 +24,7 @@ export function ShareButton({ text, className }: {
         e.stopPropagation();
         haptic(8);
         const t = typeof text === "function" ? text() : text;
-        if (t.trim()) shareToWhatsApp(t);
+        if (t.trim()) shareToWhatsApp(t, { signature });
       }}
       className={cx(
         "inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2.5 text-[12.5px] font-semibold",

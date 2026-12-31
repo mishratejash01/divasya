@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useApp } from "../app-context";
 import { cx } from "../ui";
+import { PlaceInput } from "../place-input";
 import { AcHead, authToken, useToast } from "../account/shared";
 import { useCatalog, getDeities } from "@/lib/catalog";
 import { DEITIES } from "@/lib/demo";
@@ -146,10 +147,10 @@ export function ProfileScreen() {
           <input type="time" value={tob} onChange={(e) => setTob(e.target.value)} />
         </Field>
         <Field label="Place of birth" hint="The city is enough.">
-          <input value={birthplace} onChange={(e) => setBirthplace(e.target.value)} placeholder="For example Varanasi, Uttar Pradesh" />
+          <PlaceInput value={birthplace} onChange={setBirthplace} placeholder="For example Varanasi, Uttar Pradesh" />
         </Field>
         <Field label="Where you live now">
-          <input value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="City" />
+          <PlaceInput value={current} onChange={setCurrent} placeholder="City" />
         </Field>
 
         <h3 className={s.h}>Your deity</h3>

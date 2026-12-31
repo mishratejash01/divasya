@@ -65,6 +65,9 @@ const MINI_LINES: [string, number][] = [["M0 0H300V300H0Z", 1200], ["M0 0L300 30
 const AREA_ICON: Record<Area, ReactNode> = {
   career: <Briefcase size={24} />, love: <Heart size={24} />, health: <Heartbeat size={24} />, money: <Wallet size={24} />,
 };
+type ErrKey = "failed" | "needPlace" | "startFailed" | { raw: string };
+const errWords = (e: ErrKey | null, W: FT): string | null =>
+  e == null ? null : typeof e === "string" ? W[e] : e.raw;
 const isGraha = (x: string): x is GrahaId => (GRAHA_IDS as string[]).includes(x);
 /** What the plain-words reading is given: chart facts only, no name and no birth date. */
 function explainPayload(k: KundliData): Record<string, unknown> {
@@ -155,18 +158,19 @@ export function KundliScreen() {
   const report = useKundliReport(user?.id ?? null);
   const access = usePremiumAccess(PRODUCT);
   const [busy, setBusy] = useState(false);
-  const [buyErr, setBuyErr] = useState<string | null>(null);
+  // an error is kept as which message it is and worded at render, so a
+  // language switch rewords it on the spot (a server's own message stays as sent)
+  const [buyErrKey, setBuyErr] = useState<ErrKey | null>(null);
+  const buyErr = errWords(buyErrKey, W);
 
   // a report found writing on opening resumes on its own screen; a finished one moves on to "ready"
   const lastPhase = useRef(report.phase);
-  const failedText = useRef(W.failed);
-  failedText.current = W.failed;
   const { phase, dismissFailed } = report;
   useEffect(() => {
     const was = lastPhase.current;
     lastPhase.current = phase;
     if (was === "idle" && phase === "generating") setView("gen");
-    if (phase === "failed") { setBuyErr(failedText.current); setView("free"); dismissFailed(); }
+    if (phase === "failed") { setBuyErr("failed"); setView("free"); dismissFailed(); }
     if (phase === "done" && was !== "done" && was !== "idle") {
       haptic([10, 40, 10]);
       const t = window.setTimeout(() => setView((v) => (v === "gen" ? "ready" : v)), 1100);
@@ -179,7 +183,7 @@ export function KundliScreen() {
     if (busy) return;
     setBuyErr(null);
     if (!user) { go("signin"); return; }
-    if (!profile?.dob || !profile.birthplace) { setBuyErr(W.needPlace); return; }
+    if (!profile?.dob || !profile.birthplace) { setBuyErr("needPlace"); return; }
     haptic(12);
     setBusy(true);
     try {
@@ -188,18 +192,19 @@ export function KundliScreen() {
         if (!paid) return;
       }
       const ok = await report.start({ name: profile.name ?? "", dob: profile.dob, tob: profile.tob || null, place: profile.birthplace });
-      if (!ok) { setBuyErr(W.startFailed); return; }
+      if (!ok) { setBuyErr("startFailed"); return; }
       setView("gen");
     } catch (e) {
-      setBuyErr((e as Error).message);
+      setBuyErr({ raw: (e as Error).message });
     } finally {
       setBusy(false);
     }
-  }, [busy, user, go, profile, haptic, access.locked, report, W]);
+  }, [busy, user, go, profile, haptic, access.locked, report]);
 
   // ---------- download and share ----------
   const [dl, setDl] = useState<Dl>("idle");
-  const [dlErr, setDlErr] = useState<string | null>(null);
+  const [dlErrKey, setDlErr] = useState<ErrKey | null>(null);
+  const dlErr = errWords(dlErrKey, W);
   const [link, setLink] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastT = useRef<number | undefined>(undefined);
@@ -212,7 +217,7 @@ export function KundliScreen() {
     setDl("busy"); setDlErr(null); setLink(null);
     const started = Date.now();
     const url = await report.fileUrl();
-    if (!url) { setDl("idle"); setDlErr(W.failed); return; }
+    if (!url) { setDl("idle"); setDlErr("failed"); return; }
     let ok = true;
     const shared = await shareOnPhone(url, W.file, title);
     if (shared === false) ok = false;

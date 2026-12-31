@@ -11,6 +11,12 @@ import { PremiumGate, PremiumLock } from "../premium-gate";
 import "../muhurat/icons";
 import { BottomSheet } from "../muhurat/sheet";
 import { usePdfReport } from "../kundli/pdf-report";
+import { PlaceInput } from "../place-input";
+import { ShareButton } from "../share-button";
+import { shareViaSystem } from "@/lib/share";
+import {
+  FEATURED_IDS, celebrityById, celebritySides, celebShareText, searchCelebrities, type Celebrity,
+} from "@/lib/celebrities";
 import s from "../match/match.module.css";
 
 /* ------------------------------------------------------------------ *
@@ -24,8 +30,10 @@ import s from "../match/match.module.css";
 type Lang = "en" | "hi";
 type Person = { name: string; dob: string; tob: string; place: string };
 type Side = "groom" | "bride";
+/** a match with a celebrity: who, and whether the classical couple words fit */
+type CelebPick = { c: Celebrity; couple: boolean };
 /** the match and the exact details it was cast from (the PDF uses these) */
-type Result = { match: MatchResult; her: Person; his: Person };
+type Result = { match: MatchResult; her: Person; his: Person; celeb?: CelebPick };
 type KootaScore = { points: number; max: number };
 
 const STORE = "divasya:match:v1";
@@ -43,6 +51,17 @@ const VERDICT: Record<Verdict, { en: string; hi: string }> = {
   acceptable: { en: "Acceptable match", hi: "स्वीकार्य मिलान" },
   not_recommended: { en: "Not recommended", hi: "अनुशंसित नहीं" },
 };
+
+// For a celebrity who is not the opposite gender: compatibility, not marriage.
+const COMPAT: Record<Verdict, { en: string; hi: string }> = {
+  excellent: { en: "Excellent compatibility", hi: "उत्तम अनुकूलता" },
+  very_good: { en: "Very good compatibility", hi: "बहुत अच्छी अनुकूलता" },
+  acceptable: { en: "Good compatibility", hi: "अच्छी अनुकूलता" },
+  not_recommended: { en: "Low compatibility", hi: "कम अनुकूलता" },
+};
+const verdictWords = (v: Verdict, celeb?: CelebPick) => (celeb && !celeb.couple ? COMPAT : VERDICT)[v];
+
+const FEATURED = FEATURED_IDS.map(celebrityById).filter((c): c is Celebrity => !!c);
 
 // The eight areas, heaviest first, each in plain words for a full, partial or
 // empty score.
@@ -255,9 +274,14 @@ export function MatchScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [res, setRes] = useState<Result | null>(null);
   const [open, setOpen] = useState<Set<number>>(new Set());
+  const [celebSheet, setCelebSheet] = useState(false);
+  const [q, setQ] = useState("");
+  // set when a celebrity was picked but the person's own birth details are missing
+  const [needMe, setNeedMe] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
-  const compute = useCallback(async (her: Person, his: Person) => {
-    setBusy(true); setErr(null);
+  const compute = useCallback(async (her: Person, his: Person, celeb?: CelebPick) => {
+    setBusy(true); setErr(null); setNeedMe(null); setShareNote(null);
     const generic = hi ? "अभी मिलान नहीं हो सका। विवरण देखकर फिर से कोशिश करें।" : "Could not read the charts right now. Check the details and try again.";
     try {
       const r = await fetch("/api/matching", {
@@ -270,7 +294,13 @@ export function MatchScreen() {
         const who = d?.who as Side | undefined;
         const side = who === "groom" ? "his" : "her";
         if (r.status === 401) setErr(hi ? "मिलान देखने के लिए साइन इन करें।" : "Please sign in to see your match.");
-        else if (r.status === 402) setErr(hi ? "कुंडली मिलान प्रीमियम सुविधा है।" : "Horoscope Match is a premium feature.");
+        else if (celeb && who) {
+          // the person's own details failed (the celebrity's are tested data)
+          const mine = (who === "groom") === (celebritySides(null, celeb.c).user === "groom");
+          setErr(mine
+            ? (hi ? "अपनी प्रोफ़ाइल में अपना जन्म विवरण जाँचें।" : "Check your birth details in your profile.")
+            : generic);
+        } else if (r.status === 402) setErr(hi ? "कुंडली मिलान प्रीमियम सुविधा है।" : "Horoscope Match is a premium feature.");
         else if (who && d?.error === "place_not_found") {
           setTab(side);
           setErr(side === "her"
@@ -284,7 +314,7 @@ export function MatchScreen() {
         } else setErr(generic);
         return;
       }
-      setRes({ match: d as MatchResult, her, his });
+      setRes({ match: d as MatchResult, her, his, celeb });
       setOpen(new Set());
     } catch {
       setErr(generic);
@@ -356,9 +386,54 @@ export function MatchScreen() {
     compute(people.her, people.his);
   };
 
+  // The person's own birth details, from their profile.
+  const me = (): Person => ({
+    name: profile?.name || "",
+    dob: profile?.dob || "",
+    tob: profile?.tob || "",
+    place: profile?.birthplace || "",
+  });
+
+  const pickCeleb = (c: Celebrity) => {
+    haptic(10);
+    setCelebSheet(false);
+    setQ("");
+    const mine = me();
+    if (!hasBirth(mine)) {
+      setRes(null); setErr(null);
+      setNeedMe(c.name);
+      return;
+    }
+    const { user: side, couple } = celebritySides(profile?.gender, c);
+    const them: Person = { name: c.name, dob: c.dob, tob: c.tob ?? "", place: c.place };
+    compute(side === "bride" ? mine : them, side === "bride" ? them : mine, { c, couple });
+  };
+
+  // Leave the celebrity reading: back to the couple's own match, if there is one.
+  const backToOurs = () => {
+    haptic(8);
+    setShareNote(null);
+    if (hasBirth(people.her) && hasBirth(people.his)) compute(people.her, people.his);
+    else { setRes(null); setErr(null); setNeedMe(null); }
+  };
+
+  const celebText = () => {
+    if (!res?.celeb) return "";
+    return celebShareText(res.celeb.c.name, res.match.total, verdictWords(res.match.verdict, res.celeb).en);
+  };
+
+  const shareSystem = async () => {
+    haptic(8);
+    const t = celebText();
+    if (!t) return;
+    const r = await shareViaSystem(t);
+    setShareNote(r === "copied" ? (hi ? "संदेश कॉपी हो गया। कहीं भी पेस्ट करके भेजें।" : "Copied. Paste it anywhere to share.") : null);
+  };
+
   const share = async () => {
     haptic(8);
     if (!res) return;
+    if (res.celeb) { await shareSystem(); return; }
     const v = VERDICT[res.match.verdict]?.[lang] ?? res.match.verdict;
     const text = hi
       ? `हमारा कुंडली मिलान: 36 में से ${fmtPts(res.match.total)} गुण, ${v}`
@@ -385,12 +460,43 @@ export function MatchScreen() {
   const bhakootHit = !!m && m.bhakoot.dosha && !m.bhakoot.cancelled;
   const marsHit = !!m && !m.mangal.pair.compatible;
   const cur = people[tab];
-  const herName = m?.bride.name || (hi ? "वधू" : "Her");
-  const hisName = m?.groom.name || (hi ? "वर" : "Him");
+  const celeb = res?.celeb;
+  // with a celebrity, the person's own side is "you" when their profile has no name
+  const celebIsHis = !!celeb && celebritySides(null, celeb.c).user === "bride";
+  const you = hi ? "आप" : "You";
+  const herName = m?.bride.name || (celeb ? you : hi ? "वधू" : "Her");
+  const hisName = m?.groom.name || (celeb ? you : hi ? "वर" : "Him");
   // in a sentence: a name, else "the bride" / "the groom"
-  const herSay = m?.bride.name || (hi ? "वधू" : "the bride");
-  const hisSay = m?.groom.name || (hi ? "वर" : "the groom");
-  const noTime = m ? [m.bride.approximate ? herSay : null, m.groom.approximate ? hisSay : null].filter((x): x is string => !!x) : [];
+  const herSay = m?.bride.name || (celeb ? you : hi ? "वधू" : "the bride");
+  const hisSay = m?.groom.name || (celeb ? you : hi ? "वर" : "the groom");
+  // the celebrity's missing time has its own line below
+  const noTime = m ? [
+    m.bride.approximate && !(celeb && !celebIsHis) ? herSay : null,
+    m.groom.approximate && !(celeb && celebIsHis) ? hisSay : null,
+  ].filter((x): x is string => !!x) : [];
+  const verdict = m ? (verdictWords(m.verdict, celeb)?.[lang] ?? m.verdict) : "";
+  const title = celeb && !celeb.couple ? (hi ? "अनुकूलता" : "Compatibility") : (hi ? "कुंडली मिलान" : "Horoscope Match");
+  const found = searchCelebrities(q);
+
+  const celebRow = (
+    <section className={s.celebs}>
+      <h3 className={s.h}>{hi ? "किसी सेलिब्रिटी से मिलान करें" : "Match with a celebrity"}</h3>
+      <div className={`${s.chips} no-scrollbar`}>
+        {FEATURED.map((c) => (
+          <button key={c.id} className={s.chip} onClick={() => pickCeleb(c)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/rashi/${SIGN_ART[c.moon]}.webp`} alt="" />
+            <span translate="no">{c.name}</span>
+          </button>
+        ))}
+        <button className={`${s.chip} ${s.seeAll}`} onClick={() => { haptic(8); setCelebSheet(true); }}>
+          <span>{hi ? "सभी देखें" : "See all"}</span>
+          <ArrowRight size={14} weight="bold" />
+        </button>
+      </div>
+      <p className={s.fun}>{hi ? "सिर्फ़ मनोरंजन के लिए, सार्वजनिक जन्म विवरण पर आधारित।" : "For fun, based on publicly available birth details."}</p>
+    </section>
+  );
 
   return (
     <div className={s.root}>
@@ -398,7 +504,7 @@ export function MatchScreen() {
         <button className={s.ic} onClick={() => { haptic(8); back(); }} aria-label={hi ? "वापस" : "Back"}>
           <CaretLeft size={20} weight="bold" />
         </button>
-        <div className={s.title}>{hi ? "कुंडली मिलान" : "Horoscope Match"}</div>
+        <div className={s.title}>{title}</div>
         <button className={s.ic} onClick={share} aria-label={hi ? "साझा करें" : "Share"}>
           <Iconify icon="solar:share-linear" width={20} height={20} />
         </button>
@@ -434,13 +540,44 @@ export function MatchScreen() {
               </div>
               <div className={s.score}>
                 <b>{fmtPts(shownNum)}<small>/36</small></b>
-                <span>{VERDICT[m.verdict]?.[lang] ?? m.verdict}</span>
+                <span>{verdict}</span>
               </div>
             </section>
-            <button className={s.edit} onClick={openSheet}>
-              <Iconify icon="solar:pen-2-linear" width={16} height={16} />
-              {hi ? "विवरण बदलें" : "Change details"}
-            </button>
+            {celeb ? (
+              <>
+                <div className={s.row2}>
+                  <button className={s.edit} onClick={() => { haptic(8); setCelebSheet(true); }}>
+                    <Iconify icon="solar:user-circle-linear" width={16} height={16} />
+                    {hi ? "दूसरा चुनें" : "Choose another"}
+                  </button>
+                  <button className={s.edit} onClick={backToOurs}>
+                    <CaretLeft size={14} weight="bold" />
+                    {hi ? "अपने मिलान पर लौटें" : "Back to our match"}
+                  </button>
+                </div>
+                <p className={s.fun}>{hi ? "सिर्फ़ मनोरंजन के लिए, सार्वजनिक जन्म विवरण पर आधारित।" : "For fun, based on publicly available birth details."}</p>
+                {celeb.c.tob == null && (
+                  <p className={s.note}>
+                    {hi
+                      ? "इनका जन्म समय सार्वजनिक नहीं है, इसलिए यह आकलन अनुमानित है।"
+                      : "Their birth time is not public, so this reading is approximate."}
+                  </p>
+                )}
+                <div className={s.shareRow}>
+                  <ShareButton text={celebText} signature={false} />
+                  <button className={s.sysShare} onClick={shareSystem}>
+                    <Iconify icon="solar:share-linear" width={17} height={17} />
+                    {hi ? "शेयर करें" : "Share"}
+                  </button>
+                </div>
+                {shareNote && <p className={s.note}>{shareNote}</p>}
+              </>
+            ) : (
+              <button className={s.edit} onClick={openSheet}>
+                <Iconify icon="solar:pen-2-linear" width={16} height={16} />
+                {hi ? "विवरण बदलें" : "Change details"}
+              </button>
+            )}
             {noTime.length > 0 && (
               <p className={s.note}>
                 {hi
@@ -509,6 +646,13 @@ export function MatchScreen() {
               </div>
             </div>
 
+            {celeb ? (
+              <button className={s.cta} onClick={() => { haptic(8); setCelebSheet(true); }}>
+                <span>{hi ? "किसी और सेलिब्रिटी से मिलान करें" : "Match with another celebrity"}</span>
+                <em><ArrowRight size={15} weight="bold" /></em>
+              </button>
+            ) : (
+            <>
             <button className={s.cta} onClick={() => { haptic(10); go("ai", { mode: "jyotishi" }); }}>
               <span>{hi ? "इस मिलान के बारे में ज्योतिषी से पूछें" : "Ask an astrologer about this match"}</span>
               <em><ArrowRight size={15} weight="bold" /></em>
@@ -527,22 +671,36 @@ export function MatchScreen() {
               )}
               {pdf.err && <p className={s.need}>{pdf.err}</p>}
             </PremiumGate>
+
+            {celebRow}
+            </>
+            )}
           </>
         ) : (
           <>
             <p className={s.msg}>
               {busy
                 ? (hi ? "दोनों कुंडलियाँ पढ़ी जा रही हैं…" : "Reading both charts…")
-                : err
-                  ? err
-                  : (hi ? "मिलान देखने के लिए दोनों का जन्म विवरण भरें।" : "Add both birth details to see your match.")}
+                : needMe
+                  ? (hi
+                    ? `${needMe} से मिलान के लिए अपनी प्रोफ़ाइल में अपनी जन्म तिथि और जन्म स्थान जोड़ें।`
+                    : `Add your date and place of birth in your profile to match with ${needMe}.`)
+                  : err
+                    ? err
+                    : (hi ? "मिलान देखने के लिए दोनों का जन्म विवरण भरें।" : "Add both birth details to see your match.")}
             </p>
-            {!busy && (
+            {!busy && (needMe ? (
+              <button className={s.edit} onClick={() => { haptic(8); go("profile"); }}>
+                <Iconify icon="solar:user-circle-linear" width={16} height={16} />
+                {hi ? "प्रोफ़ाइल खोलें" : "Open your profile"}
+              </button>
+            ) : (
               <button className={s.edit} onClick={openSheet}>
                 <Iconify icon="solar:pen-2-linear" width={16} height={16} />
                 {hi ? "जन्म विवरण भरें" : "Add birth details"}
               </button>
-            )}
+            ))}
+            {!busy && celebRow}
           </>
         )}
       </div>
@@ -578,7 +736,7 @@ export function MatchScreen() {
           </label>
           <label>
             <span>{hi ? "जन्म स्थान" : "Place of birth"}</span>
-            <input value={cur.place} onChange={(e) => edit("place", e.target.value)} autoComplete="off" maxLength={120} />
+            <PlaceInput value={cur.place} onChange={(v) => edit("place", v)} maxLength={120} hi={hi} />
           </label>
         </div>
         {need && (
@@ -588,6 +746,39 @@ export function MatchScreen() {
           <span>{hi ? "हमारा मिलान देखें" : "See our match"}</span>
           <em><ArrowRight size={15} weight="bold" /></em>
         </button>
+      </BottomSheet>
+
+      {/* every celebrity, with a search */}
+      <BottomSheet open={celebSheet} onClose={() => { setCelebSheet(false); setQ(""); }}>
+        <b className={s.sheetTitle}>{hi ? "किसी सेलिब्रिटी से मिलान करें" : "Match with a celebrity"}</b>
+        <p className={s.fun}>{hi ? "सिर्फ़ मनोरंजन के लिए, सार्वजनिक जन्म विवरण पर आधारित।" : "For fun, based on publicly available birth details."}</p>
+        <div className={s.form}>
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={hi ? "नाम खोजें" : "Search by name"}
+            aria-label={hi ? "नाम खोजें" : "Search by name"}
+            autoComplete="off"
+            maxLength={40}
+          />
+        </div>
+        <div className={`${s.clist} no-scrollbar`}>
+          {found.map((c) => (
+            <button key={c.id} className={s.crow} onClick={() => pickCeleb(c)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/rashi/${SIGN_ART[c.moon]}.webp`} alt="" />
+              <div>
+                <b translate="no">{c.name}</b>
+                <span>{hi ? c.aboutHi : c.about}</span>
+              </div>
+              <ArrowRight size={15} weight="bold" />
+            </button>
+          ))}
+          {found.length === 0 && (
+            <p className={s.note}>{hi ? "इस नाम से कोई नहीं मिला।" : "No one found by that name."}</p>
+          )}
+        </div>
       </BottomSheet>
     </div>
   );

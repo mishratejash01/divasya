@@ -9,6 +9,7 @@ import { DEITIES } from "@/lib/demo";
 import { useCatalog, getDeities } from "@/lib/catalog";
 import { sunSign } from "@/lib/astro";
 import { INTEREST_KEYS, type InterestKey } from "@/lib/types";
+import { PlaceInput } from "../place-input";
 
 // One question at a time. Date of birth first (it drives the whole chart), then
 // the name, then the softer optional details. A single field per screen keeps the
@@ -159,16 +160,16 @@ export function OnboardingScreen() {
       title: "Where were you born?",
       hint: "Optional — the birth city fixes your chart's coordinates.",
       node: (
-        <input ref={inputRef} value={birthplace} onChange={(e) => setBirthplace(e.target.value)} onKeyDown={onKey}
-          placeholder="City, State" className={fieldCls} style={fieldStyle} />
+        <PlaceInput inputRef={inputRef} value={birthplace} onChange={setBirthplace} onKeyDown={onKey}
+          placeholder="City, State" className={fieldCls} style={fieldStyle} enterKeyHint="next" />
       ),
     },
     loc: {
       title: "Where do you live now?",
       hint: "Optional — for accurate local Panchang, sunrise and auspicious times.",
       node: (
-        <input ref={inputRef} value={loc} onChange={(e) => setLoc(e.target.value)} onKeyDown={onKey}
-          placeholder="City you live in" className={fieldCls} style={fieldStyle} />
+        <PlaceInput inputRef={inputRef} value={loc} onChange={setLoc} onKeyDown={onKey}
+          placeholder="City you live in" className={fieldCls} style={fieldStyle} enterKeyHint="next" />
       ),
     },
     gender: {

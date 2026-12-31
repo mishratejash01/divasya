@@ -10,6 +10,7 @@ import { Iconify } from "../iconify";
 import { PremiumLock } from "../premium-gate";
 import "../muhurat/icons";
 import { BottomSheet } from "../muhurat/sheet";
+import { PlaceInput } from "../place-input";
 import s from "../muhurat/muhurat.module.css";
 
 /* ------------------------------------------------------------------ *
@@ -518,12 +519,17 @@ export function MuhuratScreen() {
         <div className={s.opts}>
           <label className={s.search}>
             <Iconify icon="solar:magnifer-linear" width={18} height={18} />
-            <input
+            <PlaceInput
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={setQuery}
+              onPick={(p) => choose(() => setPlace(p.lat != null && p.lon != null
+                ? { label: p.name, place: p.display, lat: p.lat, lon: p.lon, tz: p.tz }
+                : { label: p.display, place: p.display }))}
               onKeyDown={(e) => { if (e.key === "Enter" && typed) choose(() => setPlace({ label: typed, place: typed })); }}
               placeholder={hi ? "शहर खोजें" : "Search a city"}
               enterKeyHint="search"
+              wrapStyle={{ flex: 1, minWidth: 0 }}
+              hi={hi}
             />
           </label>
           {typed && !cities.some((c) => c.toLowerCase() === typed.toLowerCase()) && (

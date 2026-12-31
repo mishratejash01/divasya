@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CaretLeft, ShareNetwork } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import {
@@ -54,6 +54,9 @@ const T = {
 
 // Explanations already fetched this session, by day, place and language.
 const explained = new Map<string, string>();
+// Days the person asked to have explained (any language): after a language
+// switch the explanation is fetched again in the new language on its own.
+const askedDays = new Set<string>();
 
 /**
  * "In plain words": on a tap, /api/explain writes a short, simple reading of
@@ -62,14 +65,16 @@ const explained = new Map<string, string>();
 function PlainWords({ payload, t }: { payload: Record<string, unknown>; t: (typeof T)["en" | "hi"] }) {
   const { uiLang, haptic } = useApp();
   // a new day, place or language is a new question
-  const sig = `panchang\n${uiLang}\n${canonicalJson(payload)}`;
+  const base = canonicalJson(payload);
+  const sig = `panchang\n${uiLang}\n${base}`;
   const [st, setSt] = useState<{ sig: string; status: "loading" | "done" | "error"; text?: string } | null>(null);
   const [open, setOpen] = useState(true);
   const cached = explained.get(sig);
   const cur = st?.sig === sig ? st : cached ? { sig, status: "done" as const, text: cached } : null;
 
-  async function ask() {
-    haptic(6);
+  async function ask(auto = false) {
+    if (!auto) haptic(6);
+    askedDays.add(base);
     setOpen(true);
     setSt({ sig, status: "loading" });
     try {
@@ -81,16 +86,22 @@ function PlainWords({ payload, t }: { payload: Record<string, unknown>; t: (type
       const d = await r.json().catch(() => null);
       if (!r.ok || typeof d?.text !== "string") throw new Error("unavailable");
       explained.set(sig, d.text);
-      setSt({ sig, status: "done", text: d.text });
+      setSt((x) => (x?.sig === sig ? { sig, status: "done", text: d.text } : x));
     } catch {
-      setSt({ sig, status: "error" });
+      setSt((x) => (x?.sig === sig ? { sig, status: "error" } : x));
     }
   }
+
+  // a new language for a day already explained: explain it again, in that language
+  useEffect(() => {
+    if (!explained.has(sig) && askedDays.has(base) && st?.sig !== sig) void ask(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
 
   return (
     <section className={s.plain} aria-live="polite">
       <h3 className={s.h}>{t.plainH}</h3>
-      {!cur && <button className={s.ask} onClick={ask}>{t.explain}</button>}
+      {!cur && <button className={s.ask} onClick={() => ask()}>{t.explain}</button>}
       {cur?.status === "loading" && (
         <div className={s.plainSkel} aria-label={t.writing}>
           {[100, 92, 96, 64].map((w, i) => <i key={i} className="shimmer" style={{ width: `${w}%` }} />)}
@@ -99,7 +110,7 @@ function PlainWords({ payload, t }: { payload: Record<string, unknown>; t: (type
       {cur?.status === "error" && (
         <>
           <p className={s.plainText}>{t.failed}</p>
-          <button className={s.ask} onClick={ask}>{t.retry}</button>
+          <button className={s.ask} onClick={() => ask()}>{t.retry}</button>
         </>
       )}
       {cur?.status === "done" && cur.text && (

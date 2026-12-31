@@ -9,6 +9,7 @@ import { NAV, NAV_ORDER, navEntries } from "../nav-map";
 import { BottomSheet } from "../bottom-sheet/bottom-sheet";
 import { isIosApp } from "@/lib/platform";
 import { LANGS, langInfo } from "@/lib/i18n/langs";
+import { loadDict } from "@/lib/i18n/load";
 import { AcHead, authToken, signLine, signOf, useToast } from "./shared";
 import s from "./account.module.css";
 
@@ -185,6 +186,9 @@ export function AccountHome({ title }: { title: string }) {
               className={cx(uiLang === l.code && s.on)}
               aria-label={l.english}
               aria-pressed={uiLang === l.code}
+              // the dictionary starts loading as the finger lands, so the
+              // switch shows the moment the sheet closes (no reload, ever)
+              onPointerDown={() => { void loadDict(l.code); }}
               onClick={() => { haptic(10); setLang(l.code); setLangOpen(false); }}
             >
               <b>{l.native}</b>

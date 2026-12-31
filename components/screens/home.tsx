@@ -247,9 +247,10 @@ export function HomeScreen() {
     let on = true;
     setHoroscope(null);
     if (!rashi) return;
-    getDailyHoroscope(rashi.split(" ")[0]).then((h) => on && setHoroscope(h || null)).catch(() => {});
+    // in the reader's language: a language switch fetches that language's reading
+    getDailyHoroscope(rashi.split(" ")[0], uiLang).then((h) => on && setHoroscope(h || null)).catch(() => {});
     return () => { on = false; };
-  }, [rashi]);
+  }, [rashi, uiLang]);
 
   const report = usePremiumAccess("kundli_complete");
   const reportPrice = report.visible && report.locked && report.price ? report.price : null;

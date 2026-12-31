@@ -306,6 +306,13 @@ export function GitaScreen() {
     setLit(-1);
   }
 
+  // a language switch changes the verse on screen: a reading still going in
+  // the old language stops (its word lights would no longer match)
+  useEffect(() => {
+    if (utterRef.current) stopVoice();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [L]);
+
   // Listen: the phone reads the verse aloud and each word lights as it is said.
   function listen() {
     if (typeof window === "undefined" || !window.speechSynthesis) return;
