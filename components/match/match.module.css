@@ -141,3 +141,9 @@
 .cmore .cimg::after { display: none; }
 .cmore .cimg b { position: static; text-align: center; color: #5B2EA6; }
 .crow img.crowPhoto { border-radius: 999px; object-fit: cover; }
+/* even corners all round: the photo is clipped to the card, and the fade is dark so the bottom edge stays defined */
+.cimg { border-radius: 16px; overflow: hidden; isolation: isolate; -webkit-mask-image: -webkit-radial-gradient(white, black); background: #1C1C1E; }
+.cimg::after { background: linear-gradient(180deg, rgba(0,0,0,0) 50%, rgba(0,0,0,.35) 72%, rgba(0,0,0,.72) 100%); }
+.cimg b { color: #FFFFFF; left: 12px; right: 12px; bottom: 12px; }
+.cmore .cimg { background: #FFFFFF; box-shadow: inset 0 0 0 1px #E4DCF2; -webkit-mask-image: none; }
+.cmore .cimg b { color: #5B2EA6; }
