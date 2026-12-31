@@ -488,7 +488,7 @@ export function MatchScreen() {
               {/* the person's photo (Wikimedia Commons, credited in public/celebrities/CREDITS.md); their Moon sign's art if none */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={c.photo ?? `/rashi/${SIGN_ART[c.moon]}.webp`} alt="" className={c.photo ? s.cphoto : undefined} loading="lazy" />
-              <b translate="no">{c.name}</b>
+              <b translate="no">{c.name}<small>{hi ? c.aboutHi : c.about}</small></b>
             </span>
           </button>
         ))}

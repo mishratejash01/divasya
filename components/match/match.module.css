@@ -147,3 +147,8 @@
 .cimg b { color: #FFFFFF; left: 12px; right: 12px; bottom: 12px; }
 .cmore .cimg { background: #FFFFFF; box-shadow: inset 0 0 0 1px #E4DCF2; -webkit-mask-image: none; }
 .cmore .cimg b { color: #5B2EA6; }
+/* premium colour fade: deep plum rising into the app's violet behind the name */
+.cimg::after { background: linear-gradient(180deg, rgba(42,15,61,0) 42%, rgba(58,26,96,.42) 62%, rgba(74,34,128,.82) 82%, #3B1B66 100%); }
+.cimg b { display: flex; flex-direction: column; gap: 2px; font-size: 16.5px; font-weight: 700; color: #FFFFFF; text-shadow: 0 1px 10px rgba(30,10,50,.35); }
+.cimg b small { font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: #F1E9FF; }
+.cmore .cimg b small { display: none; }
