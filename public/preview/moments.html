@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Moments</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;color:#fff;font-family:Figtree,-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.m{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 24px) 28px calc(env(safe-area-inset-bottom) + 28px)}
+.stage{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.obj{height:300px;width:100%;display:grid;place-items:center;perspective:900px}
+.num{font-size:76px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;margin-top:26px}
+.unit{font-size:17px;font-weight:600;margin-top:6px}
+.title{font-size:24px;font-weight:700;letter-spacing:-.01em;margin-top:30px;text-align:center}
+.line{font-size:16px;font-weight:500;margin-top:8px;text-align:center;line-height:1.4;max-width:300px}
+.btn{width:100%;height:56px;border-radius:28px;background:#fff;color:#000;font:600 17px Figtree,system-ui;border:0}
+.in{opacity:0;transform:translateY(14px)}
+.show{opacity:1;transform:none;transition:opacity .5s ease,transform .7s var(--spring)}
+
+/* payment: Apple-Pay-like stroke */
+.tick svg{width:150px;height:150px;overflow:visible}
+.tick circle{fill:none;stroke:#30D158;stroke-width:7;stroke-linecap:round;stroke-dasharray:440;stroke-dashoffset:440;transform:rotate(-90deg);transform-origin:center}
+.tick .fill{fill:#30D158;stroke:none;transform:scale(0);transform-origin:center}
+.tick path{fill:none;stroke:#000;stroke-width:11;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:110;stroke-dashoffset:110}
+.tick.go circle.ring{animation:draw .55s cubic-bezier(.65,0,.35,1) forwards}
+.tick.go .fill{animation:pop .5s var(--spring) .5s forwards}
+.tick.go path{animation:draw .35s cubic-bezier(.65,0,.35,1) .72s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{to{transform:scale(1)}}
+
+/* Punya coin: real 3D, thickness from stacked discs */
+.coin{position:relative;width:200px;height:200px;transform-style:preserve-3d;opacity:0;will-change:transform}
+.toss{position:relative;transform-style:preserve-3d}
+@keyframes spin{0%{opacity:0;transform:rotateY(900deg) scale(.4)}12%{opacity:1}100%{opacity:1;transform:rotateY(0) scale(1)}}
+.coin i{position:absolute;inset:0;border-radius:50%;background:#7A5418}.coin i:nth-child(odd){background:#B07D2C}
+.face{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;overflow:hidden;
+ background:radial-gradient(circle at 35% 30%,#FFE6A3 0,#E9B957 28%,#C98F2E 60%,#9A6719 100%);
+ box-shadow:inset 0 0 0 7px #B57F26,inset 0 0 0 9px #FFE2A0,inset 0 0 0 16px #C69034,inset 0 0 0 17px #F7D489}
+.face.back{transform:translateZ(-14px) rotateX(180deg)}
+.face b{font-size:86px;font-weight:800;letter-spacing:-.04em;color:#8A5A12;text-shadow:0 1px 0 #FFE9B0,0 -1px 0 #6E4610}
+.face::after{content:"";position:absolute;inset:-40%;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.55) 50%,transparent 58%);transform:translateX(-80%)}
+.coin.shine .face::after{animation:sheen .9s ease forwards}
+@keyframes sheen{to{transform:translateX(80%)}}
+
+.delta{font-size:92px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums;margin-top:40px;opacity:0;transform:translateY(46px) scale(.55)}
+.delta.up{color:#30D158}.delta.down{color:#FF453A}
+.delta.show{opacity:1;transform:none;transition:opacity .2s ease,transform .75s var(--spring)}
+.delta.pop{animation:dpop .32s ease}
+@keyframes dpop{50%{transform:scale(1.08)}}
+.unit.in.show{transition-delay:.12s}
+/* streak: one diya per day */
+.diyas{display:flex;gap:6px;align-items:flex-end}
+.diya{position:relative;width:36px;height:56px}
+.diya img.b{position:absolute;bottom:0;left:0;width:36px;filter:brightness(.32) saturate(.6);transition:filter .4s ease}
+.diya img.f{position:absolute;bottom:22px;left:50%;width:13px;margin-left:-6.5px;bottom:18px;transform-origin:50% 100%;transform:scale(0);opacity:0}
+.diya.lit img.b{filter:none}
+.diya.lit img.f{animation:catch .55s var(--spring) forwards,flick 1.8s ease-in-out .6s infinite}
+@keyframes catch{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes flick{0%,100%{transform:scale(1) skewX(0)}30%{transform:scale(1.04,.96) skewX(2deg)}60%{transform:scale(.97,1.05) skewX(-2deg)}}
+.diya.big{width:58px;height:84px}.diya.big img.b{width:58px}.diya.big img.f{width:21px;margin-left:-10.5px;bottom:28px}
+
+/* mala */
+.mala{width:270px;height:270px;object-fit:contain;transform:rotate(-40deg) scale(.85);opacity:0}
+.mala.go{transition:transform 1.4s var(--spring2),opacity .4s ease;transform:none;opacity:1}
+
+/* calendar leaf, flat */
+.leaf{width:170px;border-radius:18px;overflow:hidden;background:#fff;color:#000;text-align:center;transform:translateY(-60px);opacity:0}
+.leaf.go{transition:transform .8s var(--spring),opacity .3s ease;transform:none;opacity:1}
+.leaf .mo{background:#8A1C2B;color:#fff;font-weight:700;font-size:17px;padding:10px 0}
+.leaf .d{font-size:84px;font-weight:800;letter-spacing:-.04em;line-height:1;padding:16px 0 4px}
+.leaf .w{font-size:16px;font-weight:600;padding-bottom:18px}
+</style>
+</head>
+<body>
+<div class="m" id="m"></div>
+<script>
+/* critically damped-ish spring as a CSS linear() easing */
+function spring(stiff,damp,n=60){let x=0,v=0,pts=[],dt=1/60;for(let i=0;i<n;i++){const a=-stiff*(x-1)-damp*v;v+=a*dt;x+=v*dt;pts.push(x.toFixed(4))}pts[n-1]=1;return `linear(0,${pts.join(",")})`}
+document.documentElement.style.setProperty("--spring",spring(170,19));
+document.documentElement.style.setProperty("--spring2",spring(90,13,90));
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const q=new URLSearchParams(location.search), which=q.get("m")||"punya";
+const btn='<button class="btn in" data-k=4>Done</button>';
+const T={
+ pay:`<div class="stage"><div class="obj"><div class="tick"><svg viewBox="0 0 150 150"><circle class="fill" cx="75" cy="75" r="70"/><circle class="ring" cx="75" cy="75" r="70"/><path d="M47 77 L67 97 L105 57"/></svg></div></div>
+  <div class="num in" data-k=1>₹<span data-count="501">0</span></div><div class="title in" data-k=2>Payment successful</div><div class="line in" data-k=3>Rudrabhishek at Kashi Vishwanath</div></div>${btn}`,
+ punya:`<div class="stage"><div class="obj"><div class="coin">${Array.from({length:14},(_,i)=>`<i style="transform:translateZ(${-i}px)"></i>`).join("")}<div class="face back"><b>25</b></div><div class="face" style="transform:translateZ(1px)"><b>25</b></div></div></div>
+  <div class="delta up"><span data-sign>+</span><span data-count="25">0</span></div><div class="title in" data-k=2 style="margin-top:14px">Priya joined</div></div>${btn}`,
+ spend:`<div class="stage"><div class="obj"><div class="coin">${Array.from({length:14},(_,i)=>`<i style="transform:translateZ(${-i}px)"></i>`).join("")}<div class="face back"><b>25</b></div><div class="face" style="transform:translateZ(1px)"><b>25</b></div></div></div>
+  <div class="delta down"><span data-sign>−</span><span data-count="25">0</span></div><div class="title in" data-k=2 style="margin-top:14px">Reward redeemed</div></div>${btn}`,
+ streak:`<div class="stage"><div class="obj"><div class="diyas">${[1,2,3,4,5,6,7].map(i=>`<div class="diya${i==7?" big":""}"><img class="b" src="/opening/diya-body.png"><img class="f" src="/opening/diya-flame.png"></div>`).join("")}</div></div>
+  <div class="num in" data-k=1>7</div><div class="unit in" data-k=1>days in a row</div><div class="title in" data-k=2>You chanted every day this week</div></div>${btn}`,
+ mala:`<div class="stage"><div class="obj"><img class="mala" src="/mala/rudraksha.webp"></div>
+  <div class="num in" data-k=1><span data-count="108" data-from="96">96</span></div><div class="unit in" data-k=1>beads</div><div class="line in" data-k=3 style="color:#30D158;font-size:30px;font-weight:800;margin-top:22px">+11</div><div class="title in" data-k=2 style="margin-top:6px">Mala complete</div></div>${btn}`,
+ booked:`<div class="stage"><div class="obj"><div class="leaf"><div class="mo">January</div><div class="d">14</div><div class="w">Thursday</div></div></div>
+  <div class="title in" data-k=2>Your puja is booked</div><div class="line in" data-k=3>Rudrabhishek at Kashi Vishwanath</div></div>${btn}`,
+};
+const m=document.getElementById("m"); m.innerHTML=T[which];
+const reveal=k=>m.querySelectorAll(`[data-k="${k}"]`).forEach(e=>e.classList.add("show"));
+function count(el,ms){const to=+el.dataset.count,from=+(el.dataset.from||0),t0=performance.now();let last=from;
+ (function f(t){const p=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-p,3),v=Math.round(from+(to-from)*e);if(v!==last){last=v;if(to-from<30||v%25==0)buzz(6)}el.textContent=v.toLocaleString("en-IN");if(p<1)requestAnimationFrame(f)})(t0)}
+const at=(ms,f)=>setTimeout(f,ms);
+function showDelta(){const d=m.querySelector(".delta");d.classList.add("show");const el=d.querySelector("[data-count]");
+ const to=+el.dataset.count,t0=performance.now(),ms=650;let last=0;
+ (function f(t){const p=Math.min(1,(t-t0)/ms),v=Math.max(1,Math.round(to*(1-Math.pow(1-p,3))));if(v!==last){last=v;buzz(5)}el.textContent=v;
+  if(p<1)requestAnimationFrame(f);else{d.classList.add("pop");buzz(d.classList.contains("up")?[0,25,50,35]:[0,40,40,20])}})(t0)}
+const go=sel=>m.querySelector(sel).classList.add("go");
+({
+ pay(){go(".tick");at(520,()=>buzz(30));at(1000,()=>{buzz([0,18,60,30]);reveal(1);count(m.querySelector("[data-count]"),700)});at(1250,()=>reveal(2));at(1400,()=>reveal(3));at(1700,()=>reveal(4))},
+ punya(){
+  /* thumb flick, flips through the air, lands and settles with a wobble */
+  const c=m.querySelector(".coin"), T=1050, W=900, t0=performance.now()+250; let landed=false, ticks=0, lastSign=1;
+  const set=(y,rx,ry,sc)=>c.style.transform=`translateY(${y}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${sc})`;
+  set(300,75,0,.75);
+  at(250,()=>{c.style.opacity=1;buzz(14)});
+  (function f(now){
+   const t=now-t0;
+   if(t<0){requestAnimationFrame(f);return}
+   if(t<T){const u=t/T, y=300*(1-u)-4*330*u*(1-u), spinE=1-Math.pow(1-u,1.6);
+    set(y,75*(1-u)+360*6*spinE,16*Math.sin(u*Math.PI),.75+.4*Math.sin(u*Math.PI)*(1-u)+.25*u);
+    requestAnimationFrame(f);return}
+   if(!landed){landed=true;buzz([0,45])}
+   const s=(t-T)/1000;
+   if(s<W/1000){const e=Math.exp(-5.5*s), rx=26*e*Math.cos(22*s), y=-18*Math.exp(-7*s)*Math.abs(Math.sin(11*s));
+    const sg=Math.sign(rx); if(sg!==lastSign&&ticks<3){ticks++;buzz(6)} lastSign=sg;
+    set(y,rx,0,1);requestAnimationFrame(f);return}
+   set(0,0,0,1);c.classList.add("shine");at(80,showDelta);at(200,()=>reveal(2));at(900,()=>reveal(4));
+  })(performance.now());
+ },
+ spend(){
+  const c=m.querySelector(".coin"), set=(y,rx,sc,o)=>{c.style.transform=`translateY(${y}px) rotateX(${rx}deg) scale(${sc})`;c.style.opacity=o};
+  set(0,0,1,1); const t0=performance.now()+600, T=700; let fired=false;
+  (function f(now){const t=now-t0; if(t<0){requestAnimationFrame(f);return}
+   if(!fired){fired=true;buzz(18)}
+   const u=Math.min(1,t/T), e=u*u; set(-40*Math.sin(u*Math.PI*.5)-620*e, 360*4*e, 1-.35*e, 1-Math.max(0,(u-.7)/.3));
+   if(u<1)requestAnimationFrame(f); else {showDelta();at(150,()=>reveal(2));at(800,()=>reveal(4))}})(performance.now());
+ },
+ streak(){m.querySelectorAll(".diya").forEach((d,i)=>at(250+i*170,()=>{d.classList.add("lit");buzz(i==6?[0,50]:10)}));at(1550,()=>reveal(1));at(1750,()=>reveal(2));at(2100,()=>reveal(4))},
+ mala(){at(60,()=>go(".mala"));at(500,()=>{reveal(1);count(m.querySelector("[data-count]"),1100)});at(1650,()=>buzz([0,20,80,40]));at(1700,()=>reveal(2));at(1850,()=>reveal(3));at(2150,()=>reveal(4))},
+ booked(){at(60,()=>go(".leaf"));at(520,()=>buzz(35));at(800,()=>reveal(2));at(950,()=>reveal(3));at(1250,()=>reveal(4))},
+})[which]();
+m.addEventListener("click",()=>location.reload());
+</script>
+</body>
+</html>

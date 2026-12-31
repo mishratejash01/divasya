@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Island</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:Figtree,-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.app{position:fixed;inset:0;background:#fff center top/cover no-repeat;transition:filter .5s ease,transform .6s var(--spring)}
+.app.dim{filter:brightness(.55) blur(2px);transform:scale(.97)}
+/* the island: one black shape that springs between sizes */
+.island{position:fixed;left:50%;top:11px;width:126px;height:37px;border-radius:19px;background:#000;transform:translateX(-50%);
+ transition:width .55s var(--spring),height .55s var(--spring),border-radius .55s var(--spring),top .55s var(--spring);overflow:hidden;color:#fff;z-index:9}
+.island .row{position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px 0 14px;opacity:0;transition:opacity .2s ease}
+.island.open .row{opacity:1;transition:opacity .3s ease .18s}
+.island.open{width:368px;height:76px;border-radius:38px}
+.island.big{width:368px;height:210px;border-radius:46px}
+.island.big .row{display:none}
+.coinS{width:44px;height:44px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFE6A3 0,#E9B957 30%,#C98F2E 62%,#9A6719 100%);
+ box-shadow:inset 0 0 0 3px #B57F26,inset 0 0 0 4px #FFE2A0;transform:rotateY(540deg);transition:transform .9s var(--spring2)}
+.island.open .coinS{transform:none}
+.reason{flex:1;font-size:16px;font-weight:600;line-height:1.2}
+.delta{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.up{color:#30D158}.down{color:#FF453A}
+/* expanded payment: Apple Pay style inside the island */
+.pay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;opacity:0;transition:opacity .3s ease .2s}
+.island.big .pay{display:flex;opacity:1}
+.pay svg{width:62px;height:62px}
+.pay circle{fill:none;stroke:#30D158;stroke-width:5;stroke-dasharray:180;stroke-dashoffset:180;transform:rotate(-90deg);transform-origin:center}
+.pay path{fill:none;stroke:#30D158;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60}
+.island.big .pay circle{animation:draw .5s cubic-bezier(.65,0,.35,1) .25s forwards}
+.island.big .pay path{animation:draw .3s cubic-bezier(.65,0,.35,1) .7s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.pay .amt{font-size:30px;font-weight:800;letter-spacing:-.02em}
+.pay .what{font-size:15px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="island" id="is">
+ <div class="row"><div class="coinS"></div><div class="reason" id="reason"></div><div class="delta" id="delta"></div></div>
+ <div class="pay"><svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="28"/><path d="M19 32 L27 40 L43 23"/></svg><div class="amt" id="amt"></div><div class="what" id="what"></div></div>
+</div>
+<script>
+function spring(k,d,n=60){let x=0,v=0,p=[];for(let i=0;i<n;i++){v+=(-k*(x-1)-d*v)/60;x+=v/60;p.push(x.toFixed(4))}p[n-1]=1;return`linear(0,${p.join(",")})`}
+document.documentElement.style.setProperty("--spring",spring(190,17));
+document.documentElement.style.setProperty("--spring2",spring(90,12,90));
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const q=new URLSearchParams(location.search), m=q.get("m")||"aarti";
+const S={
+ aarti:{bg:"/preview/mandir.webp",reason:"Aarti offered",n:21,sign:"+"},
+ friend:{bg:"/preview/home.webp",reason:"Priya joined",n:25,sign:"+"},
+ spend:{bg:"/preview/home.webp",reason:"Reward redeemed",n:25,sign:"−"},
+ pay:{bg:"/preview/home.webp",pay:true,amt:"₹501",what:"Rudrabhishek"},
+}[m];
+const is=document.getElementById("is"), app=document.getElementById("app");
+app.style.backgroundImage=`url(${S.bg})`;
+const at=(ms,f)=>setTimeout(f,ms);
+if(S.pay){
+ document.getElementById("amt").textContent=S.amt; document.getElementById("what").textContent=S.what;
+ at(500,()=>{is.classList.add("big");app.classList.add("dim");buzz(12)});
+ at(1250,()=>buzz([0,25,60,35]));
+ at(3300,()=>{is.classList.remove("big");app.classList.remove("dim");buzz(8)});
+}else{
+ const d=document.getElementById("delta"); d.className="delta "+(S.sign=="+"?"up":"down");
+ document.getElementById("reason").textContent=S.reason;
+ at(500,()=>{is.classList.add("open");buzz(12)});
+ at(700,()=>{const t0=performance.now();let last=0;(function f(t){const p=Math.min(1,(t-t0)/600),v=Math.max(1,Math.round(S.n*(1-Math.pow(1-p,3))));if(v!==last){last=v;buzz(4)}d.textContent=S.sign+v;if(p<1)requestAnimationFrame(f);else buzz(S.sign=="+"?[0,25,50,30]:[0,40,40,20])})(t0)});
+ at(3000,()=>{is.classList.remove("open");buzz(8)});
+}
+document.body.addEventListener("click",()=>location.reload());
+</script>
+</body>
+</html>
