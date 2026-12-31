@@ -13,7 +13,7 @@ import { isIosApp } from "@/lib/platform";
 import { cx } from "../ui";
 import { AcHead, authToken, useToast } from "../account/shared";
 import s from "../account/account.module.css";
-import { feel, showPaymentSuccess } from "@/lib/feel";
+import { feel, showWalletTopUp } from "@/lib/feel";
 
 type Entry = {
   id: string; amount: number; kind: string; note: string | null;
@@ -120,7 +120,7 @@ export function WalletScreen() {
           }).then((x) => x.json()).catch(() => ({ ok: false }));
           if (v.ok) {
             setCustom("");
-            showPaymentSuccess({ amount: added, title: "Added to your wallet" });
+            showWalletTopUp(added);
           } else { feel("warning"); setErr("Payment received; the credit is on its way. Check again in a minute."); }
           setBusy(false);
           refresh();

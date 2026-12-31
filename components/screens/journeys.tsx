@@ -7,7 +7,7 @@ import {
   Ear, PencilSimpleLine, Scroll, SunHorizon, Target, type IconProps,
 } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
-import { feel, once, showJourneyComplete, showJourneyDay, showPunya } from "@/lib/feel";
+import { feel, once, showJourneyComplete, showJourneyDay } from "@/lib/feel";
 import { localDay } from "@/lib/feel-moments";
 import s from "./journeys.module.css";
 
@@ -758,12 +758,9 @@ export function JourneysScreen() {
           share: `I completed the ${j.days}-day ${who} journey on Divasya. ${j.mantra}.`,
         });
       }
-    } else {
-      // a day done: petals drift down
-      showJourneyDay();
     }
-    // a day of practice earns Punya, like a full mala
-    showPunya(JOURNEY_DAY_PUNYA);
+    // a day of practice earns Punya, like a full mala: "+N  Day 4 done"
+    showJourneyDay({ day: today, punya: JOURNEY_DAY_PUNYA });
     addPunya(JOURNEY_DAY_PUNYA, "journey-day");
     bodyRef.current?.scrollTo({ top: 0 });
   };

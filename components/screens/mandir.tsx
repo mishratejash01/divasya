@@ -111,7 +111,7 @@ export function MandirScreen() {
       addPunya(21, "darshan");
       haptic([20, 40, 20, 40, 60]);
       // the pulse above is this moment's haptic; the bell follows the shrine's speaker
-      showPunya(21, { haptic: false, sound: soundRef.current });
+      showPunya(21, { reason: "Aarti offered", haptic: false, sound: soundRef.current });
     }
   }
 
@@ -183,7 +183,7 @@ export function MandirScreen() {
       prasadPunya.current.add(deity.id);
       addPunya(11, "prasad");
       // the ting and the pulse above already marked the offering
-      showPunya(11, { haptic: false, sound: false });
+      showPunya(11, { reason: "Prasad offered", haptic: false, sound: false });
     }
     setPrasadNote({ item, punya: first, key: Date.now() });
   }

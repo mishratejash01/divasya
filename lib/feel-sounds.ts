@@ -8,6 +8,8 @@
 //    low    a low, soft falling tone for something that did not work
 //    whoosh a soft breath of air rising into a flame (a diya catching)
 //    sparkle a light, cheerful rising arpeggio (a kids story finished)
+//    coinFlick a short metallic ping (a coin flicked off the thumb)
+//    coinLand  a thud and a decaying metallic ring (the coin landing)
 //
 //  The temple bell (lib/sound.ts) is the fifth sound, used for Punya.
 //  Callers check the Sound switch first (lib/feel.ts); these only play.
@@ -146,4 +148,39 @@ export function sparkle() {
     tone(c, m, t + i * 0.075, f, 0.42, 0.12);
     tone(c, m, t + i * 0.075, f * 2, 0.16, 0.025, "triangle");
   });
+}
+
+/** A coin flicked off the thumb: a short bright metallic ping (a high struck
+ *  partial over a quick noise tick), gone in a tenth of a second. */
+export function coinFlick() {
+  const c = audioContext();
+  if (!c) return;
+  const m = master(c, 0.42);
+  const t = c.currentTime + 0.01;
+  // the struck metal: an inharmonic pair, the upper one shorter
+  tone(c, m, t, 3150, 0.12, 0.12);
+  tone(c, m, t, 3150 * 2.32, 0.06, 0.05);
+  tone(c, m, t, 1720, 0.08, 0.04, "triangle");
+}
+
+/** A brass coin landing: a dull thud, then the ring of the metal decaying
+ *  (three inharmonic partials, the high ones dying first, a little beating). */
+export function coinLand() {
+  const c = audioContext();
+  if (!c) return;
+  const m = master(c, 0.5);
+  const t = c.currentTime + 0.01;
+  // the thud of the table
+  const lp = c.createBiquadFilter();
+  lp.type = "lowpass"; lp.frequency.value = 420; lp.connect(m);
+  tone(c, lp, t, 150, 0.12, 0.22, "triangle");
+  // the ring
+  const f = 1980;
+  tone(c, m, t + 0.004, f, 1.25, 0.08);
+  tone(c, m, t + 0.004, f * 1.004, 1.1, 0.05);   // a slow beat against the fundamental
+  tone(c, m, t + 0.004, f * 2.71, 0.5, 0.035);
+  tone(c, m, t + 0.004, f * 4.16, 0.22, 0.02);
+  // the wobble: two quieter strikes as the coin settles
+  tone(c, m, t + 0.2, f * 1.01, 0.5, 0.03);
+  tone(c, m, t + 0.34, f * 0.995, 0.35, 0.018);
 }

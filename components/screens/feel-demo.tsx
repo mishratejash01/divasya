@@ -4,8 +4,8 @@ import { CaretLeft } from "@phosphor-icons/react";
 import { useApp } from "../app-context";
 import {
   feel, showAartiComplete, showBirthday, showDailyVisit, showFestivalToday, showGitaChapter, showJourneyComplete,
-  showJourneyDay, showKidsStory, showMalaComplete, showPaymentSuccess, showPujaBooked, showPunya, showPunyaMilestone,
-  showPunyaWon, showStreakMilestone,
+  showJourneyDay, showKidsStory, showKundliReady, showMalaComplete, showPaymentSuccess, showPujaBooked, showPunya,
+  showPunyaMilestone, showPunyaSpent, showPunyaWon, showStreakMilestone, showWalletPayment, showWalletTopUp,
 } from "@/lib/feel";
 import type { FeelEvent } from "@/lib/feel-core";
 
@@ -14,9 +14,15 @@ import type { FeelEvent } from "@/lib/feel-core";
  * on one screen, to try on a phone. Opened with ?feel=demo; not in any menu.
  */
 const MOMENTS: { label: string; run: () => void }[] = [
-  { label: "Payment successful", run: () => showPaymentSuccess({ amount: 501, title: "Online Puja" }) },
-  { label: "You won Punya", run: () => showPunyaWon(25, { title: "Priya joined" }) },
-  { label: "Mala complete", run: () => showMalaComplete({ punya: 11 }) },
+  { label: "Payment successful", run: () => showPaymentSuccess({ amount: 501, title: "Rudrabhishek at Kashi Vishwanath" }) },
+  { label: "Wallet top-up", run: () => showWalletTopUp(500) },
+  { label: "Paid from wallet", run: () => showWalletPayment(501, { reason: "Rudrabhishek at Kashi Vishwanath" }) },
+  { label: "Punya earned: friend joined", run: () => showPunyaWon(25, { reason: "Priya joined" }) },
+  { label: "Punya earned: several friends", run: () => showPunyaWon(75, { reason: "Priya and 2 others joined" }) },
+  { label: "Punya earned: today's gift", run: () => showPunyaWon(15, { reason: "Today's gift" }) },
+  { label: "Punya spent", run: () => showPunyaSpent(25, { reason: "Reward redeemed" }) },
+  { label: "Mala complete", run: () => showMalaComplete({ punya: 11, src: "/mala/rudraksha.webp" }) },
+  { label: "3-day streak", run: () => showStreakMilestone(3) },
   { label: "7-day streak", run: () => showStreakMilestone(7) },
   { label: "40-day streak", run: () => showStreakMilestone(40) },
   { label: "1,000 Punya", run: () => showPunyaMilestone(1000) },
@@ -30,6 +36,7 @@ const MOMENTS: { label: string; run: () => void }[] = [
   },
   { label: "Puja booked", run: () => showPujaBooked({ name: "Rudrabhishek at Kashi Vishwanath", date: "2027-01-14" }) },
   { label: "Puja paid, then booked", run: () => { showPaymentSuccess({ amount: 1101, title: "Rudrabhishek" }); showPujaBooked({ name: "Rudrabhishek", date: "2027-01-14" }); } },
+  { label: "Puja paid from wallet, then booked", run: () => { showWalletPayment(1101, { reason: "Rudrabhishek" }); showPujaBooked({ name: "Rudrabhishek", date: "2027-01-14" }); } },
   {
     label: "Gita chapter complete",
     run: () => showGitaChapter({
@@ -44,12 +51,13 @@ const MOMENTS: { label: string; run: () => void }[] = [
 
 /** The small ones: no full screen. */
 const SMALL: { label: string; run: () => void }[] = [
-  { label: "Punya earned", run: () => showPunya(11) },
-  { label: "Journey day done", run: () => { showJourneyDay(); showPunya(11); } },
+  { label: "Prasad offered +11", run: () => showPunya(11, { reason: "Prasad offered" }) },
+  { label: "Aarti offered +21", run: () => showPunya(21, { reason: "Aarti offered" }) },
+  { label: "Journey day done", run: () => showJourneyDay({ day: 4, punya: 11 }) },
   { label: "Day 5 with Divasya", run: () => showDailyVisit(5) },
+  { label: "Kundli ready", run: () => showKundliReady() },
   { label: "Diya lit", run: () => feel("diyaLit") },
   { label: "Match score ticks", run: () => [0, 180, 360, 540, 720].forEach((ms, i) => window.setTimeout(() => feel(i < 4 ? "countTick" : "verdict"), ms)) },
-  { label: "Kundli ready", run: () => feel("reportReady") },
 ];
 
 const EVENTS: { label: string; event: FeelEvent }[] = [

@@ -16,7 +16,7 @@ export type FeelEvent =
 
 /** The sounds the layer can play. All synthesized at runtime except "bell",
  *  the temple bell already in lib/sound.ts. */
-export type FeelSound = "chime" | "coins" | "click" | "low" | "bell" | "whoosh" | "sparkle";
+export type FeelSound = "chime" | "coins" | "click" | "low" | "bell" | "whoosh" | "sparkle" | "coinFlick" | "coinLand";
 
 export type FeelPattern = { haptic: HapticKind | null; sound: FeelSound | null; voice?: boolean };
 

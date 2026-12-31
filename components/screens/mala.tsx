@@ -130,7 +130,7 @@ export function MalaScreen() {
       // the full-screen moment: the ring completes, the temple bell (when the
       // shrine's speaker is on), +11 Punya counting. Shown before the Punya is
       // added, so a Punya milestone it crosses follows it.
-      showMalaComplete({ punya: 11, sound: soundRef.current });
+      showMalaComplete({ punya: 11, src: `/mala/${mala}.webp`, sound: soundRef.current });
       addPunya(11, "mala-complete");
       setN(0);
       setDone(true);

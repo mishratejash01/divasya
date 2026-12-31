@@ -23,7 +23,7 @@ import { useApp } from "../app-context";
 import { cx } from "../ui";
 import { play, press, reduced, springValue, type PlayOptions } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
-import { feel, showPunyaWon } from "@/lib/feel";
+import { feel, showPunyaSpent, showPunyaWon } from "@/lib/feel";
 import { useReferral, type CircleFriend, type Gift, type GiftResult, type Reward } from "@/lib/referral";
 import s from "./refer.module.css";
 
@@ -89,7 +89,17 @@ export function ReferScreen() {
     const before = new Set(seen);
     const fresh = joined.filter((f) => !before.has(f.id));
     const won = fresh.reduce((n, f) => n + (f.earned ?? ref.rewardPerFriend ?? 0), 0);
-    if (won > 0) showPunyaWon(won, { title: fresh.length === 1 ? `${fresh[0].name} joined` : `${fresh.length} friends joined` });
+    if (won > 0) {
+      // the friend's own name under the number: "Priya joined", "Priya and 2 others joined"
+      const first = fresh[0].name?.trim();
+      const others = fresh.length - 1;
+      const reason = !first
+        ? (fresh.length === 1 ? "A friend joined" : `${fresh.length} friends joined`)
+        : others === 0 ? `${first} joined`
+        : others === 1 ? `${first} and 1 other joined`
+        : `${first} and ${others} others joined`;
+      showPunyaWon(won, { reason });
+    }
   }, [ref.live, ref.circle, ref.rewardPerFriend, uid]);
   const [night] = useState(() => { const h = new Date().getHours(); return h < 6 || h >= 18; });
 
@@ -413,7 +423,7 @@ function RewardCard({ r, punya, redeem, say }: {
     setBusy(true);
     haptic("medium");
     try {
-      if (await redeem(r.id)) { feel("success"); say(`${r.name} is yours`); }
+      if (await redeem(r.id)) { showPunyaSpent(r.cost, { reason: "Reward redeemed" }); say(`${r.name} is yours`); }
       else { feel("error"); say("Could not redeem right now"); }
     } finally { setBusy(false); }
   }

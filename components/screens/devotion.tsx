@@ -14,7 +14,7 @@ import { money } from "@/lib/shop";
 import { conch } from "@/lib/sound";
 import { ImageLightbox } from "../image-lightbox";
 import s from "./devotion.module.css";
-import { feel, once, showPaymentSuccess, showPujaBooked } from "@/lib/feel";
+import { feel, once, showPaymentSuccess, showPujaBooked, showWalletPayment } from "@/lib/feel";
 import { localDay } from "@/lib/feel-moments";
 
 // ---------------------------------------------------------------- types
@@ -90,9 +90,11 @@ function addonArt(name: string): string {
 
 /** A puja or chadhava paid and booked: the payment screen, then a card with
  *  the date it is booked for and the temple bell. Once per order. */
-function bookingDone(name: string, amount: number, o: { orderNo?: string; startingAt?: string | null; chadhava?: boolean } = {}) {
+function bookingDone(name: string, amount: number, o: { orderNo?: string; startingAt?: string | null; chadhava?: boolean; wallet?: boolean } = {}) {
   if (o.orderNo && !once("booked", o.orderNo)) return;
-  showPaymentSuccess({ amount: Number(amount) || 0, title: name });
+  // paid wholly from the wallet: the red "−₹501" taken from it; otherwise the amount paid
+  if (o.wallet) showWalletPayment(Number(amount) || 0, { reason: name });
+  else showPaymentSuccess({ amount: Number(amount) || 0, title: name });
   const d = o.startingAt ? new Date(o.startingAt) : null;
   showPujaBooked({ name, date: d && !isNaN(d.getTime()) ? localDay(d) : null, chadhava: o.chadhava });
 }
@@ -446,7 +448,7 @@ function BookingPage({ kind, product, savedPhone, defaultName, onClose, onDone, 
       if (d.paid) {
         setOrderNo(d.orderNo);
         setStep("done");
-        bookingDone(p.name, d.amount, { orderNo: d.orderNo, startingAt: p.startingAt, chadhava: kind === "chadhava" });
+        bookingDone(p.name, d.amount, { orderNo: d.orderNo, startingAt: p.startingAt, chadhava: kind === "chadhava", wallet: true });
         logEvent("puja_booking", { item: p.name, price: d.amount, kind: apiKind, wallet: true });
         return;
       }

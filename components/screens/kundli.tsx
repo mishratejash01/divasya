@@ -33,7 +33,7 @@ import { shareOnPhone } from "../kundli/pdf-report";
 import { sadeSati } from "../transits/sky";
 import { mangalDosha } from "@/lib/matching/mangal";
 import { buyPremium, usePremiumAccess } from "@/lib/premium-client";
-import { feel, once } from "@/lib/feel";
+import { feel, once, showKundliReady } from "@/lib/feel";
 import { shortHash } from "@/lib/feel-moments";
 import { hapticAt } from "@/lib/motion";
 
@@ -222,7 +222,7 @@ export function KundliScreen() {
   useEffect(() => {
     if (!kundliKey || view !== "free" || !once("kundli-ready", user?.id ?? "guest", kundliKey)) return;
     const cancels = [hapticAt("light", 250), hapticAt("light", 800), hapticAt("light", 1350)];
-    const t = window.setTimeout(() => { feel("reportReady"); say("Your Kundli is ready"); }, 1900);
+    const t = window.setTimeout(() => { showKundliReady(); }, 1900);
     return () => { cancels.forEach((c) => c()); window.clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kundliKey]);

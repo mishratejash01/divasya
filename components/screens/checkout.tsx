@@ -6,7 +6,7 @@ import { useApp } from "../app-context";
 import { ScreenHeader, cx } from "../ui";
 import { supabaseBrowser } from "@/lib/supabase";
 import { useCart, useShop, getShopConfig, money, shippingFor, ShopConfig } from "@/lib/shop";
-import { feel, showPaymentSuccess } from "@/lib/feel";
+import { feel, showPaymentSuccess, showWalletPayment } from "@/lib/feel";
 
 type Addr = {
   id?: string; name: string; phone: string; line1: string; line2: string;
@@ -122,7 +122,7 @@ export function CheckoutScreen() {
         setOrderNo(d.orderNo);
         setStage("done");
         cart.refresh();
-        showPaymentSuccess({ amount: Number(d.amount) || 0, title: `Order ${d.orderNo}` });
+        showWalletPayment(Number(d.amount) || 0, { reason: `Order ${d.orderNo}` });
         return;
       }
 
